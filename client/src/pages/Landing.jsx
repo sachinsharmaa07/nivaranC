@@ -220,22 +220,22 @@ export default function Landing() {
         <div className="landing-ticker-track flex min-w-max gap-12"><span>Built for the everyday</span><span>•</span><span>Made transparent by design</span><span>•</span><span>One report can move a city</span><span>•</span><span>Built for the everyday</span><span>•</span><span>Made transparent by design</span></div>
       </div>
 
-      <section id="how-it-works" data-reveal className={`relative bg-[#f1eee8] py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections['how-it-works'] ? 'landing-visible' : 'landing-hidden'}`}>
+      <section id="how-it-works" data-reveal className={`rr-paper relative bg-[#e8e5df] py-28 text-[#15191c] transition-all duration-1000 sm:py-40 ${visibleSections['how-it-works'] ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-          <div className="mb-16 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-400"><span className="font-mono text-orange-600">01</span><span className="h-px w-12 bg-orange-300" />The Nivaran method</div>
+          <div className="rr-kicker mb-20 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.28em] text-slate-500"><span className="font-mono text-orange-700">01</span><span className="h-px w-12 bg-orange-400" />The Nivaran method</div>
           <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
             <div>
-              <p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">A simple civic loop</p>
-              <h2 className="max-w-md font-display text-4xl font-semibold leading-[1.05] tracking-[-.04em] sm:text-6xl">From “someone should” to <span className="text-orange-600">done.</span></h2>
-              <p className="mt-6 max-w-md leading-7 text-slate-600">Good civic systems make it easy to participate—and impossible for important problems to disappear.</p>
-              <Link to="/transparency" className="mt-8 inline-flex items-center gap-2 border-b border-[#102136] pb-2 text-sm font-bold">Explore the public ledger <Arrow /></Link>
+              <p className="mb-6 text-xs font-bold uppercase tracking-[.22em] text-orange-700">A simple civic loop</p>
+              <h2 className="max-w-md font-serif text-5xl font-normal leading-[.98] tracking-[-.04em] sm:text-7xl">From “someone should” to <span className="text-orange-700">done.</span></h2>
+              <p className="mt-8 max-w-md text-sm leading-7 text-slate-600">Good civic systems make it easy to participate—and impossible for important problems to disappear.</p>
+              <Link to="/transparency" className="rr-link mt-10 inline-flex items-center gap-3 border-b border-[#15191c] pb-2 text-xs font-bold uppercase tracking-[.16em]">Explore the public ledger <Arrow /></Link>
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               {steps.map((step) => (
-                <article key={step.number} className="group rounded-2xl border border-[#102136]/10 bg-white/60 p-5 transition duration-500 hover:-translate-y-2 hover:bg-white hover:shadow-xl">
-                  <div className="flex items-start justify-between"><span className="font-mono text-xs text-orange-600">{step.number}</span><span className="text-2xl text-orange-600 transition group-hover:rotate-12">{step.icon}</span></div>
-                  <h3 className="mt-14 font-display text-2xl font-semibold">{step.title}</h3>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">{step.body}</p>
+                <article key={step.number} className="rr-step group border-t border-[#15191c]/25 pt-5">
+                  <div className="flex items-start justify-between"><span className="font-mono text-xs text-orange-700">{step.number}</span><span className="text-xl text-orange-700 transition group-hover:translate-x-1">{step.icon}</span></div>
+                  <h3 className="mt-16 font-serif text-3xl font-normal">{step.title}</h3>
+                  <p className="mt-4 text-sm leading-7 text-slate-600">{step.body}</p>
                 </article>
               ))}
             </div>
@@ -243,17 +243,17 @@ export default function Landing() {
         </div>
       </section>
 
-      <section data-reveal id="pathways" className={`relative bg-white py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections.pathways ? 'landing-visible' : 'landing-hidden'}`}>
+      <section data-reveal id="pathways" className={`rr-ivory relative bg-[#f6f5f2] py-28 text-[#15191c] transition-all duration-1000 sm:py-40 ${visibleSections.pathways ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="mb-14 flex items-end justify-between gap-8">
-            <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">Find your starting point</p><h2 className="max-w-2xl font-display text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">There’s a role for<br /><span className="text-slate-400">everyone in the fix.</span></h2></div>
+            <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-700">Find your starting point</p><h2 className="max-w-2xl font-serif text-5xl font-normal leading-[.98] tracking-[-.04em] sm:text-7xl">There’s a role for<br /><span className="text-slate-400">everyone in the fix.</span></h2></div>
             <div className="hidden gap-2 sm:flex">{pathways.map((pathway, index) => <button key={pathway.eyebrow} type="button" aria-label={`Show ${pathway.eyebrow.toLowerCase()}`} onClick={() => setActivePathway(index)} className={`h-2 rounded-full transition-all ${activePathway === index ? 'w-10 bg-orange-500' : 'w-2 bg-slate-300'}`} />)}</div>
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
             {pathways.map((pathway, index) => (
-              <Link to={pathway.link} key={pathway.eyebrow} onMouseEnter={() => setActivePathway(index)} className={`group relative min-h-[410px] overflow-hidden rounded-2xl transition duration-500 lg:min-h-[480px] ${activePathway === index ? 'lg:-translate-y-3 lg:shadow-2xl' : 'opacity-80 hover:opacity-100'}`}>
+              <Link to={pathway.link} key={pathway.eyebrow} onMouseEnter={() => setActivePathway(index)} className={`group relative min-h-[410px] overflow-hidden transition duration-700 lg:min-h-[540px] ${activePathway === index ? 'lg:-translate-y-2' : 'opacity-70 hover:opacity-100'}`}>
                 <img src={pathway.image} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#07111f] via-[#07111f]/30 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07111f] via-[#07111f]/25 to-transparent" />
                 <div className="relative flex h-full flex-col justify-between p-6 text-white sm:p-8">
                   <div className="flex items-center justify-between"><span className="rounded-full border border-white/30 bg-black/10 px-3 py-1.5 text-[10px] font-bold tracking-[.16em] backdrop-blur">{pathway.eyebrow}</span><span className="text-xl transition group-hover:translate-x-1 group-hover:-translate-y-1"><Arrow /></span></div>
                   <div><h3 className="max-w-xs font-display text-3xl font-semibold leading-tight">{pathway.title}</h3><p className="mt-3 max-w-sm text-sm leading-6 text-slate-300">{pathway.body}</p><span className="mt-6 inline-block border-b border-orange-300 pb-1 text-xs font-bold text-orange-300">{pathway.action}</span></div>
@@ -297,12 +297,12 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="impact" data-reveal className={`relative overflow-hidden bg-[#0b1c2d] py-24 transition-all duration-1000 sm:py-32 ${visibleSections.impact ? 'landing-visible' : 'landing-hidden'}`}>
+      <section id="impact" data-reveal className={`rr-night relative overflow-hidden bg-[#080a0b] py-28 transition-all duration-1000 sm:py-40 ${visibleSections.impact ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_60%_50%,rgba(43,162,182,.15),transparent_60%)]" />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-          <div className="mb-16 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-500"><span className="font-mono text-cyan-300">02</span><span className="h-px w-12 bg-cyan-300/40" />The city, in motion</div>
+          <div className="mb-20 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-white/40"><span className="font-mono text-cyan-300">02</span><span className="h-px w-12 bg-cyan-300/40" />The city, in motion</div>
           <div className="flex flex-col justify-between gap-8 sm:flex-row sm:items-end">
-            <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-cyan-300">City pulse · live</p><h2 className="max-w-2xl font-display text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-6xl">Every report leaves a <span className="text-cyan-300">signal.</span></h2></div>
+            <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-cyan-300">City pulse · live</p><h2 className="max-w-2xl font-serif text-5xl font-normal leading-[.98] tracking-[-.04em] sm:text-7xl">Every report leaves a <span className="text-cyan-300">signal.</span></h2></div>
             <span className="flex items-center gap-2 pb-2 text-xs font-semibold text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> Live network</span>
           </div>
           <div className="mt-16 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
@@ -331,10 +331,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <section data-reveal id="proof" className={`bg-[#f1eee8] py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections.proof ? 'landing-visible' : 'landing-hidden'}`}>
+      <section data-reveal id="proof" className={`rr-paper bg-[#e8e5df] py-28 text-[#15191c] transition-all duration-1000 sm:py-40 ${visibleSections.proof ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center lg:gap-20 lg:px-10">
-          <div className="mb-0 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-400 lg:col-span-2"><span className="font-mono text-orange-600">03</span><span className="h-px w-12 bg-orange-300" />What progress looks like</div>
-          <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">Proof over promises</p><h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-[-.04em] sm:text-6xl">See the change.<br /><span className="text-slate-400">Feel the trust.</span></h2><p className="mt-6 max-w-md leading-7 text-slate-600">Every resolved issue is a small but visible contract between a citizen and their city.</p></div>
+          <div className="mb-0 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-500 lg:col-span-2"><span className="font-mono text-orange-700">03</span><span className="h-px w-12 bg-orange-400" />What progress looks like</div>
+          <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-700">Proof over promises</p><h2 className="font-serif text-5xl font-normal leading-[.98] tracking-[-.04em] sm:text-7xl">See the change.<br /><span className="text-slate-500">Feel the trust.</span></h2><p className="mt-8 max-w-md text-sm leading-7 text-slate-600">Every resolved issue is a small but visible contract between a citizen and their city.</p></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="group relative overflow-hidden rounded-3xl sm:col-span-2"><img src="/pothole_before.jpg" alt="A pothole before repair" className="h-64 w-full object-cover grayscale transition duration-700 group-hover:scale-105 sm:h-80" /><div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" /><span className="absolute bottom-5 left-5 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#102136]">Reported · 08:42</span></div>
             <div className="group relative overflow-hidden rounded-3xl"><img src="/pothole_after.jpg" alt="Road repaired after a civic report" className="h-56 w-full object-cover transition duration-700 group-hover:scale-105" /><span className="absolute bottom-4 left-4 rounded-full bg-emerald-300 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#102136]">Resolved · 36h later</span></div>
@@ -343,11 +343,11 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="relative overflow-hidden bg-orange-300 py-20 text-[#07111f] sm:py-28">
+      <section className="rr-closing relative overflow-hidden bg-[#bda98d] py-28 text-[#15191c] sm:py-40">
         <div className="absolute -right-20 -top-32 h-96 w-96 rounded-full border border-[#07111f]/10" /><div className="absolute -right-4 -top-16 h-64 w-64 rounded-full border border-[#07111f]/10" />
         <div className="relative mx-auto flex max-w-7xl flex-col justify-between gap-10 px-5 sm:px-8 lg:flex-row lg:items-end lg:px-10">
-          <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-[#07111f]/60">Your city is listening</p><h2 className="max-w-3xl font-serif text-5xl font-normal leading-[.98] tracking-[-.05em] sm:text-7xl">The next fix<br />starts here.</h2></div>
-          <Link to="/register" className="group inline-flex w-fit items-center gap-3 rounded-full bg-[#07111f] px-6 py-4 text-sm font-bold text-white transition hover:-translate-y-1 hover:bg-[#102136]">Create your free account <span className="text-orange-300 transition group-hover:translate-x-1"><Arrow /></span></Link>
+          <div><p className="mb-6 text-xs font-bold uppercase tracking-[.22em] text-[#15191c]/60">Your city is listening</p><h2 className="max-w-3xl font-serif text-6xl font-normal leading-[.9] tracking-[-.05em] sm:text-8xl">The next fix<br />starts here.</h2></div>
+          <Link to="/register" className="rr-dark-link group inline-flex w-fit items-center gap-3 border-b border-[#15191c] pb-3 text-xs font-bold uppercase tracking-[.16em] transition hover:border-white hover:text-white">Create your free account <span className="transition group-hover:translate-x-1"><Arrow /></span></Link>
         </div>
       </section>
 
