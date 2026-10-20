@@ -128,6 +128,58 @@
   .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 }
 
+/* Landing page motion stays CSS-driven so it remains light and respects reduced motion. */
+.landing-page {
+  background-image: radial-gradient(circle at 20% 0%, rgba(255, 255, 255, .03), transparent 30%);
+}
+
+.landing-noise {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.25'/%3E%3C/svg%3E");
+  inset: 0;
+  opacity: .035;
+  pointer-events: none;
+  position: fixed;
+  z-index: 60;
+}
+
+.landing-grid {
+  background-image: linear-gradient(rgba(145, 207, 226, .11) 1px, transparent 1px), linear-gradient(90deg, rgba(145, 207, 226, .11) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(to bottom, black, transparent 75%);
+}
+
+.landing-nav-scrolled {
+  background: rgba(7, 17, 31, .82);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .2);
+  backdrop-filter: blur(18px);
+}
+
+.landing-orbit {
+  animation: landing-spin 28s linear infinite;
+}
+
+.landing-reveal {
+  animation: landing-rise .8s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.landing-delay-1 { animation-delay: .12s; }
+.landing-delay-2 { animation-delay: .24s; }
+.landing-delay-3 { animation-delay: .36s; }
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes landing-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-orbit, .landing-reveal { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
 /* ── Leaflet Stacking Context Fix ────────────────────────── */
 /* Leaflet uses internal z-indexes up to 1000 for controls and panes.
    Isolate leaflet-container into its own stacking context with z-index: 0
@@ -145,4 +197,3 @@
 .leaflet-bottom {
   z-index: 2 !important;
 }
-
