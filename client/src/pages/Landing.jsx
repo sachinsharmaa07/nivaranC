@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Circle, CircleMarker, MapContainer, Polygon, TileLayer, Tooltip } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
 
 const signals = [
   { label: 'Roads', value: '142', color: 'bg-orange-400' },
@@ -46,8 +48,72 @@ const chapters = [
   { label: 'The outcome', title: 'Leave a better trace.', body: 'When a fix is complete, the record stays open. Progress becomes something a neighbourhood can see and share.', image: '/pothole_after.jpg', accent: 'green' },
 ]
 
+const mapIncidents = [
+  { position: [28.6358, 77.2249], label: 'Road hazard', tone: '#f6a15b' },
+  { position: [28.6129, 77.2295], label: 'Water leak', tone: '#67e8f9' },
+  { position: [28.6042, 77.1911], label: 'Street light', tone: '#f6a15b' },
+  { position: [28.6517, 77.1881], label: 'Waste overflow', tone: '#6ee7b7' },
+  { position: [28.5755, 77.2073], label: 'Road surface', tone: '#f6a15b' },
+  { position: [28.6262, 77.2089], label: 'Drainage', tone: '#67e8f9' },
+]
+
 function Arrow() {
   return <span aria-hidden="true">↗</span>
+}
+
+function CivicRadarMap() {
+  return (
+    <div className="landing-map-shell absolute inset-0">
+      <MapContainer
+        center={[28.6139, 77.2090]}
+        zoom={12}
+        minZoom={11}
+        maxZoom={14}
+        zoomControl={false}
+        attributionControl={false}
+        dragging={false}
+        scrollWheelZoom={false}
+        doubleClickZoom={false}
+        touchZoom={false}
+        keyboard={false}
+        className="h-full w-full"
+      >
+        <TileLayer
+          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          attribution="&copy; OpenStreetMap &copy; CARTO"
+        />
+        <Polygon
+          positions={[
+            [28.668, 77.154],
+            [28.674, 77.262],
+            [28.594, 77.274],
+            [28.558, 77.186],
+          ]}
+          pathOptions={{ color: '#67e8f9', weight: 1, opacity: 0.55, fillColor: '#164e63', fillOpacity: 0.12 }}
+        />
+        <Circle center={[28.6139, 77.2090]} radius={4400} pathOptions={{ color: '#67e8f9', weight: 1, opacity: 0.35, fillOpacity: 0 }} />
+        <Circle center={[28.6139, 77.2090]} radius={2200} pathOptions={{ color: '#f6a15b', weight: 1, opacity: 0.32, fillOpacity: 0 }} />
+        {mapIncidents.map((incident) => (
+          <CircleMarker
+            key={incident.label + incident.position.join('-')}
+            center={incident.position}
+            radius={6}
+            pathOptions={{ color: incident.tone, fillColor: incident.tone, fillOpacity: 0.95, weight: 2 }}
+          >
+            <Tooltip direction="top" offset={[0, -6]} opacity={0.95}>{incident.label}</Tooltip>
+          </CircleMarker>
+        ))}
+      </MapContainer>
+      <div className="landing-map-vignette pointer-events-none absolute inset-0" />
+      <div className="landing-map-scan pointer-events-none absolute left-1/2 top-1/2 h-[115%] w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/20" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-px w-[58%] -translate-x-1/2 bg-cyan-200/20" />
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[58%] w-px -translate-y-1/2 bg-cyan-200/20" />
+      <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-[9px] font-bold uppercase tracking-[.16em] text-white/60">
+        <span><i className="mr-2 inline-block h-2 w-2 rounded-full bg-orange-300" />6 active reports</span>
+        <span className="rounded bg-[#07111f]/80 px-2 py-1 backdrop-blur">28.6139° N · 77.2090° E</span>
+      </div>
+    </div>
+  )
 }
 
 export default function Landing() {
@@ -161,10 +227,9 @@ export default function Landing() {
           <span className="absolute right-[18%] top-[17%] h-2 w-2 rounded-full bg-orange-300 shadow-[0_0_20px_8px_rgba(253,186,116,.4)]" />
         </div>
         <div className="landing-hero-card absolute right-[6%] top-44 hidden h-[420px] w-[490px] overflow-hidden rounded-[2rem] border border-white/20 bg-[#081624]/70 shadow-2xl shadow-cyan-950/40 lg:block" style={{ '--pointer-x': `${pointer.x * 10}px`, '--pointer-y': `${pointer.y * 7}px` }}>
-          <img src="/hero_city_grid.jpg" alt="Nivaran city operations grid" className="h-full w-full object-cover opacity-70 mix-blend-screen" />
-          <div className="absolute inset-0 bg-gradient-to-tr from-[#07111f] via-transparent to-cyan-300/10" />
+          <CivicRadarMap />
           <div className="absolute left-6 top-6 flex items-center gap-2 rounded-full border border-cyan-200/30 bg-[#07111f]/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-200 backdrop-blur">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" /> City systems online
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" /> Live civic radar
           </div>
           <div className="absolute bottom-6 left-6 right-6 grid grid-cols-3 gap-2 text-[10px]">
             {signals.map((signal) => <div key={signal.label} className="rounded-xl border border-white/10 bg-[#07111f]/75 p-3 backdrop-blur"><span className={`mb-2 block h-1 w-8 rounded-full ${signal.color}`} /><strong className="block text-lg text-white">{signal.value}</strong><span className="text-slate-500">{signal.label}</span></div>)}

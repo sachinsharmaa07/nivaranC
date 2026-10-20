@@ -208,6 +208,41 @@
   transition: transform .7s cubic-bezier(.2, .7, .2, 1);
 }
 
+.landing-map-shell .leaflet-container {
+  background: #071421;
+  filter: saturate(.75) contrast(1.08);
+}
+
+.landing-map-shell .leaflet-tile-pane {
+  opacity: .82;
+}
+
+.landing-map-shell .leaflet-tooltip {
+  background: rgba(7, 17, 31, .92);
+  border: 1px solid rgba(103, 232, 249, .35);
+  border-radius: 999px;
+  box-shadow: none;
+  color: #dffbff;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 10px;
+  padding: 5px 8px;
+}
+
+.landing-map-shell .leaflet-tooltip-top::before {
+  border-top-color: rgba(103, 232, 249, .35);
+}
+
+.landing-map-vignette {
+  background: radial-gradient(circle, transparent 28%, rgba(7, 17, 31, .15) 58%, rgba(7, 17, 31, .75) 100%);
+}
+
+.landing-map-scan {
+  animation: landing-radar-scan 6s linear infinite;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(103, 232, 249, .2) 18deg, transparent 42deg);
+  border-color: rgba(103, 232, 249, .22);
+  mix-blend-mode: screen;
+}
+
 .landing-report-orb {
   animation: landing-float 5s ease-in-out infinite;
 }
@@ -252,6 +287,10 @@
   50% { transform: translateY(-8px); }
 }
 
+@keyframes landing-radar-scan {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
 @keyframes landing-ticker {
   to { transform: translateX(-50%); }
 }
@@ -262,7 +301,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-orbit, .landing-reveal, .landing-ticker-track, .landing-chapter-title, .landing-report-orb { animation: none; }
+  .landing-orbit, .landing-reveal, .landing-ticker-track, .landing-chapter-title, .landing-report-orb, .landing-map-scan { animation: none; }
   .landing-hidden { opacity: 1; transform: none; }
   .landing-hero-orbit, .landing-hero-card { transform: none; }
   html { scroll-behavior: auto; }
