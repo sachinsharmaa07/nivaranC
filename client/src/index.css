@@ -188,6 +188,10 @@
   animation: landing-ticker 26s linear infinite;
 }
 
+.landing-chapter-title {
+  animation: landing-chapter-in .8s cubic-bezier(.2, .7, .2, 1) both;
+}
+
 @keyframes landing-rise {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
@@ -201,8 +205,13 @@
   to { transform: translateX(-50%); }
 }
 
+@keyframes landing-chapter-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .landing-orbit, .landing-reveal, .landing-ticker-track { animation: none; }
+  .landing-orbit, .landing-reveal, .landing-ticker-track, .landing-chapter-title { animation: none; }
   .landing-hidden { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }

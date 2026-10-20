@@ -40,6 +40,12 @@ const pathways = [
   { eyebrow: 'FOR CITIES', title: 'Move from noise to signal', body: 'Give every department one clear operating picture and every citizen one clear answer.', image: '/hero_city_grid.jpg', link: '/login', action: 'Open city access' },
 ]
 
+const chapters = [
+  { label: 'The signal', title: 'Notice the details.', body: 'A loose manhole. A streetlight gone quiet. The things that shape a day are often the things easiest to overlook.', image: '/pothole_before.jpg', accent: 'orange' },
+  { label: 'The response', title: 'Make the invisible visible.', body: 'Nivaran gives every issue a place, a priority, and a clear next step—so the right people can act.', image: '/hero_city_grid.jpg', accent: 'cyan' },
+  { label: 'The outcome', title: 'Leave a better trace.', body: 'When a fix is complete, the record stays open. Progress becomes something a neighbourhood can see and share.', image: '/pothole_after.jpg', accent: 'green' },
+]
+
 function Arrow() {
   return <span aria-hidden="true">↗</span>
 }
@@ -49,6 +55,7 @@ export default function Landing() {
   const [activeReport, setActiveReport] = useState(0)
   const [visibleSections, setVisibleSections] = useState({})
   const [activePathway, setActivePathway] = useState(0)
+  const [activeChapter, setActiveChapter] = useState(0)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
@@ -219,6 +226,39 @@ export default function Landing() {
         </div>
       </section>
 
+      <section data-reveal id="chapters" className={`relative min-h-[760px] overflow-hidden bg-black transition-all duration-1000 sm:min-h-[880px] ${visibleSections.chapters ? 'landing-visible' : 'landing-hidden'}`}>
+        {chapters.map((chapter, index) => (
+          <img key={chapter.label} src={chapter.image} alt="" className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1400ms] ${activeChapter === index ? 'scale-100 opacity-100' : 'scale-110 opacity-0'}`} />
+        ))}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/35 to-black/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
+        <div className="relative mx-auto flex min-h-[760px] max-w-7xl flex-col justify-between px-5 py-14 sm:min-h-[880px] sm:px-8 sm:py-20 lg:px-10">
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.25em] text-white/60">
+            <span className="flex items-center gap-4"><span className="font-mono text-orange-300">04</span><span className="h-px w-12 bg-orange-300/70" />A civic atelier</span>
+            <span className="hidden sm:block">The Nivaran journal · 2026</span>
+          </div>
+          <div className="grid gap-12 lg:grid-cols-[1fr_280px] lg:items-end">
+            <div className="max-w-2xl text-white">
+              <p className="mb-5 text-xs font-bold uppercase tracking-[.24em] text-orange-300">{chapters[activeChapter].label}</p>
+              <h2 key={chapters[activeChapter].title} className="landing-chapter-title font-serif text-5xl font-normal leading-[.98] tracking-[-.04em] sm:text-7xl lg:text-[6.5rem]">{chapters[activeChapter].title}</h2>
+              <p className="mt-7 max-w-md text-sm leading-7 text-white/70 sm:text-base">{chapters[activeChapter].body}</p>
+              <Link to="/register" className="mt-9 inline-flex items-center gap-3 border-b border-orange-300 pb-2 text-xs font-bold uppercase tracking-[.16em] text-orange-300 transition hover:border-white hover:text-white">Begin your report <Arrow /></Link>
+            </div>
+            <div className="border-l border-white/30 pl-5 text-white sm:pl-8">
+              <p className="mb-6 text-[10px] uppercase tracking-[.2em] text-white/50">The journey</p>
+              <div className="space-y-5">
+                {chapters.map((chapter, index) => (
+                  <button key={chapter.label} type="button" onClick={() => setActiveChapter(index)} className={`group flex w-full items-center gap-3 text-left text-xs transition ${activeChapter === index ? 'text-white' : 'text-white/40 hover:text-white/70'}`}>
+                    <span className={`h-px transition-all ${activeChapter === index ? 'w-8 bg-orange-300' : 'w-4 bg-white/30 group-hover:w-6'}`} />
+                    <span>{String(index + 1).padStart(2, '0')} — {chapter.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="impact" data-reveal className={`relative overflow-hidden bg-[#0b1c2d] py-24 transition-all duration-1000 sm:py-32 ${visibleSections.impact ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_60%_50%,rgba(43,162,182,.15),transparent_60%)]" />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
@@ -268,7 +308,7 @@ export default function Landing() {
       <section className="relative overflow-hidden bg-orange-300 py-20 text-[#07111f] sm:py-28">
         <div className="absolute -right-20 -top-32 h-96 w-96 rounded-full border border-[#07111f]/10" /><div className="absolute -right-4 -top-16 h-64 w-64 rounded-full border border-[#07111f]/10" />
         <div className="relative mx-auto flex max-w-7xl flex-col justify-between gap-10 px-5 sm:px-8 lg:flex-row lg:items-end lg:px-10">
-          <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-[#07111f]/60">Your city is listening</p><h2 className="max-w-3xl font-display text-5xl font-semibold leading-[.98] tracking-[-.05em] sm:text-7xl">The next fix<br />starts here.</h2></div>
+          <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-[#07111f]/60">Your city is listening</p><h2 className="max-w-3xl font-serif text-5xl font-normal leading-[.98] tracking-[-.05em] sm:text-7xl">The next fix<br />starts here.</h2></div>
           <Link to="/register" className="group inline-flex w-fit items-center gap-3 rounded-full bg-[#07111f] px-6 py-4 text-sm font-bold text-white transition hover:-translate-y-1 hover:bg-[#102136]">Create your free account <span className="text-orange-300 transition group-hover:translate-x-1"><Arrow /></span></Link>
         </div>
       </section>
