@@ -42,18 +42,12 @@ export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
   const [activeReport, setActiveReport] = useState(0)
   const [visibleSections, setVisibleSections] = useState({})
-  const [theme, setTheme] = useState(() => localStorage.getItem('nivaran_landing_theme') || 'dark')
-  const isLight = theme === 'light'
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
-
-  useEffect(() => {
-    localStorage.setItem('nivaran_landing_theme', theme)
-  }, [theme])
 
   useEffect(() => {
     const sections = document.querySelectorAll('[data-reveal]')
@@ -78,7 +72,7 @@ export default function Landing() {
   }, [])
 
   return (
-    <main className={`landing-page min-h-screen overflow-hidden text-white ${isLight ? 'landing-light' : 'landing-dark'}`}>
+    <main className="landing-page min-h-screen overflow-hidden bg-[#07111f] text-white">
       <div className="landing-noise" />
       <header className={`landing-nav fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled ? 'landing-nav-scrolled' : ''}`}>
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
@@ -93,10 +87,6 @@ export default function Landing() {
           </nav>
           <div className="flex items-center gap-3">
             <Link to="/login" className="hidden text-sm font-semibold text-slate-300 transition hover:text-white sm:block">Sign in</Link>
-            <button type="button" onClick={() => setTheme(isLight ? 'dark' : 'light')} className="landing-theme-toggle" aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`}>
-              <span aria-hidden="true">{isLight ? '☾' : '☼'}</span>
-              <span className="hidden sm:inline">{isLight ? 'Dark' : 'Light'}</span>
-            </button>
             <Link to="/register" className="rounded-full bg-orange-400 px-4 py-2.5 text-sm font-bold text-[#07111f] transition hover:-translate-y-0.5 hover:bg-orange-300">
               Join Nivaran <Arrow />
             </Link>
@@ -104,9 +94,9 @@ export default function Landing() {
         </div>
       </header>
 
-      <section id="top" className="landing-hero relative isolate min-h-[820px] overflow-hidden pt-32 lg:min-h-screen">
+      <section id="top" className="relative isolate min-h-[760px] overflow-hidden pt-32 lg:min-h-[850px]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_22%,rgba(21,113,148,.28),transparent_34%),radial-gradient(circle_at_15%_15%,rgba(245,116,35,.16),transparent_28%)]" />
-        <div className="landing-hero-shade absolute inset-0" />
+        <div className="absolute inset-0 bg-[linear-gradient(110deg,rgba(7,17,31,.98)_10%,rgba(7,17,31,.78)_46%,rgba(7,17,31,.18)),linear-gradient(0deg,#07111f_0%,transparent_42%)]" />
         <div className="landing-grid absolute inset-0 opacity-30" />
         <div className="absolute right-[-10%] top-28 -z-10 h-[560px] w-[560px] rounded-full border border-cyan-300/20 lg:right-[4%]">
           <div className="absolute inset-10 rounded-full border border-cyan-300/20" />
@@ -129,18 +119,12 @@ export default function Landing() {
           <p className="text-[10px] uppercase tracking-widest text-orange-300">Live response</p>
           <p className="mt-1 font-mono text-sm text-white">Crew 05 · 04 min away</p>
         </div>
-        <div className="landing-chapter-rail absolute bottom-16 right-6 z-10 hidden flex-col gap-5 text-right lg:flex">
-          <span className="landing-chapter-active font-mono text-xs">01 <i /></span>
-          <span className="font-mono text-xs">02 <i /></span>
-          <span className="font-mono text-xs">03 <i /></span>
-          <span className="font-mono text-xs">04 <i /></span>
-        </div>
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="max-w-3xl">
             <p className="landing-reveal mb-7 flex items-center gap-3 text-xs font-bold uppercase tracking-[.25em] text-orange-300">
               <span className="h-px w-10 bg-orange-300" /> Civic intelligence, in public
             </p>
-            <h1 className="landing-reveal landing-delay-1 max-w-4xl font-display text-5xl font-semibold leading-[.98] tracking-[-.06em] sm:text-7xl lg:text-[6.8rem]">
+            <h1 className="landing-reveal landing-delay-1 max-w-4xl font-display text-5xl font-semibold leading-[.98] tracking-[-.06em] text-white sm:text-7xl lg:text-[6.8rem]">
               Better cities<br /><span className="text-slate-400">start with</span> <span className="text-orange-300">you.</span>
             </h1>
             <p className="landing-reveal landing-delay-2 mt-8 max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
@@ -160,32 +144,14 @@ export default function Landing() {
             <div className="border-l border-white/10 pl-5"><p className="font-display text-2xl font-semibold">94<span className="text-orange-300">%</span></p><p className="mt-1 text-[10px] uppercase tracking-[.16em] text-slate-500">Issues resolved</p></div>
           </div>
         </div>
-        <div className="landing-hero-footer absolute bottom-7 left-5 right-5 flex items-center justify-between text-[10px] uppercase tracking-[.22em] sm:left-8 sm:right-8 lg:left-10 lg:right-10"><span className="flex items-center gap-3"><span className="h-10 w-px bg-gradient-to-b from-orange-300 to-transparent" /> Scroll to explore</span><span className="hidden font-mono tracking-normal sm:block">NIVARAN / CIVIC OS 01.26</span></div>
+        <div className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 items-center gap-3 text-[10px] uppercase tracking-[.22em] text-slate-500 md:flex"><span className="h-10 w-px bg-gradient-to-b from-orange-300 to-transparent" /> Scroll to explore</div>
       </section>
 
       <div className="landing-ticker overflow-hidden border-y border-white/10 bg-[#071421] py-3 text-[10px] font-bold uppercase tracking-[.22em] text-slate-400">
         <div className="landing-ticker-track flex min-w-max gap-12"><span>Built for the everyday</span><span>•</span><span>Made transparent by design</span><span>•</span><span>One report can move a city</span><span>•</span><span>Built for the everyday</span><span>•</span><span>Made transparent by design</span></div>
       </div>
 
-      <section id="mission" className="landing-mission relative min-h-[720px] overflow-hidden">
-        <img src="/hero_city_grid.jpg" alt="A city operations grid showing civic systems working together" className="absolute inset-0 h-full w-full object-cover object-center" />
-        <div className="landing-mission-shade absolute inset-0" />
-        <div className="relative mx-auto flex min-h-[720px] max-w-7xl flex-col justify-between px-5 py-16 sm:px-8 sm:py-20 lg:px-10">
-          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.24em]"><span><b className="mr-4 font-mono text-orange-300">01</b>One shared view</span><span className="hidden sm:block">Civic systems / 24.592° N</span></div>
-          <div className="max-w-2xl">
-            <p className="mb-6 text-xs font-bold uppercase tracking-[.22em] text-orange-300">The city is a living system</p>
-            <h2 className="font-display text-5xl font-semibold leading-[.96] tracking-[-.05em] sm:text-7xl">Make the invisible<br /><span className="text-cyan-200">impossible to ignore.</span></h2>
-            <p className="mt-7 max-w-lg text-base leading-7 text-slate-300 sm:text-lg">A beautiful interface for the work that keeps neighbourhoods moving—connecting the people who notice with the teams who can act.</p>
-          </div>
-          <div className="grid max-w-2xl grid-cols-3 border-t border-white/20 pt-5">
-            <div><strong className="font-display text-2xl">01</strong><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Observe</p></div>
-            <div><strong className="font-display text-2xl">02</strong><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Coordinate</p></div>
-            <div><strong className="font-display text-2xl">03</strong><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Resolve</p></div>
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" data-reveal className={`landing-method relative py-24 transition-all duration-1000 sm:py-32 ${visibleSections['how-it-works'] ? 'landing-visible' : 'landing-hidden'}`}>
+      <section id="how-it-works" data-reveal className={`relative bg-[#f1eee8] py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections['how-it-works'] ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="mb-16 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-400"><span className="font-mono text-orange-600">01</span><span className="h-px w-12 bg-orange-300" />The Nivaran method</div>
           <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
@@ -197,7 +163,7 @@ export default function Landing() {
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               {steps.map((step) => (
-                <article key={step.number} className="landing-step-card group rounded-2xl border p-5 transition duration-500 hover:-translate-y-2 hover:shadow-xl">
+                <article key={step.number} className="group rounded-2xl border border-[#102136]/10 bg-white/60 p-5 transition duration-500 hover:-translate-y-2 hover:bg-white hover:shadow-xl">
                   <div className="flex items-start justify-between"><span className="font-mono text-xs text-orange-600">{step.number}</span><span className="text-2xl text-orange-600 transition group-hover:rotate-12">{step.icon}</span></div>
                   <h3 className="mt-14 font-display text-2xl font-semibold">{step.title}</h3>
                   <p className="mt-3 text-sm leading-6 text-slate-600">{step.body}</p>
@@ -208,7 +174,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="impact" data-reveal className={`landing-impact relative overflow-hidden py-24 transition-all duration-1000 sm:py-32 ${visibleSections.impact ? 'landing-visible' : 'landing-hidden'}`}>
+      <section id="impact" data-reveal className={`relative overflow-hidden bg-[#0b1c2d] py-24 transition-all duration-1000 sm:py-32 ${visibleSections.impact ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_60%_50%,rgba(43,162,182,.15),transparent_60%)]" />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="mb-16 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-500"><span className="font-mono text-cyan-300">02</span><span className="h-px w-12 bg-cyan-300/40" />The city, in motion</div>
@@ -242,7 +208,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section data-reveal id="proof" className={`landing-proof py-24 transition-all duration-1000 sm:py-32 ${visibleSections.proof ? 'landing-visible' : 'landing-hidden'}`}>
+      <section data-reveal id="proof" className={`bg-[#f1eee8] py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections.proof ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center lg:gap-20 lg:px-10">
           <div className="mb-0 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-400 lg:col-span-2"><span className="font-mono text-orange-600">03</span><span className="h-px w-12 bg-orange-300" />What progress looks like</div>
           <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">Proof over promises</p><h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-[-.04em] sm:text-6xl">See the change.<br /><span className="text-slate-400">Feel the trust.</span></h2><p className="mt-6 max-w-md leading-7 text-slate-600">Every resolved issue is a small but visible contract between a citizen and their city.</p></div>
@@ -254,7 +220,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="landing-cta relative overflow-hidden py-20 sm:py-28">
+      <section className="relative overflow-hidden bg-orange-300 py-20 text-[#07111f] sm:py-28">
         <div className="absolute -right-20 -top-32 h-96 w-96 rounded-full border border-[#07111f]/10" /><div className="absolute -right-4 -top-16 h-64 w-64 rounded-full border border-[#07111f]/10" />
         <div className="relative mx-auto flex max-w-7xl flex-col justify-between gap-10 px-5 sm:px-8 lg:flex-row lg:items-end lg:px-10">
           <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-[#07111f]/60">Your city is listening</p><h2 className="max-w-3xl font-display text-5xl font-semibold leading-[.98] tracking-[-.05em] sm:text-7xl">The next fix<br />starts here.</h2></div>
@@ -262,7 +228,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="landing-footer px-5 py-10 text-slate-400 sm:px-8 lg:px-10">
+      <footer className="bg-[#07111f] px-5 py-10 text-slate-400 sm:px-8 lg:px-10">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-400 font-display font-bold text-[#07111f]">N</span><span className="font-display font-bold text-white">nivaran<span className="text-orange-300">.</span></span></div>
           <div className="flex gap-6 text-xs"><Link to="/login" className="transition hover:text-white">Sign in</Link><Link to="/register" className="transition hover:text-white">Register</Link><Link to="/transparency" className="transition hover:text-white">Transparency</Link></div>
