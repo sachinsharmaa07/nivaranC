@@ -133,6 +133,18 @@
   background-image: radial-gradient(circle at 20% 0%, rgba(255, 255, 255, .03), transparent 30%);
 }
 
+.landing-scroll-progress {
+  height: 2px;
+}
+
+.landing-scroll-progress span {
+  background: #fdba74;
+  box-shadow: 0 0 12px rgba(253, 186, 116, .75);
+  display: block;
+  height: 100%;
+  transition: width .1s linear;
+}
+
 .landing-noise {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.25'/%3E%3C/svg%3E");
   inset: 0;
@@ -164,6 +176,16 @@
 
 .landing-orbit {
   animation: landing-spin 28s linear infinite;
+}
+
+.landing-hero-orbit,
+.landing-hero-card {
+  transform: translate3d(var(--pointer-x, 0), var(--pointer-y, 0), 0);
+  transition: transform .7s cubic-bezier(.2, .7, .2, 1);
+}
+
+.landing-report-orb {
+  animation: landing-float 5s ease-in-out infinite;
 }
 
 .landing-reveal {
@@ -201,6 +223,11 @@
   to { transform: rotate(360deg); }
 }
 
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
 @keyframes landing-ticker {
   to { transform: translateX(-50%); }
 }
@@ -211,8 +238,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-orbit, .landing-reveal, .landing-ticker-track, .landing-chapter-title { animation: none; }
+  .landing-orbit, .landing-reveal, .landing-ticker-track, .landing-chapter-title, .landing-report-orb { animation: none; }
   .landing-hidden { opacity: 1; transform: none; }
+  .landing-hero-orbit, .landing-hero-card { transform: none; }
   html { scroll-behavior: auto; }
 }
 

@@ -52,13 +52,20 @@ function Arrow() {
 
 export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [scrollProgress, setScrollProgress] = useState(0)
+  const [pointer, setPointer] = useState({ x: 0, y: 0 })
   const [activeReport, setActiveReport] = useState(0)
   const [visibleSections, setVisibleSections] = useState({})
   const [activePathway, setActivePathway] = useState(0)
   const [activeChapter, setActiveChapter] = useState(0)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24)
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24)
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      setScrollProgress(maxScroll > 0 ? (window.scrollY / maxScroll) * 100 : 0)
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
@@ -86,8 +93,20 @@ export default function Landing() {
   }, [])
 
   return (
-    <main className="landing-page min-h-screen overflow-hidden bg-[#07111f] text-white">
+    <main
+      className="landing-page min-h-screen overflow-hidden bg-[#07111f] text-white"
+      onPointerMove={(event) => {
+        if (event.pointerType === 'touch') return
+        setPointer({
+          x: (event.clientX / window.innerWidth - 0.5) * 2,
+          y: (event.clientY / window.innerHeight - 0.5) * 2,
+        })
+      }}
+    >
       <div className="landing-noise" />
+      <div className="landing-scroll-progress fixed left-0 right-0 top-0 z-[70]">
+        <span style={{ width: `${scrollProgress}%` }} />
+      </div>
       <header className={`landing-nav fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled ? 'landing-nav-scrolled' : ''}`}>
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8 lg:px-10">
           <a href="#top" className="flex items-center gap-3" aria-label="Nivaran home">
@@ -104,7 +123,23 @@ export default function Landing() {
             <Link to="/register" className="rounded-full bg-orange-400 px-4 py-2.5 text-sm font-bold text-[#07111f] transition hover:-translate-y-0.5 hover:bg-orange-300">
               Join Nivaran <Arrow />
             </Link>
+            <button type="button" aria-label="Toggle navigation menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex h-10 w-10 flex-col items-center justify-center gap-1.5 rounded-full border border-white/20 md:hidden">
+              <span className={`h-px w-4 bg-white transition ${menuOpen ? 'translate-y-1 rotate-45' : ''}`} />
+              <span className={`h-px w-4 bg-white transition ${menuOpen ? '-rotate-45' : ''}`} />
+            </button>
           </div>
+        </div>
+        <div className={`overflow-hidden border-t border-white/10 bg-[#07111f]/95 transition-all duration-300 md:hidden ${menuOpen ? 'max-h-72 opacity-100' : 'max-h-0 opacity-0'}`}>
+          <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-4 text-sm text-slate-300">
+            {[
+              ['How it works', '#how-it-works'],
+              ['Explore pathways', '#pathways'],
+              ['The journal', '#chapters'],
+              ['Public ledger', '/transparency'],
+            ].map(([label, href]) => href.startsWith('#') ? (
+              <a key={label} href={href} onClick={() => setMenuOpen(false)} className="border-b border-white/10 py-3 transition hover:text-white">{label}</a>
+            ) : <Link key={label} to={href} onClick={() => setMenuOpen(false)} className="border-b border-white/10 py-3 transition hover:text-white">{label}</Link>)}
+          </nav>
         </div>
       </header>
       <div className="landing-utility fixed inset-x-0 top-[76px] z-40 hidden border-y border-white/10 bg-[#07111f]/55 px-5 py-2 text-[9px] font-bold uppercase tracking-[.18em] text-slate-500 backdrop-blur-md lg:block">
@@ -118,14 +153,14 @@ export default function Landing() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_22%,rgba(21,113,148,.28),transparent_34%),radial-gradient(circle_at_15%_15%,rgba(245,116,35,.16),transparent_28%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(110deg,rgba(7,17,31,.98)_10%,rgba(7,17,31,.78)_46%,rgba(7,17,31,.18)),linear-gradient(0deg,#07111f_0%,transparent_42%)]" />
         <div className="landing-grid absolute inset-0 opacity-30" />
-        <div className="absolute right-[-10%] top-28 -z-10 h-[560px] w-[560px] rounded-full border border-cyan-300/20 lg:right-[4%]">
+        <div className="landing-hero-orbit absolute right-[-10%] top-28 -z-10 h-[560px] w-[560px] rounded-full border border-cyan-300/20 lg:right-[4%]" style={{ '--pointer-x': `${pointer.x * -16}px`, '--pointer-y': `${pointer.y * -10}px` }}>
           <div className="absolute inset-10 rounded-full border border-cyan-300/20" />
           <div className="absolute inset-24 rounded-full border border-orange-300/20" />
           <div className="landing-orbit absolute inset-0 rounded-full border border-dashed border-cyan-200/20" />
           <span className="absolute left-[9%] top-[31%] h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_8px_rgba(103,232,249,.45)]" />
           <span className="absolute right-[18%] top-[17%] h-2 w-2 rounded-full bg-orange-300 shadow-[0_0_20px_8px_rgba(253,186,116,.4)]" />
         </div>
-        <div className="absolute right-[6%] top-44 hidden h-[420px] w-[490px] overflow-hidden rounded-[2rem] border border-white/20 bg-[#081624]/70 shadow-2xl shadow-cyan-950/40 lg:block">
+        <div className="landing-hero-card absolute right-[6%] top-44 hidden h-[420px] w-[490px] overflow-hidden rounded-[2rem] border border-white/20 bg-[#081624]/70 shadow-2xl shadow-cyan-950/40 lg:block" style={{ '--pointer-x': `${pointer.x * 10}px`, '--pointer-y': `${pointer.y * 7}px` }}>
           <img src="/hero_city_grid.jpg" alt="Nivaran city operations grid" className="h-full w-full object-cover opacity-70 mix-blend-screen" />
           <div className="absolute inset-0 bg-gradient-to-tr from-[#07111f] via-transparent to-cyan-300/10" />
           <div className="absolute left-6 top-6 flex items-center gap-2 rounded-full border border-cyan-200/30 bg-[#07111f]/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-200 backdrop-blur">
@@ -139,6 +174,9 @@ export default function Landing() {
           <p className="text-[10px] uppercase tracking-widest text-orange-300">Live response</p>
           <p className="mt-1 font-mono text-sm text-white">Crew 05 · 04 min away</p>
         </div>
+        <Link to="/register" className="landing-report-orb group absolute bottom-24 right-5 flex h-24 w-24 items-center justify-center rounded-full border border-orange-200/50 bg-orange-300 text-center text-[10px] font-bold uppercase leading-4 tracking-wider text-[#07111f] shadow-[0_0_0_10px_rgba(253,186,116,.08),0_0_50px_rgba(253,186,116,.25)] transition hover:scale-105 hover:bg-white sm:right-10 lg:bottom-32 lg:right-[11%]">
+          <span>Report<br />an issue <span className="block text-base transition group-hover:translate-x-1"><Arrow /></span></span>
+        </Link>
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="max-w-3xl">
             <p className="landing-reveal mb-7 flex items-center gap-3 text-xs font-bold uppercase tracking-[.25em] text-orange-300">
