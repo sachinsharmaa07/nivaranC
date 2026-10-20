@@ -41,11 +41,27 @@ function Arrow() {
 export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
   const [activeReport, setActiveReport] = useState(0)
+  const [visibleSections, setVisibleSections] = useState({})
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    const sections = document.querySelectorAll('[data-reveal]')
+    const observer = new IntersectionObserver(
+      (entries) => entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          setVisibleSections((current) => ({ ...current, [entry.target.id]: true }))
+          observer.unobserve(entry.target)
+        }
+      }),
+      { threshold: 0.14 },
+    )
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
@@ -89,6 +105,20 @@ export default function Landing() {
           <span className="absolute left-[9%] top-[31%] h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_20px_8px_rgba(103,232,249,.45)]" />
           <span className="absolute right-[18%] top-[17%] h-2 w-2 rounded-full bg-orange-300 shadow-[0_0_20px_8px_rgba(253,186,116,.4)]" />
         </div>
+        <div className="absolute right-[6%] top-44 hidden h-[420px] w-[490px] overflow-hidden rounded-[2rem] border border-white/20 bg-[#081624]/70 shadow-2xl shadow-cyan-950/40 lg:block">
+          <img src="/hero_city_grid.jpg" alt="Nivaran city operations grid" className="h-full w-full object-cover opacity-70 mix-blend-screen" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-[#07111f] via-transparent to-cyan-300/10" />
+          <div className="absolute left-6 top-6 flex items-center gap-2 rounded-full border border-cyan-200/30 bg-[#07111f]/70 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-cyan-200 backdrop-blur">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" /> City systems online
+          </div>
+          <div className="absolute bottom-6 left-6 right-6 grid grid-cols-3 gap-2 text-[10px]">
+            {signals.map((signal) => <div key={signal.label} className="rounded-xl border border-white/10 bg-[#07111f]/75 p-3 backdrop-blur"><span className={`mb-2 block h-1 w-8 rounded-full ${signal.color}`} /><strong className="block text-lg text-white">{signal.value}</strong><span className="text-slate-500">{signal.label}</span></div>)}
+          </div>
+        </div>
+        <div className="absolute right-[27%] top-[57%] hidden rounded-xl border border-orange-200/30 bg-[#07111f]/90 px-4 py-3 shadow-xl backdrop-blur lg:block">
+          <p className="text-[10px] uppercase tracking-widest text-orange-300">Live response</p>
+          <p className="mt-1 font-mono text-sm text-white">Crew 05 · 04 min away</p>
+        </div>
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
           <div className="max-w-3xl">
             <p className="landing-reveal mb-7 flex items-center gap-3 text-xs font-bold uppercase tracking-[.25em] text-orange-300">
@@ -117,8 +147,13 @@ export default function Landing() {
         <div className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 items-center gap-3 text-[10px] uppercase tracking-[.22em] text-slate-500 md:flex"><span className="h-10 w-px bg-gradient-to-b from-orange-300 to-transparent" /> Scroll to explore</div>
       </section>
 
-      <section id="how-it-works" className="relative bg-[#f1eee8] py-24 text-[#102136] sm:py-32">
+      <div className="landing-ticker overflow-hidden border-y border-white/10 bg-[#071421] py-3 text-[10px] font-bold uppercase tracking-[.22em] text-slate-400">
+        <div className="landing-ticker-track flex min-w-max gap-12"><span>Built for the everyday</span><span>•</span><span>Made transparent by design</span><span>•</span><span>One report can move a city</span><span>•</span><span>Built for the everyday</span><span>•</span><span>Made transparent by design</span></div>
+      </div>
+
+      <section id="how-it-works" data-reveal className={`relative bg-[#f1eee8] py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections['how-it-works'] ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <div className="mb-16 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-400"><span className="font-mono text-orange-600">01</span><span className="h-px w-12 bg-orange-300" />The Nivaran method</div>
           <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr] lg:gap-24">
             <div>
               <p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">A simple civic loop</p>
@@ -139,9 +174,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="impact" className="relative overflow-hidden bg-[#0b1c2d] py-24 sm:py-32">
+      <section id="impact" data-reveal className={`relative overflow-hidden bg-[#0b1c2d] py-24 transition-all duration-1000 sm:py-32 ${visibleSections.impact ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="absolute right-0 top-0 h-full w-1/2 bg-[radial-gradient(circle_at_60%_50%,rgba(43,162,182,.15),transparent_60%)]" />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <div className="mb-16 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-500"><span className="font-mono text-cyan-300">02</span><span className="h-px w-12 bg-cyan-300/40" />The city, in motion</div>
           <div className="flex flex-col justify-between gap-8 sm:flex-row sm:items-end">
             <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-cyan-300">City pulse · live</p><h2 className="max-w-2xl font-display text-4xl font-semibold leading-tight tracking-[-.04em] sm:text-6xl">Every report leaves a <span className="text-cyan-300">signal.</span></h2></div>
             <span className="flex items-center gap-2 pb-2 text-xs font-semibold text-emerald-300"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> Live network</span>
@@ -172,8 +208,9 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="bg-[#f1eee8] py-24 text-[#102136] sm:py-32">
+      <section data-reveal id="proof" className={`bg-[#f1eee8] py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections.proof ? 'landing-visible' : 'landing-hidden'}`}>
         <div className="mx-auto grid max-w-7xl gap-10 px-5 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center lg:gap-20 lg:px-10">
+          <div className="mb-0 flex items-center gap-4 text-[10px] font-bold uppercase tracking-[.24em] text-slate-400 lg:col-span-2"><span className="font-mono text-orange-600">03</span><span className="h-px w-12 bg-orange-300" />What progress looks like</div>
           <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">Proof over promises</p><h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-[-.04em] sm:text-6xl">See the change.<br /><span className="text-slate-400">Feel the trust.</span></h2><p className="mt-6 max-w-md leading-7 text-slate-600">Every resolved issue is a small but visible contract between a citizen and their city.</p></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="group relative overflow-hidden rounded-3xl sm:col-span-2"><img src="/pothole_before.jpg" alt="A pothole before repair" className="h-64 w-full object-cover grayscale transition duration-700 group-hover:scale-105 sm:h-80" /><div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" /><span className="absolute bottom-5 left-5 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#102136]">Reported · 08:42</span></div>

@@ -166,6 +166,20 @@
 .landing-delay-2 { animation-delay: .24s; }
 .landing-delay-3 { animation-delay: .36s; }
 
+.landing-hidden {
+  opacity: 0;
+  transform: translateY(34px);
+}
+
+.landing-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.landing-ticker-track {
+  animation: landing-ticker 26s linear infinite;
+}
+
 @keyframes landing-rise {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
@@ -175,8 +189,13 @@
   to { transform: rotate(360deg); }
 }
 
+@keyframes landing-ticker {
+  to { transform: translateX(-50%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .landing-orbit, .landing-reveal { animation: none; }
+  .landing-orbit, .landing-reveal, .landing-ticker-track { animation: none; }
+  .landing-hidden { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }
 
