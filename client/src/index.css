@@ -154,6 +154,14 @@
   backdrop-filter: blur(18px);
 }
 
+.landing-utility {
+  transition: opacity .4s ease, transform .4s ease;
+}
+
+.landing-nav-scrolled + .landing-utility {
+  opacity: .7;
+}
+
 .landing-orbit {
   animation: landing-spin 28s linear infinite;
 }

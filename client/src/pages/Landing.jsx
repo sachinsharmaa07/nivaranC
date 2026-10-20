@@ -34,6 +34,12 @@ const liveReports = [
   { id: 'NIV-9812', title: 'Community dump overflow', location: 'Railway Colony · West', status: 'Resolved today', tone: 'green' },
 ]
 
+const pathways = [
+  { eyebrow: 'FOR CITIZENS', title: 'Make your street visible', body: 'Report a pothole, leak, light, or anything that keeps your neighbourhood from working.', image: '/pothole_before.jpg', link: '/register', action: 'Report an issue' },
+  { eyebrow: 'FOR COMMUNITIES', title: 'See what is changing', body: 'Explore a living public record of the problems being solved around you.', image: '/ward_radar_hud.jpg', link: '/transparency', action: 'Explore the ledger' },
+  { eyebrow: 'FOR CITIES', title: 'Move from noise to signal', body: 'Give every department one clear operating picture and every citizen one clear answer.', image: '/hero_city_grid.jpg', link: '/login', action: 'Open city access' },
+]
+
 function Arrow() {
   return <span aria-hidden="true">↗</span>
 }
@@ -42,6 +48,7 @@ export default function Landing() {
   const [scrolled, setScrolled] = useState(false)
   const [activeReport, setActiveReport] = useState(0)
   const [visibleSections, setVisibleSections] = useState({})
+  const [activePathway, setActivePathway] = useState(0)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24)
@@ -93,6 +100,12 @@ export default function Landing() {
           </div>
         </div>
       </header>
+      <div className="landing-utility fixed inset-x-0 top-[76px] z-40 hidden border-y border-white/10 bg-[#07111f]/55 px-5 py-2 text-[9px] font-bold uppercase tracking-[.18em] text-slate-500 backdrop-blur-md lg:block">
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <span>National civic response network</span>
+          <span className="flex items-center gap-6"><span>28 active incidents</span><span>8,429 citizens online</span><span className="text-orange-300">India · English</span></span>
+        </div>
+      </div>
 
       <section id="top" className="relative isolate min-h-[760px] overflow-hidden pt-32 lg:min-h-[850px]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_72%_22%,rgba(21,113,148,.28),transparent_34%),radial-gradient(circle_at_15%_15%,rgba(245,116,35,.16),transparent_28%)]" />
@@ -144,6 +157,17 @@ export default function Landing() {
             <div className="border-l border-white/10 pl-5"><p className="font-display text-2xl font-semibold">94<span className="text-orange-300">%</span></p><p className="mt-1 text-[10px] uppercase tracking-[.16em] text-slate-500">Issues resolved</p></div>
           </div>
         </div>
+        <div className="absolute bottom-0 left-0 right-0 hidden border-t border-white/10 bg-[#07111f]/55 backdrop-blur-md lg:block">
+          <div className="mx-auto grid max-w-7xl grid-cols-3 px-10">
+            {['Report what matters', 'Track every response', 'Verify the outcome'].map((item, index) => (
+              <div key={item} className="group flex items-center gap-4 border-r border-white/10 px-6 py-5 first:pl-0 last:border-0">
+                <span className="font-mono text-xs text-orange-300">0{index + 1}</span>
+                <span className="text-xs font-semibold text-slate-300 transition group-hover:text-white">{item}</span>
+                <Arrow />
+              </div>
+            ))}
+          </div>
+        </div>
         <div className="absolute bottom-7 left-1/2 hidden -translate-x-1/2 items-center gap-3 text-[10px] uppercase tracking-[.22em] text-slate-500 md:flex"><span className="h-10 w-px bg-gradient-to-b from-orange-300 to-transparent" /> Scroll to explore</div>
       </section>
 
@@ -170,6 +194,27 @@ export default function Landing() {
                 </article>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section data-reveal id="pathways" className={`relative bg-white py-24 text-[#102136] transition-all duration-1000 sm:py-32 ${visibleSections.pathways ? 'landing-visible' : 'landing-hidden'}`}>
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <div className="mb-14 flex items-end justify-between gap-8">
+            <div><p className="mb-5 text-xs font-bold uppercase tracking-[.22em] text-orange-600">Find your starting point</p><h2 className="max-w-2xl font-display text-4xl font-semibold leading-[1.02] tracking-[-.04em] sm:text-6xl">There’s a role for<br /><span className="text-slate-400">everyone in the fix.</span></h2></div>
+            <div className="hidden gap-2 sm:flex">{pathways.map((pathway, index) => <button key={pathway.eyebrow} type="button" aria-label={`Show ${pathway.eyebrow.toLowerCase()}`} onClick={() => setActivePathway(index)} className={`h-2 rounded-full transition-all ${activePathway === index ? 'w-10 bg-orange-500' : 'w-2 bg-slate-300'}`} />)}</div>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {pathways.map((pathway, index) => (
+              <Link to={pathway.link} key={pathway.eyebrow} onMouseEnter={() => setActivePathway(index)} className={`group relative min-h-[410px] overflow-hidden rounded-2xl transition duration-500 lg:min-h-[480px] ${activePathway === index ? 'lg:-translate-y-3 lg:shadow-2xl' : 'opacity-80 hover:opacity-100'}`}>
+                <img src={pathway.image} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07111f] via-[#07111f]/30 to-transparent" />
+                <div className="relative flex h-full flex-col justify-between p-6 text-white sm:p-8">
+                  <div className="flex items-center justify-between"><span className="rounded-full border border-white/30 bg-black/10 px-3 py-1.5 text-[10px] font-bold tracking-[.16em] backdrop-blur">{pathway.eyebrow}</span><span className="text-xl transition group-hover:translate-x-1 group-hover:-translate-y-1"><Arrow /></span></div>
+                  <div><h3 className="max-w-xs font-display text-3xl font-semibold leading-tight">{pathway.title}</h3><p className="mt-3 max-w-sm text-sm leading-6 text-slate-300">{pathway.body}</p><span className="mt-6 inline-block border-b border-orange-300 pb-1 text-xs font-bold text-orange-300">{pathway.action}</span></div>
+                </div>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
