@@ -23,9 +23,21 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Municipality',
     required: function () {
-      return this.role !== 'superadmin'
+      return this.role !== 'superadmin' && this.jurisdictionStatus !== 'pending_expansion'
     },
+    default: null,
     index: true,
+  },
+  jurisdictionStatus: {
+    type: String,
+    enum: ['active', 'pending_expansion'],
+    default: 'active',
+    index: true,
+  },
+  requestedCity: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'CityRequest',
+    default: null,
   },
   homeAddress: {
     text: {

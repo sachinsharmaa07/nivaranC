@@ -38,25 +38,25 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: 'Invalid role. Only citizen or staff registration is allowed.' })
     }
 
-    // Validate municipality is required
-    if (!municipality) {
-      return res.status(400).json({ message: 'City/Municipality selection is required' })
+    // Validate municipality is required (mandatory for staff; optional for citizens who set jurisdiction in step 3 or request city)
+    let muniDoc = null
+    if (municipality) {
+      muniDoc = await Municipality.findOne({ _id: municipality })
+      if (!muniDoc) {
+        return res.status(400).json({ message: 'Invalid or inactive municipality selected' })
+      }
+
+      const { isLive } = await getCityStatus(muniDoc._id)
+      if (!isLive) {
+        return res.status(403).json({ message: 'This city is not live on Nivaran yet' })
+      }
+    } else if (role === 'staff') {
+      return res.status(400).json({ message: 'City/Municipality selection is required for staff registration' })
     }
 
-    const muniDoc = await Municipality.findOne({ _id: municipality })
-    if (!muniDoc) {
-      return res.status(400).json({ message: 'Invalid or inactive municipality selected' })
-    }
-
-    const { isLive } = await getCityStatus(muniDoc._id)
-    if (!isLive) {
-      return res.status(403).json({ message: 'This city is not live on Nivaran yet' })
-    }
-
-    // Staff-specific validations
+    // Staff-specific validations (Staff registration requires municipality, department, employeeId)
     let deptDoc = null
     if (role === 'staff') {
-      // Department is required for staff
       if (!department) {
         return res.status(400).json({ message: 'Department selection is required for staff registration' })
       }
@@ -101,7 +101,23 @@ export const register = async (req, res) => {
     // Check if user already exists
     const existingUser = await User.findOne({ email })
     if (existingUser) {
-      return res.status(409).json({ message: 'Email already registered' })
+      if (!existingUser.isVerified) {
+        // User started registration but hasn't verified OTP yet — refresh OTP and let them proceed
+        const otp = generateOTP()
+        existingUser.otp = otp
+        existingUser.otpExpiry = new Date(Date.now() + 10 * 60 * 1000)
+        existingUser.lastOtpSentAt = new Date()
+        existingUser.name = name
+        existingUser.passwordHash = await bcrypt.hash(password, 10)
+        if (phone && phone.trim() !== '') existingUser.phone = phone
+        await existingUser.save()
+        await sendOTPEmail(email, otp)
+        return res.status(200).json({
+          message: 'Verification code resent. Please verify with OTP to complete registration.',
+          unverified: true,
+        })
+      }
+      return res.status(409).json({ message: 'Email already registered. Please sign in.' })
     }
 
     // Hash password
@@ -118,9 +134,10 @@ export const register = async (req, res) => {
       email,
       passwordHash,
       role,
-      municipality: muniDoc._id,
-      state: muniDoc.state || state,
-      city: muniDoc.name || city,
+      municipality: muniDoc ? muniDoc._id : null,
+      jurisdictionStatus: muniDoc ? 'active' : 'pending_expansion',
+      state: muniDoc ? (muniDoc.state || state) : (state || ''),
+      city: muniDoc ? (muniDoc.name || city) : (city || ''),
       otp,
       otpExpiry,
       lastOtpSentAt,
@@ -254,6 +271,8 @@ export const verifyOTP = async (req, res) => {
         email: user.email,
         role: user.role,
         municipality: user.municipality,
+        jurisdictionStatus: user.jurisdictionStatus || (user.municipality ? 'active' : 'pending_expansion'),
+        requestedCity: user.requestedCity,
         homeAddress: user.homeAddress,
       },
     })
@@ -363,6 +382,8 @@ export const login = async (req, res) => {
         email: user.email,
         role: user.role,
         municipality: user.municipality,
+        jurisdictionStatus: user.jurisdictionStatus || (user.municipality ? 'active' : 'pending_expansion'),
+        requestedCity: user.requestedCity,
         homeAddress: user.homeAddress,
         department: user.department,
       },
@@ -423,6 +444,90 @@ export const setPassword = async (req, res) => {
   } catch (error) {
     console.error('setPassword error:', error)
     res.status(500).json({ message: 'Server error during password setup' })
+  }
+}
+
+/**
+ * Update Jurisdiction / Address for verified user
+ * PATCH /api/auth/jurisdiction
+ * Requires auth token
+ */
+export const updateJurisdiction = async (req, res) => {
+  try {
+    const userId = req.user._id || req.user.userId
+    const { municipality, homeAddress, department, employeeId, designation } = req.body
+
+    if (!municipality) {
+      return res.status(400).json({ message: 'Municipality is required' })
+    }
+
+    const muniDoc = await Municipality.findOne({ _id: municipality })
+    if (!muniDoc) {
+      return res.status(400).json({ message: 'Invalid municipality selected' })
+    }
+
+    const { isLive } = await getCityStatus(muniDoc._id)
+    if (!isLive) {
+      return res.status(403).json({ message: 'This municipality is not live yet' })
+    }
+
+    const user = await User.findById(userId)
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+
+    user.municipality = muniDoc._id
+    user.city = muniDoc.name
+    user.state = muniDoc.state
+    user.jurisdictionStatus = 'active'
+    user.requestedCity = null
+
+    // Citizen: home address
+    if (user.role === 'citizen' && homeAddress && typeof homeAddress === 'object') {
+      user.homeAddress = {
+        text: homeAddress.text || '',
+        lat: typeof homeAddress.lat === 'number' ? homeAddress.lat : null,
+        lng: typeof homeAddress.lng === 'number' ? homeAddress.lng : null,
+      }
+    }
+
+    // Staff: department / employeeId / designation
+    if (user.role === 'staff') {
+      if (department) {
+        const deptDoc = await Department.findOne({ _id: department, municipality: muniDoc._id })
+        if (!deptDoc) return res.status(400).json({ message: 'Invalid department for selected municipality' })
+        if (deptDoc.isExternal) return res.status(400).json({ message: 'Cannot register for external department' })
+        user.department = deptDoc._id
+      }
+      if (employeeId && employeeId.trim()) {
+        // Check uniqueness
+        const dup = await User.findOne({ municipality: muniDoc._id, employeeId: employeeId.trim(), _id: { $ne: user._id } })
+        if (dup) return res.status(409).json({ message: 'Employee ID already exists in this municipality' })
+        user.employeeId = employeeId.trim()
+      }
+      if (designation && designation.trim()) user.designation = designation.trim()
+    }
+
+    await user.save()
+
+    res.json({
+      message: 'Jurisdiction updated successfully',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        municipality: muniDoc,
+        jurisdictionStatus: user.jurisdictionStatus,
+        homeAddress: user.homeAddress,
+        department: user.department,
+        employeeId: user.employeeId,
+        designation: user.designation,
+      },
+    })
+  } catch (error) {
+    console.error('updateJurisdiction error:', error)
+    res.status(500).json({ message: 'Server error updating jurisdiction' })
   }
 }
 

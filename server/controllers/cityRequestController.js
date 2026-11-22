@@ -1,10 +1,20 @@
 import crypto from 'crypto'
 import CityRequest from '../models/CityRequest.js'
 import Municipality from '../models/Municipality.js'
+import User from '../models/User.js'
 import { getCityStatus } from '../utils/cityStatus.js'
 
-// Known states from seed files or "Other"
-const ALLOWED_STATES = ['Punjab', 'Other']
+// All 28 States and 8 Union Territories of India + "Other"
+const ALLOWED_STATES = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+  'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka',
+  'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
+  'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
+  'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+  'Andaman and Nicobar Islands', 'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
+  'Ladakh', 'Lakshadweep', 'Puducherry', 'Other'
+]
 
 /**
  * Normalise city name for matching (lowercase, trimmed, collapse internal whitespace)
@@ -20,7 +30,9 @@ const normalizeCityName = (str) => {
  */
 export const createCityRequest = async (req, res) => {
   try {
-    const { cityName, state, email } = req.body
+    const rawCityName = req.body.cityName || req.body.name
+    const { state, email } = req.body
+    const cityName = rawCityName
 
     // 1. Validation
     if (!cityName || typeof cityName !== 'string') {
@@ -43,11 +55,20 @@ export const createCityRequest = async (req, res) => {
     }
 
     const cleanState = state.trim()
-    let emailHash = null
+    let effectiveEmail = email
+    let authenticatedUser = null
 
-    if (email !== undefined && email !== null && String(email).trim() !== '') {
-      const emailStr = String(email).trim().toLowerCase()
-      // Basic email validation regex
+    // If request comes from authenticated user
+    if (req.user) {
+      authenticatedUser = await User.findById(req.user._id || req.user.userId)
+      if (authenticatedUser) {
+        effectiveEmail = authenticatedUser.email
+      }
+    }
+
+    let emailHash = null
+    if (effectiveEmail !== undefined && effectiveEmail !== null && String(effectiveEmail).trim() !== '') {
+      const emailStr = String(effectiveEmail).trim().toLowerCase()
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       if (!emailRegex.test(emailStr)) {
         return res.status(400).json({ message: 'Invalid email address format' })
@@ -70,32 +91,45 @@ export const createCityRequest = async (req, res) => {
     }
 
     // 3. Upsert / update CityRequest
-    const existingRequest = await CityRequest.findOne({
+    let cityRequestDoc = await CityRequest.findOne({
       name: normalized,
       state: cleanState,
     })
 
     const now = new Date()
+    const requesterEntry = emailHash
+      ? {
+          emailHash,
+          user: authenticatedUser ? authenticatedUser._id : null,
+          userName: authenticatedUser ? authenticatedUser.name : '',
+          // Never store plain email for anonymous submissions — only hash is kept for privacy
+          userEmail: authenticatedUser ? authenticatedUser.email : '',
+          userPhone: authenticatedUser ? (authenticatedUser.phone || '') : '',
+          at: now,
+        }
+      : null
 
-    if (existingRequest) {
+    if (cityRequestDoc) {
       // Check if this email already counted
       let alreadyCounted = false
       if (emailHash) {
-        alreadyCounted = existingRequest.requesters.some((r) => r.emailHash === emailHash)
+        alreadyCounted = cityRequestDoc.requesters.some(
+          (r) => r.emailHash === emailHash || (authenticatedUser && r.user && r.user.toString() === authenticatedUser._id.toString())
+        )
       }
 
       if (!alreadyCounted) {
-        existingRequest.requestCount += 1
-        existingRequest.lastRequestedAt = now
-        if (emailHash) {
-          existingRequest.requesters.push({ emailHash, at: now })
+        cityRequestDoc.requestCount += 1
+        cityRequestDoc.lastRequestedAt = now
+        if (requesterEntry) {
+          cityRequestDoc.requesters.push(requesterEntry)
         }
-        await existingRequest.save()
+        await cityRequestDoc.save()
       }
     } else {
       // Create new request
-      const requesters = emailHash ? [{ emailHash, at: now }] : []
-      await CityRequest.create({
+      const requesters = requesterEntry ? [requesterEntry] : []
+      cityRequestDoc = await CityRequest.create({
         name: normalized,
         displayName: trimmedCity,
         state: cleanState,
@@ -107,12 +141,56 @@ export const createCityRequest = async (req, res) => {
       })
     }
 
-    // Generic success message - does not reveal counts or whether request already existed
+    // If user is logged in, link city request to user and set status
+    if (authenticatedUser) {
+      authenticatedUser.jurisdictionStatus = 'pending_expansion'
+      authenticatedUser.requestedCity = cityRequestDoc._id
+      authenticatedUser.city = cityRequestDoc.displayName
+      authenticatedUser.state = cityRequestDoc.state
+      await authenticatedUser.save()
+    }
+
     res.status(200).json({
       message: 'Thank you for your interest! We have recorded your request for this city.',
+      data: {
+        cityRequestId: cityRequestDoc._id,
+        cityName: cityRequestDoc.displayName,
+        state: cityRequestDoc.state,
+        status: cityRequestDoc.status,
+      },
     })
   } catch (err) {
     console.error('createCityRequest error:', err)
     res.status(500).json({ message: 'Server error recording city request' })
+  }
+}
+
+/**
+ * GET /api/city-requests/my-status
+ * Authenticated endpoint for citizens to fetch their requested city status.
+ */
+export const getMyCityRequestStatus = async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ message: 'Authentication required' })
+    }
+
+    const user = await User.findById(req.user._id || req.user.userId).populate('requestedCity')
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+
+    if (!user.requestedCity && user.jurisdictionStatus !== 'pending_expansion') {
+      return res.json({ hasRequestedCity: false, jurisdictionStatus: user.jurisdictionStatus || 'active' })
+    }
+
+    return res.json({
+      hasRequestedCity: true,
+      jurisdictionStatus: user.jurisdictionStatus,
+      cityRequest: user.requestedCity,
+    })
+  } catch (err) {
+    console.error('getMyCityRequestStatus error:', err)
+    res.status(500).json({ message: 'Server error retrieving city request status' })
   }
 }

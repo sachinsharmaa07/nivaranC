@@ -18,6 +18,7 @@ import adminDepartmentRoutes from './routes/adminDepartmentRoutes.js'
 import setupStatusRoutes from './routes/setupStatusRoutes.js'
 import cityRequestRoutes from './routes/cityRequestRoutes.js'
 import { initSlaCron } from './services/slaCron.js'
+import { seedCivicDefaults } from './utils/seedCivicDefaults.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { dirname } from 'path'
@@ -48,6 +49,9 @@ connectDB()
 
 // Initialize SLA Escalation Cron (Phase 7)
 initSlaCron()
+
+// Seed default Civic Atelier chapters into DB (idempotent)
+seedCivicDefaults()
 
 // CORS origins from CLIENT_URL (comma-separated, no wildcard)
 const allowedOrigins = process.env.CLIENT_URL

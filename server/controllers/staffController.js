@@ -271,11 +271,11 @@ export const approveStaffApplication = async (req, res) => {
 export const rejectStaffApplication = async (req, res) => {
   try {
     const { id } = req.params
-    const { reason } = req.body
+    const reason = (req.body.reason || req.body.rejectionReason || '').trim()
     const adminUser = req.user
 
-    if (!reason || reason.trim().length < 10) {
-      return res.status(400).json({ message: 'Rejection reason must be at least 10 characters' })
+    if (!reason || reason.length < 5) {
+      return res.status(400).json({ message: 'Rejection reason must be at least 5 characters' })
     }
 
     const applicant = await findInScope(User, req, id, [
@@ -338,10 +338,10 @@ export const rejectStaffApplication = async (req, res) => {
 export const revokeStaff = async (req, res) => {
   try {
     const { id } = req.params
-    const { reason } = req.body
+    const reason = (req.body.reason || req.body.revocationReason || '').trim()
     const adminUser = req.user
 
-    if (!reason || !reason.trim()) {
+    if (!reason) {
       return res.status(400).json({ message: 'Revocation reason is required' })
     }
 

@@ -2,6 +2,7 @@ import express from 'express'
 import { auth } from '../middleware/auth.js'
 import { requireSuperAdmin } from '../middleware/requireSuperAdmin.js'
 import { superadminWriteLimiter } from '../middleware/rateLimiters.js'
+import upload from '../middleware/upload.js'
 import {
   listMunicipalities,
   getMunicipality,
@@ -21,6 +22,12 @@ import {
   reactivateAdmin,
   listCityRequests,
   updateCityRequest,
+  deleteCityRequest,
+  getCityRequesters,
+  listCivicUpdates,
+  createCivicUpdate,
+  updateCivicUpdate,
+  deleteCivicUpdate,
 } from '../controllers/superadminController.js'
 
 const router = express.Router()
@@ -56,6 +63,14 @@ router.get('/audit-log', listAuditLog)
 
 // ── City Requests (Waitlist) ───────────────────────────────────────────────────
 router.get('/city-requests', listCityRequests)
+router.get('/city-requests/:id/requesters', getCityRequesters)
 router.patch('/city-requests/:id', superadminWriteLimiter, updateCityRequest)
+router.delete('/city-requests/:id', superadminWriteLimiter, deleteCityRequest)
+
+// ── Civic Updates & Atelier Management ─────────────────────────────────────────
+router.get('/updates', listCivicUpdates)
+router.post('/updates', superadminWriteLimiter, upload.single('image'), createCivicUpdate)
+router.put('/updates/:id', superadminWriteLimiter, upload.single('image'), updateCivicUpdate)
+router.delete('/updates/:id', superadminWriteLimiter, deleteCivicUpdate)
 
 export default router
