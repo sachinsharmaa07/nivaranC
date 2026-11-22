@@ -1166,7 +1166,7 @@ export default function Landing() {
         {/* Real-World Background Imagery */}
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <img
-            src="/civic_city_hero_b.jpg"
+            src="/hero.jpg"
             alt="Indian metropolitan civic infrastructure illuminated at dusk"
             className="hero-bg-image h-full w-full object-cover object-center opacity-60 filter contrast-115 brightness-95"
           />
