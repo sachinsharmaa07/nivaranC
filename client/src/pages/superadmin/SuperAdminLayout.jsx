@@ -102,58 +102,50 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] flex text-slate-800 font-sans selection:bg-[#B8860B]/20 selection:text-[#1C3557]">
-      
+    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans selection:bg-[#B8860B]/20 selection:text-[#1C3557]">
+
       {/* ──────────────────────────────────────────────────────────
-          DESKTOP EXECUTIVE COMMAND SIDEBAR (LEFT RAIL)
-          Distinctive vertical institutional layout — unlike any other portal
+          INNOVATIVE FLOATING GLASS SIDEBAR
+          Unique curved design with glass morphism and micro-interactions
       ────────────────────────────────────────────────────────── */}
       <aside
-        className={`hidden lg:flex flex-col bg-white border-r border-slate-200/90 shadow-[4px_0_24px_-4px_rgba(15,23,42,0.04)] sticky top-0 h-screen z-30 transition-all duration-300 ${
+        className={`hidden lg:flex flex-col sticky top-0 h-screen z-30 transition-all duration-300 ease-out ${
           sidebarCollapsed ? 'w-20' : 'w-72'
         }`}
+        style={{
+          marginLeft: '8px',
+          marginTop: '8px',
+          marginBottom: '8px',
+          borderRadius: '20px',
+          background: 'rgba(255, 255, 255, 0.95)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          border: '1px solid rgba(255, 255, 255, 0.8)',
+          boxShadow: '0 8px 32px rgba(28, 53, 87, 0.08), 0 2px 8px rgba(28, 53, 87, 0.04)'
+        }}
       >
-        {/* Top Gold Sovereign Accent Pinstripe */}
-        <div className="h-1 w-full bg-gradient-to-r from-[#B8860B] via-[#D97706] to-[#0F172A]" />
-
-        {/* Brand & Emblem Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between gap-3">
-          <Link to="/" title="Return to Nivaran Public Portal" className="flex items-center gap-3 overflow-hidden group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#334155] text-[#F59E0B] flex items-center justify-center shadow-md shadow-slate-900/10 flex-shrink-0 group-hover:scale-105 transition-transform border border-amber-500/20">
-              <Crown className="w-5 h-5" />
-            </div>
-            {!sidebarCollapsed && (
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-display font-black text-lg text-[#0F172A] tracking-tight">
-                    Nivaran
-                  </span>
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">
-                    Apex
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-400 font-medium tracking-wide uppercase truncate">
-                  National Federation
-                </p>
-              </div>
-            )}
+        {/* Brand Section */}
+        <div className="p-5 pb-3">
+          <Link to="/" title="Return to Nivaran Public Portal" className="flex items-center justify-center">
+            <motion.div
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-md"
+              style={{
+                background: 'linear-gradient(135deg, #1C3557 0%, #2D5078 100%)'
+              }}
+            >
+              <Crown className="w-6 h-6 text-white" />
+            </motion.div>
           </Link>
-
-          <button
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-            title={sidebarCollapsed ? 'Expand Navigation' : 'Collapse Navigation'}
-          >
-            <ChevronLeft className={`w-4 h-4 transition-transform duration-200 ${sidebarCollapsed ? 'rotate-180' : ''}`} />
-          </button>
         </div>
 
-        {/* Navigation Item Groups */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-5 space-y-6 scrollbar-thin">
+        {/* Navigation Items */}
+        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 scrollbar-thin">
           {NAV_GROUPS.map((grp, gIdx) => (
-            <div key={gIdx} className="space-y-1.5">
+            <div key={gIdx} className="space-y-1">
               {!sidebarCollapsed && (
-                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono mb-2">
                   {grp.group}
                 </div>
               )}
@@ -168,37 +160,55 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
                       key={to}
                       to={to}
                       title={sidebarCollapsed ? label : undefined}
-                      className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-xs transition-all duration-200 relative ${
-                        active
-                          ? 'bg-[#0F172A] text-white shadow-md shadow-slate-900/15'
-                          : 'text-slate-600 hover:text-[#0F172A] hover:bg-slate-50'
-                      }`}
+                      className="block"
                     >
-                      {/* Active Indicator Bar */}
-                      {active && (
-                        <motion.div
-                          layoutId="activeRail"
-                          className="absolute -left-3.5 top-2 bottom-2 w-1.5 rounded-r-md bg-[#B8860B]"
-                          transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-                        />
-                      )}
-
-                      <Icon
-                        className={`w-4 h-4 flex-shrink-0 transition-colors ${
-                          active ? 'text-[#F59E0B]' : 'text-slate-400 group-hover:text-slate-700'
+                      <motion.div
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        className={`group relative flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 ${
+                          active
+                            ? 'text-white'
+                            : 'text-slate-600 hover:text-[#1C3557]'
                         }`}
-                      />
-
-                      {!sidebarCollapsed && (
-                        <div className="min-w-0 flex-1">
-                          <div className={`font-semibold ${active ? 'text-white' : 'text-slate-800'}`}>
-                            {label}
-                          </div>
-                          <div className={`text-[10px] truncate ${active ? 'text-slate-300' : 'text-slate-400'}`}>
-                            {desc}
-                          </div>
+                        style={{
+                          background: active
+                            ? 'linear-gradient(135deg, #1C3557 0%, #2D5078 100%)'
+                            : 'transparent',
+                          boxShadow: active
+                            ? '0 4px 12px rgba(28, 53, 87, 0.2)'
+                            : 'none'
+                        }}
+                      >
+                        {/* Icon */}
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                          active
+                            ? 'bg-white/20'
+                            : 'bg-slate-100 group-hover:bg-[#1C3557]/10'
+                        }`}>
+                          <Icon
+                            className={`w-5 h-5 transition-colors ${
+                              active ? 'text-[#FFD700]' : 'text-slate-500 group-hover:text-[#1C3557]'
+                            }`}
+                          />
                         </div>
-                      )}
+
+                        {/* Active indicator dot */}
+                        {active && (
+                          <div className="absolute right-2 w-2 h-2 rounded-full bg-[#FFD700]" />
+                        )}
+
+                        {/* Text labels (hidden when collapsed) */}
+                        {!sidebarCollapsed && (
+                          <div className="min-w-0 flex-1">
+                            <div className={`font-semibold text-xs ${active ? 'text-white' : 'text-slate-800'}`}>
+                              {label}
+                            </div>
+                            <div className={`text-[10px] truncate ${active ? 'text-white/70' : 'text-slate-400'}`}>
+                              {desc}
+                            </div>
+                          </div>
+                        )}
+                      </motion.div>
                     </Link>
                   )
                 })}
@@ -207,62 +217,73 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
           ))}
         </div>
 
-        {/* Bottom Federation Telemetry Card */}
-        {!sidebarCollapsed && (
-          <div className="p-3.5 m-3 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/80 border border-slate-200/90 shadow-2xs">
-            <div className="flex items-center justify-between text-[11px] font-bold text-slate-700">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Apex Node Online
-              </span>
-              <span className="font-mono text-[10px] text-emerald-700 bg-emerald-100/60 px-1.5 py-0.5 rounded">
-                SECURE
-              </span>
-            </div>
-            <p className="text-[10px] text-slate-500 mt-1 leading-relaxed">
-              Cryptographic integrity active across all municipal jurisdictions.
-            </p>
-          </div>
-        )}
-
-        {/* User Identity & Logout Deck */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} gap-2`}>
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-[#0F172A] text-white flex items-center justify-center text-xs font-bold font-mono shadow-xs flex-shrink-0 border border-amber-500/30">
-                {user?.name?.charAt(0)?.toUpperCase() || 'S'}
+        {/* User Profile */}
+        <div className="p-3 border-t border-slate-100">
+          <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} gap-3`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold font-mono text-white shadow-sm"
+                  style={{
+                    background: 'linear-gradient(135deg, #1C3557 0%, #B8860B 100%)'
+                  }}
+                >
+                  {user?.name?.charAt(0)?.toUpperCase() || 'S'}
+                </div>
+                <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white" />
               </div>
               {!sidebarCollapsed && (
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-900 truncate leading-tight">
                     {user?.name || 'Super Admin'}
                   </p>
-                  <p className="text-[10px] text-amber-700 font-medium uppercase font-mono tracking-wider">
+                  <p className="text-[10px] font-medium uppercase font-mono tracking-wider" style={{ color: '#B8860B' }}>
                     Apex Master
                   </p>
                 </div>
               )}
             </div>
 
-            <button
-              onClick={handleLogout}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-              title="Sign Out of Apex Console"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            {!sidebarCollapsed && (
+              <button
+                onClick={handleLogout}
+                className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
+
+        {/* Collapse Toggle Button */}
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+          className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-12 rounded-full shadow-lg flex items-center justify-center transition-all z-40"
+          style={{
+            background: 'linear-gradient(135deg, #1C3557 0%, #B8860B 100%)'
+          }}
+          title={sidebarCollapsed ? 'Expand Navigation' : 'Collapse Navigation'}
+        >
+          <motion.div
+            animate={{ rotate: sidebarCollapsed ? 180 : 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <ChevronLeft className="w-4 h-4 text-white" />
+          </motion.div>
+        </motion.button>
       </aside>
 
       {/* ──────────────────────────────────────────────────────────
           RIGHT MAIN STAGE (TOP UTILITY BAR + CONTENT AREA)
       ────────────────────────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        
+
         {/* Top Executive Utility Bar */}
-        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-2xs h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8">
-          
+        <header className="sticky top-0 z-20 bg-white border-b border-slate-200 shadow-sm h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+
           {/* Left: Mobile Toggle + Breadcrumb */}
           <div className="flex items-center gap-3">
             <button
@@ -280,7 +301,7 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
                 <span>Nivaran Federation</span>
                 <ChevronRight className="w-3 h-3 text-slate-300" />
               </div>
-              <span className="font-bold text-[#0F172A] font-display text-sm tracking-tight">
+              <span className="font-bold text-[#1C3557] font-display text-sm tracking-tight">
                 {title || activeItemName}
               </span>
               {subtitle && (
@@ -294,14 +315,14 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
           {/* Right: Live IST Clock + Telemetry + Notification + Quick Profile */}
           <div className="flex items-center gap-3.5">
             {/* Live IST Synchronized Clock */}
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 font-mono text-xs text-slate-700 shadow-2xs">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-700">
               <Clock className="w-3.5 h-3.5 text-[#B8860B]" />
               <span className="font-semibold">{currentTime || '12:00:00 PM'}</span>
               <span className="text-[10px] text-slate-400 font-sans">IST</span>
             </div>
 
             {/* Statutory Federation Health Chip */}
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold shadow-2xs">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>National Grid Synced</span>
             </div>
@@ -313,7 +334,7 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
 
             {/* Mobile User Tag */}
             <div className="lg:hidden flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="w-7 h-7 rounded-lg bg-[#0F172A] text-white flex items-center justify-center text-xs font-bold font-mono">
+              <div className="w-7 h-7 rounded-lg bg-[#1C3557] text-white flex items-center justify-center text-xs font-bold font-mono">
                 {user?.name?.charAt(0) || 'S'}
               </div>
             </div>
@@ -326,7 +347,7 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
         </main>
 
         {/* Executive Footer Strip */}
-        <footer className="border-t border-slate-200/80 bg-white/70 py-4 px-6 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <footer className="border-t border-slate-200 bg-white py-4 px-6 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-700">Nivaran National Civic Infrastructure</span>
             <span>•</span>
@@ -363,12 +384,12 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
               {/* Drawer Header */}
               <div className="p-5 border-b border-slate-100 flex items-center justify-between">
                 <Link to="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#0F172A] text-[#F59E0B] flex items-center justify-center font-bold">
+                  <div className="w-9 h-9 rounded-xl bg-[#1C3557] text-white flex items-center justify-center font-bold">
                     <Crown className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="font-display font-black text-base text-[#0F172A]">Nivaran Apex</div>
-                    <p className="text-[10px] text-slate-400 uppercase font-mono">National Console</p>
+                    <div className="font-display font-black text-base text-[#1C3557]">Nivaran Apex</div>
+                    <p className="text-[10px] text-slate-500 uppercase font-mono">National Console</p>
                   </div>
                 </Link>
                 <button
@@ -399,11 +420,11 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
                             onClick={() => setMobileMenuOpen(false)}
                             className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
                               active
-                                ? 'bg-[#0F172A] text-white'
+                                ? 'bg-[#1C3557] text-white'
                                 : 'text-slate-700 hover:bg-slate-100'
                             }`}
                           >
-                            <Icon className={`w-4 h-4 ${active ? 'text-[#F59E0B]' : 'text-slate-400'}`} />
+                            <Icon className={`w-4 h-4 ${active ? 'text-[#FFD700]' : 'text-slate-400'}`} />
                             <div>
                               <div>{label}</div>
                               <div className={`text-[10px] font-normal ${active ? 'text-slate-300' : 'text-slate-400'}`}>
@@ -421,12 +442,12 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
               {/* Drawer Footer User Profile */}
               <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#0F172A] text-white flex items-center justify-center font-bold text-xs">
+                  <div className="w-8 h-8 rounded-xl bg-[#1C3557] text-white flex items-center justify-center font-bold text-xs">
                     {user?.name?.charAt(0) || 'S'}
                   </div>
                   <div>
                     <p className="text-xs font-bold text-slate-900">{user?.name || 'Super Admin'}</p>
-                    <p className="text-[10px] text-amber-700 font-mono">APEX MASTER</p>
+                    <p className="text-[10px] text-[#B8860B] font-mono">APEX MASTER</p>
                   </div>
                 </div>
                 <button

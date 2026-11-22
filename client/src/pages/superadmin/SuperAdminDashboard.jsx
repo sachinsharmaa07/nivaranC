@@ -77,21 +77,29 @@ export default function SuperAdminDashboard() {
       <div className="space-y-6">
 
         {/* ── 1. SOVEREIGN APEX BANNER ── */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0B132B] p-6 sm:p-8 text-white shadow-xl border border-amber-500/20">
+        <div 
+          className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(28, 53, 87, 0.95) 0%, rgba(29, 111, 164, 0.92) 50%, rgba(184, 134, 11, 0.88) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)'
+          }}
+        >
           {/* Ambient Glows */}
-          <div className="absolute -top-16 -right-16 w-72 h-72 bg-[#B8860B]/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-72 h-72 bg-[#3B82F6]/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -top-16 -right-16 w-72 h-72 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-72 h-72 bg-white/8 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-amber-500/30 text-[10.5px] font-bold tracking-widest uppercase text-[#FCD34D]">
-                <Crown size={13} className="text-[#F59E0B]" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[10.5px] font-bold tracking-widest uppercase text-white">
+                <Crown size={13} className="text-[#FFD700]" />
                 <span>Punjab Right to Service Act 2011 • Apex State Registry</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white font-display">
                 State-Wide Governance Matrix
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
+              <p className="text-xs sm:text-sm text-white/80 leading-relaxed font-normal">
                 Apex control plane across all Urban Local Bodies (ULBs). Oversee multi-city municipal corporations, dispatch integrity, city administrative credentials, and statutory adherence.
               </p>
             </div>
@@ -101,7 +109,7 @@ export default function SuperAdminDashboard() {
                 type="button"
                 onClick={() => loadData(true)}
                 disabled={loading || refreshing}
-                className="p-3 rounded-2xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/15 transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+                className="p-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/20 transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
                 title="Refresh State Matrix"
               >
                 <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
@@ -109,7 +117,7 @@ export default function SuperAdminDashboard() {
 
               <button
                 onClick={() => navigate('/superadmin/municipalities')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#B8860B] to-[#9A7009] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#B8860B]/25 hover:brightness-110 active:scale-95 transition"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white text-[#1C3557] text-xs sm:text-sm font-bold shadow-lg hover:shadow-xl hover:bg-white/95 active:scale-95 transition"
               >
                 <Building2 size={16} />
                 <span>Onboard New City</span>
@@ -117,7 +125,7 @@ export default function SuperAdminDashboard() {
 
               <button
                 onClick={() => navigate('/superadmin/admins')}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs sm:text-sm font-bold border border-white/15 transition hover:scale-105 active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs sm:text-sm font-bold border border-white/20 transition hover:scale-105 active:scale-95"
               >
                 <Users2 size={16} />
                 <span>Manage Admins</span>
@@ -126,22 +134,22 @@ export default function SuperAdminDashboard() {
           </div>
 
           {/* Quick HUD Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-xs">
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-3 border border-white/10">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Total Cities</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/20 text-xs">
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15">
+              <span className="text-[10px] uppercase font-bold text-white/70">Total Cities</span>
               <p className="text-xl font-black text-white mt-0.5">{totals.totalCities ?? 0}</p>
             </div>
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-3 border border-white/10">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Active Municipalities</span>
-              <p className="text-xl font-black text-[#FFDF78] mt-0.5">{totals.activeCities ?? 0}</p>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15">
+              <span className="text-[10px] uppercase font-bold text-white/70">Active Municipalities</span>
+              <p className="text-xl font-black text-[#FFD700] mt-0.5">{totals.activeCities ?? 0}</p>
             </div>
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-3 border border-white/10">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Accredited Admins</span>
-              <p className="text-xl font-black text-sky-400 mt-0.5">{totals.totalAdmins ?? 0}</p>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15">
+              <span className="text-[10px] uppercase font-bold text-white/70">Accredited Admins</span>
+              <p className="text-xl font-black text-white mt-0.5">{totals.totalAdmins ?? 0}</p>
             </div>
-            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-3 border border-white/10">
-              <span className="text-[10px] uppercase font-bold text-slate-400">State Resolution Index</span>
-              <p className="text-xl font-black text-emerald-400 mt-0.5">{overallResolutionRate}%</p>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15">
+              <span className="text-[10px] uppercase font-bold text-white/70">State Resolution Index</span>
+              <p className="text-xl font-black text-emerald-300 mt-0.5">{overallResolutionRate}%</p>
             </div>
           </div>
         </div>
@@ -158,11 +166,11 @@ export default function SuperAdminDashboard() {
           <motion.div
             whileHover={{ y: -3 }}
             onClick={() => navigate('/superadmin/municipalities')}
-            className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all"
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all hover:shadow-md"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Jurisdictions</span>
-              <div className="w-8 h-8 rounded-xl bg-[#1C3557]/10 text-[#1C3557] flex items-center justify-center font-bold">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Jurisdictions</span>
+              <div className="w-8 h-8 rounded-xl bg-[#1C3557]/8 text-[#1C3557] flex items-center justify-center font-bold">
                 <Building2 size={16} />
               </div>
             </div>
@@ -177,10 +185,10 @@ export default function SuperAdminDashboard() {
           <motion.div
             whileHover={{ y: -3 }}
             onClick={() => navigate('/superadmin/admins')}
-            className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all"
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all hover:shadow-md"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">City Leadership</span>
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">City Leadership</span>
               <div className="w-8 h-8 rounded-xl bg-amber-50 text-[#B8860B] flex items-center justify-center font-bold">
                 <Users2 size={16} />
               </div>
@@ -196,10 +204,10 @@ export default function SuperAdminDashboard() {
           <motion.div
             whileHover={{ y: -3 }}
             onClick={() => navigate('/superadmin/city-requests')}
-            className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all"
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all hover:shadow-md"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Expansion Pipeline</span>
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Expansion Pipeline</span>
               <div className="w-8 h-8 rounded-xl bg-sky-50 text-[#1D6FA4] flex items-center justify-center font-bold">
                 <MapPin size={16} />
               </div>
@@ -214,10 +222,10 @@ export default function SuperAdminDashboard() {
 
           <motion.div
             whileHover={{ y: -3 }}
-            className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-5 shadow-sm relative overflow-hidden transition-all"
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm relative overflow-hidden transition-all hover:shadow-md"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">State Grievances</span>
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">State Grievances</span>
               <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
                 <FileText size={16} />
               </div>
@@ -235,18 +243,18 @@ export default function SuperAdminDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
           {/* Left Column (7 cols): Comparative Bar Chart */}
-          <div className="lg:col-span-7 bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#1C3557]/10 text-[#1C3557] flex items-center justify-center font-bold">
+                  <div className="w-8 h-8 rounded-xl bg-[#1C3557]/8 text-[#1C3557] flex items-center justify-center font-bold">
                     <Activity size={16} />
                   </div>
                   <div>
                     <h2 className="font-display font-bold text-base text-[#1C3557]">
                       State-Wide Ticket Volume & Resolution
                     </h2>
-                    <p className="text-[11px] text-slate-400">Comparative performance across onboarded cities</p>
+                    <p className="text-[11px] text-slate-500">Comparative performance across onboarded cities</p>
                   </div>
                 </div>
 
@@ -273,15 +281,15 @@ export default function SuperAdminDashboard() {
                       <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: 'rgba(28, 53, 87, 0.95)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.98)',
                           backdropFilter: 'blur(10px)',
-                          color: '#fff',
-                          borderRadius: '16px',
-                          border: 'none',
-                          boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
+                          color: '#1C3557',
+                          borderRadius: '12px',
+                          border: '1px solid #E2E8F0',
+                          boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
                           fontSize: '12px',
                         }}
-                        itemStyle={{ color: '#fff' }}
+                        itemStyle={{ color: '#1C3557' }}
                       />
                       <Bar dataKey="reports" fill="#1C3557" name="Total Filed" radius={[6, 6, 0, 0]} />
                       <Bar dataKey="resolved" fill="#06785B" name="Resolved" radius={[6, 6, 0, 0]} />
@@ -301,18 +309,18 @@ export default function SuperAdminDashboard() {
           </div>
 
           {/* Right Column (5 cols): Recent Cryptographic Audit Trail */}
-          <div className="lg:col-span-5 bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#B8860B]/10 text-[#B8860B] flex items-center justify-center font-bold">
+                  <div className="w-8 h-8 rounded-xl bg-[#B8860B]/8 text-[#B8860B] flex items-center justify-center font-bold">
                     <ShieldCheck size={16} />
                   </div>
                   <div>
                     <h2 className="font-display font-bold text-base text-[#1C3557]">
                       Cryptographic Audit Trail
                     </h2>
-                    <p className="text-[11px] text-slate-400">Immutable administrative security log</p>
+                    <p className="text-[11px] text-slate-500">Immutable administrative security log</p>
                   </div>
                 </div>
 
@@ -336,7 +344,7 @@ export default function SuperAdminDashboard() {
                     return (
                       <div
                         key={log._id}
-                        className="p-3 rounded-2xl bg-slate-50/70 border border-slate-200/60 hover:bg-white transition-all flex items-start justify-between gap-3"
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-200 hover:bg-slate-100 transition-all flex items-start justify-between gap-3"
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -372,7 +380,7 @@ export default function SuperAdminDashboard() {
             <div className="pt-3 border-t border-slate-100">
               <Link
                 to="/superadmin/audit-log"
-                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5"
               >
                 <span>Inspect Full Cryptographic Ledger</span>
                 <ArrowRight size={13} />
@@ -383,13 +391,13 @@ export default function SuperAdminDashboard() {
         </div>
 
         {/* ── 4. STATE MUNICIPALITIES OVERVIEW TABLE ── */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-display font-black text-lg text-[#1C3557]">
                 Municipalities & Urban Local Bodies Roster
               </h2>
-              <p className="text-xs text-slate-400 font-medium mt-0.5">
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
                 Active municipal corporations, councils, administrative staffing density, and onboarding state
               </p>
             </div>
@@ -405,7 +413,7 @@ export default function SuperAdminDashboard() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-black uppercase tracking-wider text-slate-500">
+              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-3.5">Jurisdiction</th>
                   <th className="px-5 py-3.5">State Status</th>
@@ -428,10 +436,10 @@ export default function SuperAdminDashboard() {
                   perCity.map((city) => {
                     const onboardingPct = city.onboarding?.completion ?? (city.isActive ? 100 : 40)
                     return (
-                      <tr key={city.id} className="hover:bg-slate-50/60 transition-colors">
+                      <tr key={city.id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-xl bg-[#1C3557]/08 text-[#1C3557] flex items-center justify-center font-black text-xs border border-[#1C3557]/15">
+                            <div className="w-8 h-8 rounded-xl bg-[#1C3557]/8 text-[#1C3557] flex items-center justify-center font-black text-xs border border-[#1C3557]/15">
                               {city.name?.[0]?.toUpperCase()}
                             </div>
                             <div>

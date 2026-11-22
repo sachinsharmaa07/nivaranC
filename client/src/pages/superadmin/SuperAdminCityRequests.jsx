@@ -159,20 +159,28 @@ export default function SuperAdminCityRequests() {
       <div className="space-y-6">
 
         {/* ── TOP EXECUTIVE BANNER ── */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0B132B] p-6 sm:p-8 text-white shadow-xl border border-slate-700/60">
-          <div className="absolute -top-16 -right-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div 
+          className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(28, 53, 87, 0.95) 0%, rgba(29, 111, 164, 0.92) 50%, rgba(184, 134, 11, 0.88) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)'
+          }}
+        >
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-white/8 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold tracking-widest uppercase text-amber-300">
-                <Globe2 size={13} className="text-amber-400" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[11px] font-bold tracking-widest uppercase">
+                <Globe2 size={13} className="text-[#FFD700]" />
                 <span>Urban Expansion Pipeline</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-display">
                 Citizen Demand & City Requests
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-white/80 max-w-2xl leading-relaxed">
                 Direct waitlist signals submitted by citizens residing outside active municipal jurisdictions. 
                 Prioritize Urban Local Body outreach based on verified organic citizen demand.
               </p>
@@ -182,7 +190,7 @@ export default function SuperAdminCityRequests() {
               <button
                 onClick={() => fetchRequests(pagination.page)}
                 disabled={loading}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold border border-white/15 backdrop-blur-md transition-all active:scale-95"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 backdrop-blur-md transition-all active:scale-95"
               >
                 <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
                 <span>Refresh Signals</span>
@@ -193,7 +201,7 @@ export default function SuperAdminCityRequests() {
 
         {/* ── LIVE KPI METRIC CARDS ── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Total Demand Signals</span>
               <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
@@ -259,7 +267,7 @@ export default function SuperAdminCityRequests() {
         </div>
 
         {/* ── SEARCH & FILTER RIBBON ── */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
           <div className="relative flex-1 w-full md:max-w-md">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -314,7 +322,7 @@ export default function SuperAdminCityRequests() {
         )}
 
         {/* ── REQUESTS TABLE ── */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
           {loading ? (
             <div className="py-20 text-center text-xs text-slate-400 flex flex-col items-center gap-3">
               <div className="w-8 h-8 border-2 border-[#1C3557] border-t-transparent rounded-full animate-spin" />
@@ -331,7 +339,7 @@ export default function SuperAdminCityRequests() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-5 py-3.5">Requested Town / City</th>
                     <th className="px-5 py-3.5">State Province</th>

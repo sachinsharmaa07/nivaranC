@@ -172,26 +172,34 @@ export default function SuperAdminMunicipalities() {
       <div className="space-y-6">
 
         {/* ── TOP HEADER BANNER ── */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0B132B] p-6 sm:p-8 text-white shadow-xl border border-amber-500/20">
-          <div className="absolute -top-16 -right-16 w-64 h-64 bg-[#B8860B]/15 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-[#3B82F6]/15 rounded-full blur-3xl pointer-events-none" />
+        <div 
+          className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(28, 53, 87, 0.95) 0%, rgba(29, 111, 164, 0.92) 50%, rgba(184, 134, 11, 0.88) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)'
+          }}
+        >
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-white/8 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-amber-500/30 text-[10.5px] font-bold tracking-widest uppercase text-[#FCD34D]">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[10.5px] font-bold tracking-widest uppercase">
                 <span>🏛️ State Urban Local Bodies Matrix</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-display">
                 City Jurisdictions & Municipal Units
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
+              <p className="text-xs sm:text-sm text-white/80 max-w-xl">
                 Define urban boundaries, configure GIS centroids, provision municipal corporations, and manage regional operating status.
               </p>
             </div>
 
             <button
               onClick={openCreate}
-              className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#B8860B] to-[#9A7009] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#B8860B]/25 hover:brightness-110 active:scale-95 transition flex items-center gap-2 flex-shrink-0"
+              className="px-4 py-2.5 rounded-2xl bg-white text-[#1C3557] text-xs sm:text-sm font-bold shadow-lg hover:shadow-xl hover:bg-white/95 active:scale-95 transition flex items-center gap-2 flex-shrink-0"
             >
               <Plus size={16} />
               <span>Provision New City</span>
@@ -200,7 +208,7 @@ export default function SuperAdminMunicipalities() {
         </div>
 
         {/* ── SEARCH & FILTER CONTROLS ── */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative flex-1 w-full sm:max-w-md">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -237,7 +245,7 @@ export default function SuperAdminMunicipalities() {
         </div>
 
         {/* ── MUNICIPALITIES TABLE ── */}
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl border border-slate-200/80 overflow-hidden shadow-sm">
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
           {loading ? (
             <div className="py-20 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
               <div className="w-6 h-6 border-2 border-[#1C3557] border-t-transparent rounded-full animate-spin" />
@@ -254,7 +262,7 @@ export default function SuperAdminMunicipalities() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
-                <thead className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-5 py-3.5">Municipality & Type</th>
                     <th className="px-5 py-3.5">LGD Code</th>

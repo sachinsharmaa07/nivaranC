@@ -88,33 +88,41 @@ export default function SuperAdminAuditLog() {
     <SuperAdminLayout title="Audit Trail">
       <div className="space-y-6 max-w-7xl mx-auto">
         {/* Top Sovereign Header Banner */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#0B132B] p-7 text-white shadow-xl border border-amber-500/20">
-          <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-[#B8860B]/10 to-transparent pointer-events-none" />
-          <div className="absolute -right-8 -bottom-8 w-44 h-44 rounded-full bg-[#3B82F6]/10 blur-2xl pointer-events-none" />
+        <div 
+          className="relative overflow-hidden rounded-3xl p-7 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(28, 53, 87, 0.95) 0%, rgba(29, 111, 164, 0.92) 50%, rgba(184, 134, 11, 0.88) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)'
+          }}
+        >
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-white/8 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-amber-500/30 text-[#FCD34D] text-xs font-semibold uppercase tracking-wider mb-3">
-                <ShieldCheck className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-xs font-semibold uppercase tracking-wider mb-3">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#FFD700]" />
                 Immutable Statutory Audit Trail
               </div>
               <h1 className="text-2xl lg:text-3xl font-bold font-display tracking-tight text-white flex items-center gap-2.5">
                 Cryptographic Security & Action Ledger
               </h1>
-              <p className="text-slate-300 text-sm mt-1.5 max-w-2xl leading-relaxed">
+              <p className="text-white/80 text-sm mt-1.5 max-w-2xl leading-relaxed">
                 Legally admissible chronological registry capturing all credential provisions, tenant lifecycle transitions, operational overrides, and supervisory directives across the federation.
               </p>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 text-right">
-                <div className="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">Ledger Entries</div>
+              <div className="px-4 py-2.5 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 text-right">
+                <div className="text-[11px] uppercase tracking-wider text-white/70 font-semibold">Ledger Entries</div>
                 <div className="text-xl font-bold font-mono text-white mt-0.5">{pagination.total.toLocaleString()}</div>
               </div>
               <button
                 onClick={() => fetchLogs(pagination.page)}
                 disabled={loading}
-                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all flex items-center justify-center disabled:opacity-50"
+                className="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 transition-all flex items-center justify-center disabled:opacity-50"
                 title="Refresh Ledger"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -124,7 +132,7 @@ export default function SuperAdminAuditLog() {
         </div>
 
         {/* Filter and Action Strip */}
-        <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-600">
               <Filter className="w-3.5 h-3.5 text-[#1C3557]" />
@@ -167,7 +175,7 @@ export default function SuperAdminAuditLog() {
         )}
 
         {/* Ledger Table Container */}
-        <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           {loading ? (
             <div className="p-16 flex flex-col items-center justify-center text-slate-400 gap-3">
               <RefreshCw className="w-7 h-7 animate-spin text-[#1C3557]" />
@@ -187,7 +195,7 @@ export default function SuperAdminAuditLog() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                     <th className="px-5 py-3.5">Timestamp (IST)</th>
                     <th className="px-5 py-3.5">Administrative Action</th>
                     <th className="px-5 py-3.5">Jurisdiction / Tenant</th>
@@ -291,7 +299,7 @@ export default function SuperAdminAuditLog() {
 
           {/* Pagination Footer */}
           {pagination.totalPages > 1 && (
-            <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
               <div>
                 Showing entries {(pagination.page - 1) * 25 + 1} to{' '}
                 {Math.min(pagination.page * 25, pagination.total)} of {pagination.total}
