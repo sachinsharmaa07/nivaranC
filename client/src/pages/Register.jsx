@@ -186,14 +186,14 @@ export default function Register() {
 
   // Load municipalities
   useEffect(() => {
-    api.get('/api/municipalities').then(r => setMunicipalities(r.data.municipalities || [])).catch(() => {})
+    api.get('/api/municipalities').then(r => setMunicipalities(r.data.municipalities || [])).catch(() => { })
   }, [])
 
   // Load departments for staff
   useEffect(() => {
     if (role === 'staff' && formData.municipality) {
       api.get(`/api/municipalities/${formData.municipality}/departments`)
-        .then(r => setDepartments(r.data.departments || [])).catch(() => {})
+        .then(r => setDepartments(r.data.departments || [])).catch(() => { })
     } else {
       setDepartments([])
     }
@@ -658,7 +658,7 @@ export default function Register() {
                     </div>
                   </Field>
 
-                  <Field label="Create Password *" hint="Min 6 characters">
+                  <Field label="Create Password *" hint="Min 10 characters">
                     <div className="relative">
                       <div className="absolute left-3.5 inset-y-0 flex items-center pointer-events-none">
                         <Lock size={14} className="text-gray-300" />
@@ -794,18 +794,16 @@ export default function Register() {
                     <button
                       type="button"
                       onClick={() => setLocPanel('live')}
-                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                        locPanel === 'live' ? 'bg-white text-[#E65100] shadow-sm' : 'text-slate-500'
-                      }`}
+                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${locPanel === 'live' ? 'bg-white text-[#E65100] shadow-sm' : 'text-slate-500'
+                        }`}
                     >
                       <Building2 size={13} /> Choose Live City
                     </button>
                     <button
                       type="button"
                       onClick={() => setLocPanel('request')}
-                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
-                        locPanel === 'request' ? 'bg-white text-[#E65100] shadow-sm' : 'text-slate-500'
-                      }`}
+                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${locPanel === 'request' ? 'bg-white text-[#E65100] shadow-sm' : 'text-slate-500'
+                        }`}
                     >
                       <Globe size={13} /> My City is Not Listed
                     </button>
