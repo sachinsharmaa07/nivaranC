@@ -1,26 +1,36 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, Navigate } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import icon from 'leaflet/dist/images/marker-icon.png'
+import iconShadow from 'leaflet/dist/images/marker-shadow.png'
+import {
+  User, Building2, Mail, Lock, Phone, MapPin,
+  ArrowRight, ArrowLeft, AlertCircle,
+  FileBadge, Eye, EyeOff, Globe, X,
+  CheckCircle2, ShieldCheck, Clock, RefreshCw, Send, Check
+} from 'lucide-react'
 import api from '../utils/api'
-import AuthLayout from '../components/AuthLayout'
+import { useAuth } from '../context/AuthContext'
+import { getRoleDashboard } from '../utils/roleUtils'
 
-// Leaflet click & drag marker component for home pin
+L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
+
 function PinMarker({ position, setPosition }) {
   useMapEvents({
     click(e) {
       setPosition([e.latlng.lat, e.latlng.lng])
     },
   })
-
   return position ? (
     <Marker
       position={position}
       draggable={true}
       eventHandlers={{
         dragend(e) {
-          const marker = e.target
-          const coords = marker.getLatLng()
+          const coords = e.target.getLatLng()
           setPosition([coords.lat, coords.lng])
         },
       }}
@@ -28,29 +38,127 @@ function PinMarker({ position, setPosition }) {
   ) : null
 }
 
-const REGISTRATION_STEPS = [
-  { title: 'Citizen Identity' },
-  { title: 'Ward & Jurisdiction' },
-  { title: 'Instant Verification' },
+const CITIZEN_STEPS = ['Identity', 'Verify OTP', 'Location']
+const STAFF_STEPS = ['Identity', 'Department & Role']
+
+function getPasswordStrength(password) {
+  if (!password) return { score: 0, label: '', color: 'transparent', width: '0%' }
+  let score = 0
+  if (password.length >= 6) score += 1
+  if (password.length >= 10) score += 1
+  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1
+  if (/[0-9]/.test(password)) score += 1
+  if (/[^A-Za-z0-9]/.test(password)) score += 1
+
+  if (score <= 1) return { score: 1, label: 'Weak', color: '#DC2626', width: '25%' }
+  if (score === 2) return { score: 2, label: 'Fair', color: '#F59E0B', width: '50%' }
+  if (score === 3 || score === 4) return { score: 3, label: 'Good', color: '#0284C7', width: '75%' }
+  return { score: 4, label: 'Strong', color: '#00875A', width: '100%' }
+}
+
+function Field({ label, hint, children }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-black uppercase tracking-widest text-[#0B2545]/70">{label}</span>
+        {hint && <span className="text-[10px] text-gray-400">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Input({ icon: Icon, ...props }) {
+  const [focused, setFocused] = useState(false)
+  return (
+    <div className="relative">
+      {Icon && (
+        <div className="absolute left-3.5 inset-y-0 flex items-center pointer-events-none">
+          <Icon size={14} style={{ color: focused ? '#E65100' : '#d1d5db' }} />
+        </div>
+      )}
+      <input
+        {...props}
+        className={`w-full ${Icon ? 'pl-10' : 'pl-4'} pr-4 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none`}
+        style={{
+          background: focused ? 'rgba(255,255,255,0.95)' : 'rgba(11,37,69,0.04)',
+          border: `1.5px solid ${focused ? '#E65100' : 'rgba(11,37,69,0.1)'}`,
+          boxShadow: focused ? '0 0 0 3px rgba(230,81,0,0.1)' : 'none',
+        }}
+        onFocus={e => { setFocused(true); props.onFocus?.(e) }}
+        onBlur={e => { setFocused(false); props.onBlur?.(e) }}
+      />
+    </div>
+  )
+}
+
+function Select({ children, ...props }) {
+  const [focused, setFocused] = useState(false)
+  return (
+    <select
+      {...props}
+      className="w-full px-4 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none"
+      style={{
+        background: focused ? 'rgba(255,255,255,0.95)' : 'rgba(11,37,69,0.04)',
+        border: `1.5px solid ${focused ? '#E65100' : 'rgba(11,37,69,0.1)'}`,
+        boxShadow: focused ? '0 0 0 3px rgba(230,81,0,0.1)' : 'none',
+      }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+    >
+      {children}
+    </select>
+  )
+}
+
+const INDIAN_STATES = [
+  'Punjab', 'Haryana', 'Himachal Pradesh', 'Delhi', 'Chandigarh', 'Rajasthan',
+  'Uttar Pradesh', 'Uttarakhand', 'Maharashtra', 'Karnataka', 'Gujarat',
+  'Madhya Pradesh', 'West Bengal', 'Bihar', 'Andhra Pradesh', 'Telangana',
+  'Tamil Nadu', 'Kerala', 'Odisha', 'Assam', 'Other'
 ]
 
 export default function Register() {
+  const { user, isAuthenticated, loading: authLoading, login: authLogin, updateUser } = useAuth()
+  const navigate = useNavigate()
+
   const [role, setRole] = useState('citizen')
-  const [currentStep, setCurrentStep] = useState(1) // 1: Identity, 2: Jurisdiction, 3: (Moves to VerifyOTP)
+  const [step, setStep] = useState(1) // Citizen: 1, 2 (OTP), 3 (Location). Staff: 1, 2 (Muni & Dept)
+  const [showPass, setShowPass] = useState(false)
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     phone: '',
+    // Staff & Citizen Step 3
     municipality: '',
-    addressText: '',
+    // Citizen Location
+    streetAddress: '',
+    locality: '',
+    pincode: '',
+    // Staff specific
     department: '',
     employeeId: '',
     designation: '',
-    preferredLanguage: 'English',
     consentSms: true,
     declareJurisdiction: true,
   })
+
+  // OTP state (for Citizen step 2 inline)
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', ''])
+  const [otpLoading, setOtpLoading] = useState(false)
+  const [otpError, setOtpError] = useState('')
+  const [resendDisabled, setResendDisabled] = useState(true)
+  const [countdown, setCountdown] = useState(45)
+
+  // Citizen step 3 panel: 'live' | 'request'
+  const [locPanel, setLocPanel] = useState('live')
+  const [reqCity, setReqCity] = useState('')
+  const [reqState, setReqState] = useState('Punjab')
+  const [reqLoading, setReqLoading] = useState(false)
+  const [reqSuccess, setReqSuccess] = useState('')
+  const [reqError, setReqError] = useState('')
 
   const [homePin, setHomePin] = useState(null)
   const [municipalities, setMunicipalities] = useState([])
@@ -58,150 +166,94 @@ export default function Register() {
   const [selectedMuni, setSelectedMuni] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const navigate = useNavigate()
 
-  const [isDark, setIsDark] = useState(() => {
-    return (localStorage.getItem('nivaran_auth_theme') || 'dark') === 'dark'
-  })
+  // If already authenticated and fully active with municipality, go to dashboard
+  if (!authLoading && isAuthenticated() && user && user.municipality && user.jurisdictionStatus === 'active') {
+    return <Navigate to={getRoleDashboard(user.role)} replace />
+  }
 
+  // If citizen is authenticated but has no municipality (e.g. refreshed during Stage 3), resume at Stage 3
   useEffect(() => {
-    const handleStorage = () => {
-      setIsDark((localStorage.getItem('nivaran_auth_theme') || 'dark') === 'dark')
-    }
-    window.addEventListener('storage', handleStorage)
-    const interval = setInterval(handleStorage, 400)
-    return () => {
-      window.removeEventListener('storage', handleStorage)
-      clearInterval(interval)
-    }
-  }, [])
-
-  // City request modal state
-  const [showRequestModal, setShowRequestModal] = useState(false)
-  const [requestForm, setRequestForm] = useState({ cityName: '', state: 'Punjab', email: '' })
-  const [requestLoading, setRequestLoading] = useState(false)
-  const [requestSuccess, setRequestSuccess] = useState('')
-  const [requestError, setRequestError] = useState('')
-
-  useEffect(() => {
-    const fetchMunicipalities = async () => {
-      try {
-        const res = await api.get('/api/municipalities')
-        setMunicipalities(res.data.municipalities || [])
-      } catch (err) {
-        console.error('Failed to load municipalities:', err)
-      }
-    }
-    fetchMunicipalities()
-  }, [])
-
-  // Fetch departments when municipality changes (for staff)
-  useEffect(() => {
-    const fetchDepartments = async () => {
-      if (role === 'staff' && formData.municipality) {
-        try {
-          const res = await api.get(`/api/municipalities/${formData.municipality}/departments`)
-          setDepartments(res.data.departments || [])
-        } catch (err) {
-          console.error('Failed to load departments:', err)
+    if (!authLoading && isAuthenticated() && user?.role === 'citizen') {
+      if (!user.municipality || user.jurisdictionStatus === 'pending_expansion') {
+        setStep(3)
+        if (user.email && !formData.email) {
+          setFormData(prev => ({ ...prev, email: user.email, name: user.name || '' }))
         }
-      } else {
-        setDepartments([])
       }
     }
-    fetchDepartments()
+  }, [authLoading, isAuthenticated, user])
+
+  // Load municipalities
+  useEffect(() => {
+    api.get('/api/municipalities').then(r => setMunicipalities(r.data.municipalities || [])).catch(() => {})
+  }, [])
+
+  // Load departments for staff
+  useEffect(() => {
+    if (role === 'staff' && formData.municipality) {
+      api.get(`/api/municipalities/${formData.municipality}/departments`)
+        .then(r => setDepartments(r.data.departments || [])).catch(() => {})
+    } else {
+      setDepartments([])
+    }
   }, [role, formData.municipality])
 
-  const handleChange = (e) => {
+  // OTP timer
+  useEffect(() => {
+    if (step !== 2 || role !== 'citizen') return
+    if (countdown <= 0) {
+      setResendDisabled(false)
+      return
+    }
+    const timer = setInterval(() => setCountdown(p => p - 1), 1000)
+    return () => clearInterval(timer)
+  }, [countdown, step, role])
+
+  const handleChange = e => {
     const { name, value, type, checked } = e.target
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value,
-    }))
-
+    setFormData(p => ({ ...p, [name]: type === 'checkbox' ? checked : value }))
     if (name === 'municipality') {
-      const muni = municipalities.find((m) => m._id === value)
-      setSelectedMuni(muni || null)
-      if (muni && muni.centroid) {
-        setHomePin([muni.centroid.lat, muni.centroid.lng])
-      }
+      const m = municipalities.find(x => x._id === value)
+      setSelectedMuni(m || null)
+      if (m?.centroid) setHomePin([m.centroid.lat, m.centroid.lng])
     }
   }
 
-  const handleNextStep = (e) => {
+  /* ────────── STEP 1: Continue / Register ────────── */
+  const handleStep1Submit = async e => {
     e.preventDefault()
     setError('')
 
-    if (!formData.name.trim()) {
-      setError('Please provide your full legal name.')
-      return
-    }
-    if (!formData.email.trim()) {
-      setError('Please provide a valid email address.')
-      return
-    }
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters.')
-      return
-    }
+    if (!formData.name.trim()) return setError('Please enter your full legal name.')
+    if (!formData.email.trim()) return setError('Please enter a valid email address.')
 
-    setCurrentStep(2)
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-
-    if (!formData.municipality) {
-      setError('Please select your municipal corporation or town jurisdiction.')
-      return
-    }
+    const rawPhone = formData.phone.trim().replace(/[\s-]/g, '')
+    if (!rawPhone) return setError('Mobile phone number is mandatory.')
+    if (!/^[0-9]{10}$/.test(rawPhone)) return setError('Please enter a valid 10-digit Indian mobile number.')
+    if (formData.password.length < 6) return setError('Password must be at least 6 characters.')
 
     if (role === 'staff') {
-      if (!formData.department) {
-        setError('Please select your municipal department.')
-        return
-      }
-      if (!formData.employeeId) {
-        setError('Employee ID is required for staff verification.')
-        return
-      }
+      // Staff moves to step 2 (Muni & Dept) inside form
+      setStep(2)
+      return
     }
 
+    // Citizen: Register user now without municipality to generate & send OTP
     setLoading(true)
-
     try {
-      // Clean phone number: if 10 digits provided, prefix with +91
-      let formattedPhone = formData.phone ? formData.phone.trim().replace(/[\s-]/g, '') : ''
-      if (formattedPhone) {
-        if (/^[0-9]{10}$/.test(formattedPhone)) {
-          formattedPhone = `+91${formattedPhone}`
-        }
-      }
-
-      const payload = {
+      const formattedPhone = `+91${rawPhone}`
+      await api.post('/api/auth/register', {
         name: formData.name.trim(),
         email: formData.email.trim().toLowerCase(),
         password: formData.password,
-        phone: formattedPhone || undefined,
-        municipality: formData.municipality,
-        role: role,
-      }
-
-      if (role === 'staff') {
-        payload.department = formData.department
-        payload.employeeId = formData.employeeId.trim()
-        payload.designation = formData.designation ? formData.designation.trim() : 'Staff Officer'
-      } else {
-        payload.homeAddress = {
-          text: formData.addressText || '',
-          lat: homePin ? homePin[0] : null,
-          lng: homePin ? homePin[1] : null,
-        }
-      }
-
-      await api.post('/api/auth/register', payload)
-      navigate('/verify-otp', { state: { email: formData.email.trim().toLowerCase(), role, phone: formattedPhone } })
+        phone: formattedPhone,
+        role: 'citizen',
+      })
+      // Success: move to Step 2 (OTP)
+      setStep(2)
+      setCountdown(45)
+      setResendDisabled(true)
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'Registration failed. Please try again.')
     } finally {
@@ -209,651 +261,738 @@ export default function Register() {
     }
   }
 
-  const handleCityRequestSubmit = async (e) => {
-    e.preventDefault()
-    setRequestLoading(true)
-    setRequestSuccess('')
-    setRequestError('')
-    try {
-      const res = await api.post('/api/city-requests', requestForm)
-      setRequestSuccess(res.data.message || 'Request submitted successfully.')
-      setRequestForm({ cityName: '', state: 'Punjab', email: '' })
-    } catch (err) {
-      setRequestError(err.response?.data?.message || 'Failed to submit city request.')
-    } finally {
-      setRequestLoading(false)
+  /* ────────── STEP 2 (CITIZEN): VERIFY OTP INLINE ────────── */
+  const handleOtpDigitChange = (index, val) => {
+    const clean = val.replace(/\D/g, '')
+    if (clean.length > 1) {
+      const pasted = clean.slice(0, 6).split('')
+      const next = [...otpDigits]
+      pasted.forEach((ch, idx) => {
+        if (index + idx < 6) next[index + idx] = ch
+      })
+      setOtpDigits(next)
+      return
+    }
+    const next = [...otpDigits]
+    next[index] = clean
+    setOtpDigits(next)
+    if (clean && index < 5) {
+      const el = document.getElementById(`reg-otp-${index + 1}`)
+      if (el) el.focus()
     }
   }
 
-  const mapCenter = selectedMuni?.centroid
-    ? [selectedMuni.centroid.lat, selectedMuni.centroid.lng]
-    : [31.326, 75.5762]
-  const mapZoom = selectedMuni?.defaultZoom || 13
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      const el = document.getElementById(`reg-otp-${index - 1}`)
+      if (el) el.focus()
+    }
+  }
+
+  const handleVerifyOtp = async e => {
+    e.preventDefault()
+    setOtpError('')
+    const code = otpDigits.join('')
+    if (code.length !== 6) return setOtpError('Please enter the full 6-digit verification code.')
+
+    setOtpLoading(true)
+    try {
+      const res = await api.post('/api/auth/verify-otp', {
+        email: formData.email.trim().toLowerCase(),
+        otp: code,
+      })
+
+      // Authenticate user in localStorage / authContext
+      if (res.data?.token && res.data?.user) {
+        authLogin(res.data.token, res.data.user)
+      }
+
+      // Move directly to Step 3: Location / City setup
+      setStep(3)
+    } catch (err) {
+      setOtpError(err.response?.data?.message || 'OTP verification failed. Please check the code.')
+    } finally {
+      setOtpLoading(false)
+    }
+  }
+
+  const handleResendOtp = async () => {
+    setOtpError('')
+    setResendDisabled(true)
+    setCountdown(45)
+    try {
+      await api.post('/api/auth/resend-otp', { email: formData.email.trim().toLowerCase() })
+    } catch (err) {
+      setOtpError(err.response?.data?.message || 'Failed to resend verification OTP.')
+      setResendDisabled(false)
+      setCountdown(0)
+    }
+  }
+
+  /* ────────── STEP 3 (CITIZEN): LOCATION SELECTION ────────── */
+  const handleCitizenLocationSubmit = async e => {
+    e.preventDefault()
+    setError('')
+    if (!formData.municipality) {
+      return setError('Please select your municipal corporation or town.')
+    }
+    if (!formData.streetAddress.trim()) {
+      return setError('Street address / House number is mandatory.')
+    }
+    if (!formData.locality.trim()) {
+      return setError('Locality / Ward is mandatory.')
+    }
+    if (!formData.pincode.trim() || !/^[0-9]{6}$/.test(formData.pincode.trim())) {
+      return setError('Please enter a valid 6-digit postal Pincode.')
+    }
+
+    setLoading(true)
+    try {
+      const fullAddress = [
+        formData.streetAddress.trim(),
+        formData.locality.trim(),
+        `PIN: ${formData.pincode.trim()}`
+      ].filter(Boolean).join(', ')
+
+      const res = await api.patch('/api/auth/jurisdiction', {
+        municipality: formData.municipality,
+        homeAddress: {
+          text: fullAddress,
+          lat: homePin?.[0] || null,
+          lng: homePin?.[1] || null,
+        }
+      })
+
+      if (res.data?.user) {
+        updateUser(res.data.user)
+      }
+      navigate('/citizen', { replace: true })
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to set municipal location.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* ────────── STEP 3 (CITIZEN): REQUEST NEW CITY ────────── */
+  const handleCityRequestSubmit = async e => {
+    e.preventDefault()
+    setReqError('')
+    setReqSuccess('')
+    if (!reqCity.trim()) return setReqError('Please enter the city or town name.')
+    if (!reqState) return setReqError('Please select a state.')
+
+    setReqLoading(true)
+    try {
+      const res = await api.post('/api/city-requests', {
+        cityName: reqCity.trim(),
+        name: reqCity.trim(),
+        state: reqState,
+      })
+      setReqSuccess(res.data?.message || 'Your city request has been recorded!')
+      updateUser({ jurisdictionStatus: 'pending_expansion' })
+      setTimeout(() => {
+        navigate('/citizen/expansion-waitlist', { replace: true })
+      }, 1400)
+    } catch (err) {
+      setReqError(err.response?.data?.message || 'Failed to submit city request.')
+    } finally {
+      setReqLoading(false)
+    }
+  }
+
+  /* ────────── STAFF SUBMIT (ORIGINAL STEP 2) ────────── */
+  const handleStaffSubmit = async e => {
+    e.preventDefault()
+    setError('')
+
+    if (!formData.municipality) return setError('Please select your municipality.')
+    if (!formData.department) return setError('Please select your department.')
+    if (!formData.employeeId.trim()) return setError('Employee ID is required.')
+
+    setLoading(true)
+    try {
+      let rawPhone = formData.phone.trim().replace(/[\s-]/g, '')
+      const formattedPhone = `+91${rawPhone}`
+
+      const payload = {
+        name: formData.name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+        phone: formattedPhone,
+        municipality: formData.municipality,
+        role: 'staff',
+        department: formData.department,
+        employeeId: formData.employeeId.trim(),
+        designation: formData.designation.trim() || 'Staff Officer',
+      }
+
+      await api.post('/api/auth/register', payload)
+      // Staff redirects to /verify-otp page like before
+      navigate('/verify-otp', {
+        state: {
+          email: formData.email.trim().toLowerCase(),
+          role: 'staff',
+          phone: formattedPhone,
+        }
+      })
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Staff registration failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const mapCenter = selectedMuni?.centroid ? [selectedMuni.centroid.lat, selectedMuni.centroid.lng] : [31.326, 75.5762]
+  const passStrength = getPasswordStrength(formData.password)
+  const stepsList = role === 'citizen' ? CITIZEN_STEPS : STAFF_STEPS
 
   return (
-    <AuthLayout
-      badgeText="PUBLIC SERVICE GUARANTEE • ਸੇਵਾ ਅਧਿਕਾਰ"
-      badgeSub="RTS PUNJAB"
-      step={{ current: currentStep, total: 3 }}
-      steps={REGISTRATION_STEPS}
-      showTicker={true}
+    <div
+      className="min-h-screen flex font-body relative overflow-x-hidden selection:bg-[#E65100] selection:text-white"
+      style={{ background: 'linear-gradient(135deg, #050B18 0%, #08172E 50%, #0B2545 100%)' }}
     >
-      {/* ── Header ─────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-3 mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className={`font-display text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Create Citizen Account
-            </h2>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-              isDark
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            }`}>
-              FAST ACCESS
+      <div className="absolute top-0 left-0 w-96 h-96 rounded-full pointer-events-none opacity-40 blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(230,81,0,0.25) 0%, transparent 70%)' }} />
+      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] rounded-full pointer-events-none opacity-30 blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(0,135,90,0.18) 0%, transparent 70%)' }} />
+      <div className="absolute inset-0 opacity-[0.035] pointer-events-none"
+        style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
+
+      {/* ═══ LEFT PANEL ═══ */}
+      <div className="hidden lg:flex lg:w-[42%] xl:w-[38%] flex-col justify-between p-12 lg:p-14 relative flex-shrink-0">
+        <div className="absolute left-0 top-0 bottom-0 w-1 flex flex-col">
+          <div className="flex-1 bg-[#E65100]" />
+          <div className="flex-1 bg-white/20" />
+          <div className="flex-1 bg-[#00875A]" />
+        </div>
+
+        <div className="relative">
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-white transition-transform group-hover:scale-105"
+              style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.45)' }}>
+              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>ਨ</span>
+            </div>
+            <div>
+              <p className="font-display font-black text-white text-xl tracking-tight">Nivaran</p>
+              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Punjab Civic Redressal</p>
+            </div>
+          </Link>
+        </div>
+
+        <div className="relative space-y-6 max-w-md my-auto py-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md"
+            style={{ background: 'rgba(0,135,90,0.15)', border: '1px solid rgba(0,135,90,0.35)' }}>
+            <div className="w-1.5 h-1.5 rounded-full bg-[#4ade80] animate-pulse" />
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#4ade80]">
+              Statutory Citizen Registry
             </span>
           </div>
-          <p className="text-xs text-orange-600 font-bold mt-1">
-            ਨਵਾਂ ਨਾਗਰਿਕ ਖਾਤਾ ਬਣਾਓ • त्वरित नागरिक पंजीकरण
+
+          <h1 className="font-display font-black text-white leading-[1.15]"
+            style={{ fontSize: 'clamp(2rem, 3.2vw, 2.75rem)' }}>
+            Empower your city.
+            <br />
+            <span style={{ background: 'linear-gradient(90deg,#FF7A00,#FFA040,#FFD080)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
+              Register your account.
+            </span>
+          </h1>
+
+          <p className="text-sm text-slate-300/80 leading-relaxed">
+            {role === 'citizen'
+              ? 'Complete identity details, verify with instant email OTP, and select or request your municipal town.'
+              : 'Authorized municipal staff portal. Link your official department credentials for grievance redressal.'}
           </p>
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Quick 2-minute registration backed by Punjab Right to Service
-          </p>
+
+          <div className="space-y-3 pt-2">
+            {stepsList.map((t, idx) => (
+              <div key={t} className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 font-mono font-black text-[11px]"
+                  style={{
+                    background: step > idx + 1 ? '#00875A' : step === idx + 1 ? 'rgba(230,81,0,0.2)' : 'rgba(255,255,255,0.05)',
+                    border: step === idx + 1 ? '1px solid rgba(230,81,0,0.5)' : '1px solid rgba(255,255,255,0.1)',
+                    color: step === idx + 1 ? '#FF9533' : 'white',
+                  }}>
+                  {step > idx + 1 ? <Check size={12} /> : `0${idx + 1}`}
+                </div>
+                <span className="text-xs font-medium text-slate-300/80">{t}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${
-          isDark
-            ? 'bg-orange-500/10 border border-orange-500/20 text-orange-400'
-            : 'bg-orange-50 border border-orange-200 text-orange-600'
-        }`}>
-          📝
+
+        <div className="relative pt-6 border-t border-white/10 flex items-center gap-2.5">
+          <ShieldCheck size={16} className="text-[#4ade80] shrink-0" />
+          <p className="text-[11px] text-slate-400/90 leading-tight">
+            Legally backed by the <strong className="text-slate-300 font-semibold">Punjab Right to Service Act 2011</strong>
+          </p>
         </div>
       </div>
 
-      {/* ── Role Switcher ───────────────────────────────────────── */}
-      <div className={`grid grid-cols-2 p-1 rounded-xl mb-5 border ${
-        isDark ? 'bg-slate-900/60 border-slate-700/50' : 'bg-slate-100 border-slate-200'
-      }`}>
-        <button
-          type="button"
-          onClick={() => {
-            setRole('citizen')
-            setCurrentStep(1)
-          }}
-          className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-            role === 'citizen'
-              ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm'
-              : isDark
-              ? 'text-slate-400 hover:text-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
+      {/* ═══ RIGHT FORM PANEL ═══ */}
+      <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-8 lg:py-12 overflow-y-auto relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 240, damping: 24 }}
+          className="w-full max-w-[500px]"
         >
-          <span>👤 Citizen</span>
-          <span className="text-[10px] opacity-80 font-normal">(ਨਾਗਰਿਕ)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setRole('staff')
-            setCurrentStep(1)
-          }}
-          className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-            role === 'staff'
-              ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm'
-              : isDark
-              ? 'text-slate-400 hover:text-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <span>👔 Municipal Staff</span>
-          <span className="text-[10px] opacity-80 font-normal">(ਸਟਾਫ਼)</span>
-        </button>
-      </div>
-
-      {/* ── Error Banner ────────────────────────────────────────── */}
-      {error && (
-        <div className="mb-5 p-3.5 rounded-xl text-xs bg-red-500/10 border border-red-500/30 text-red-500 flex items-start gap-2.5">
-          <span className="text-base flex-shrink-0">⚠️</span>
-          <span className="leading-relaxed">{error}</span>
-        </div>
-      )}
-
-      {/* ── Multi-Step Form ─────────────────────────────────────── */}
-      {currentStep === 1 ? (
-        /* STEP 1: Citizen Identity */
-        <form onSubmit={handleNextStep} className="space-y-4">
-          <div className={`flex items-center justify-between pb-1 border-b ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
-          }`}>
-            <span className="text-xs font-bold text-orange-600 uppercase tracking-wider">
-              Step 1: Identity & Credentials
+          {/* Step Pill */}
+          <div className="flex items-center justify-between gap-3 mb-3 px-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-white/60">
+              Step {step} of {stepsList.length}
             </span>
-            <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>1 of 2</span>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="name" className={`text-xs font-semibold uppercase tracking-wider ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
-              }`}>
-                Full Legal Name / ਪੂਰਾ ਨਾਮ *
-              </label>
-              <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>As per official ID</span>
-            </div>
-            <input
-              id="name"
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              required
-              placeholder="e.g. Harpreet Singh Dhillon"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                isDark
-                  ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                  : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-              }`}
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="email" className={`text-xs font-semibold uppercase tracking-wider ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
-              }`}>
-                Email Address / ਈਮੇਲ *
-              </label>
-              <span className="text-[10px] text-emerald-600 font-semibold">OTP Dispatched Here</span>
-            </div>
-            <input
-              id="email"
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              placeholder="harpreet@domain.com"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                isDark
-                  ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                  : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-              }`}
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="phone" className={`text-xs font-semibold uppercase tracking-wider ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
-              }`}>
-                Mobile Number / ਮੋਬਾਈਲ ਨੰਬਰ (Optional)
-              </label>
-              <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>SMS updates</span>
-            </div>
-            <div className="flex gap-2">
-              <div className={`flex items-center px-3 rounded-xl border text-xs font-mono font-bold ${
-                isDark
-                  ? 'border-slate-700 bg-slate-800/80 text-slate-300'
-                  : 'border-slate-300 bg-slate-100 text-slate-700'
-              }`}>
-                🇮🇳 +91
-              </div>
-              <input
-                id="phone"
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                placeholder="98765 43210"
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                  isDark
-                    ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                    : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-                }`}
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="password" className={`text-xs font-semibold uppercase tracking-wider ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
-              }`}>
-                Create Password / ਪਾਸਵਰਡ *
-              </label>
-              <span className={`text-[10px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Min 6 characters</span>
-            </div>
-            <input
-              id="password"
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength="6"
-              placeholder="••••••••"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                isDark
-                  ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                  : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-              }`}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.99] transition shadow-lg shadow-orange-600/30 flex items-center justify-center gap-2"
-          >
-            <span>Proceed to Jurisdiction & Ward</span>
-            <span>→</span>
-          </button>
-        </form>
-      ) : (
-        /* STEP 2: Jurisdiction & Role-specific details */
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className={`flex items-center justify-between pb-1 border-b ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
-          }`}>
-            <span className="text-xs font-bold text-orange-600 uppercase tracking-wider">
-              Step 2: Municipal Jurisdiction
-            </span>
-            <button
-              type="button"
-              onClick={() => setCurrentStep(1)}
-              className={`text-xs transition flex items-center gap-1 ${
-                isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              ← Back
-            </button>
-          </div>
-
-          {/* Municipality Selector */}
-          <div>
-            <label htmlFor="municipality" className={`text-xs font-semibold uppercase tracking-wider block mb-1.5 ${
-              isDark ? 'text-slate-300' : 'text-slate-700'
-            }`}>
-              Select Municipal Corporation / ULB *
-            </label>
-            {municipalities.length === 0 ? (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 text-amber-500 rounded-xl text-xs">
-                Nivaran is rolling out across Punjab. There are currently no live cities accepting registrations.
-              </div>
-            ) : (
-              <select
-                id="municipality"
-                name="municipality"
-                value={formData.municipality}
-                onChange={handleChange}
-                required
-                className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                  isDark
-                    ? 'border-slate-700 bg-slate-900 text-slate-100'
-                    : 'border-slate-300 bg-slate-50/90 text-slate-900 focus:bg-white'
-                }`}
-              >
-                <option value="" className={isDark ? 'bg-slate-900 text-slate-400' : 'bg-white text-slate-500'}>
-                  -- Choose Municipal Body --
-                </option>
-                {municipalities.map((m) => (
-                  <option
-                    key={m._id}
-                    value={m._id}
-                    className={isDark ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'}
-                  >
-                    {m.name} {m.nameLocal ? `(${m.nameLocal})` : ''} — {m.state} ({m.type})
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <div className="mt-1.5 flex items-center justify-between text-[11px]">
-              <span className={isDark ? 'text-slate-500' : 'text-slate-500'}>Live Punjab RTS sync</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowRequestModal(true)
-                  setRequestSuccess('')
-                  setRequestError('')
-                }}
-                className="text-orange-600 hover:text-orange-500 font-semibold transition underline"
-              >
-                Can't find your city? Request it
-              </button>
-            </div>
-          </div>
-
-          {/* Staff Department & Employee ID */}
-          {role === 'staff' && (
-            <div className={`space-y-3 p-3.5 rounded-xl border ${
-              isDark ? 'bg-slate-900/60 border-slate-700/60' : 'bg-slate-50 border-slate-200'
-            }`}>
-              <span className="text-[11px] font-mono uppercase text-orange-600 font-bold">
-                Government Officer Credentials
-              </span>
-              <div>
-                <label htmlFor="department" className={`text-xs font-semibold block mb-1 ${
-                  isDark ? 'text-slate-300' : 'text-slate-700'
-                }`}>
-                  Assigned Department *
-                </label>
-                <select
-                  id="department"
-                  name="department"
-                  value={formData.department}
-                  onChange={handleChange}
-                  required
-                  className={`w-full px-3 py-2 rounded-lg border text-xs ${
-                    isDark
-                      ? 'border-slate-700 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-white text-slate-900'
-                  }`}
-                >
-                  <option value="">-- Choose Department --</option>
-                  {departments.map((d) => (
-                    <option key={d._id} value={d._id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label htmlFor="employeeId" className={`text-xs font-semibold block mb-1 ${
-                    isDark ? 'text-slate-300' : 'text-slate-700'
-                  }`}>
-                    Employee ID *
-                  </label>
-                  <input
-                    id="employeeId"
-                    type="text"
-                    name="employeeId"
-                    value={formData.employeeId}
-                    onChange={handleChange}
-                    required
-                    placeholder="EMP-001"
-                    className={`w-full px-3 py-2 rounded-lg border text-xs ${
-                      isDark
-                        ? 'border-slate-700 bg-slate-900 text-white'
-                        : 'border-slate-300 bg-white text-slate-900'
-                    }`}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="designation" className={`text-xs font-semibold block mb-1 ${
-                    isDark ? 'text-slate-300' : 'text-slate-700'
-                  }`}>
-                    Designation *
-                  </label>
-                  <input
-                    id="designation"
-                    type="text"
-                    name="designation"
-                    value={formData.designation}
-                    onChange={handleChange}
-                    required
-                    placeholder="Field Officer"
-                    className={`w-full px-3 py-2 rounded-lg border text-xs ${
-                      isDark
-                        ? 'border-slate-700 bg-slate-900 text-white'
-                        : 'border-slate-300 bg-white text-slate-900'
-                    }`}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Citizen Address & Optional Pin */}
-          {role === 'citizen' && (
-            <div className="space-y-3">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="addressText" className={`text-xs font-semibold uppercase tracking-wider ${
-                    isDark ? 'text-slate-300' : 'text-slate-700'
-                  }`}>
-                    Locality / Street Address (Optional)
-                  </label>
-                  <span className={`text-[10px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>Private</span>
-                </div>
-                <input
-                  id="addressText"
-                  type="text"
-                  name="addressText"
-                  value={formData.addressText}
-                  onChange={handleChange}
-                  placeholder="Street / locality / landmark in municipal ward"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                    isDark
-                      ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                      : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-                  }`}
-                />
-              </div>
-
-              {selectedMuni && (
-                <div>
-                  <p className={`text-[11px] mb-1.5 flex items-center justify-between ${
-                    isDark ? 'text-slate-400' : 'text-slate-500'
-                  }`}>
-                    <span>Optional: Tap map to pin your neighborhood</span>
-                    {homePin && <span className="text-emerald-600 font-mono text-[10px] font-bold">✓ Pin Placed</span>}
-                  </p>
-                  <div className={`h-36 rounded-xl overflow-hidden border shadow-inner ${
-                    isDark ? 'border-slate-700' : 'border-slate-300'
-                  }`}>
-                    <MapContainer
-                      key={`${selectedMuni._id}`}
-                      center={mapCenter}
-                      zoom={mapZoom}
-                      style={{ height: '100%', width: '100%' }}
+            <div className="flex items-center gap-2">
+              {stepsList.map((s, i) => {
+                const n = i + 1
+                const done = step > n
+                const active = step === n
+                return (
+                  <div key={s} className="flex items-center gap-1.5">
+                    <div
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black transition-all"
+                      style={{
+                        background: done ? '#00875A' : active ? '#E65100' : 'rgba(255,255,255,0.1)',
+                        color: done || active ? 'white' : 'rgba(255,255,255,0.4)',
+                        boxShadow: active ? '0 0 10px rgba(230,81,0,0.5)' : 'none',
+                      }}
                     >
-                      <TileLayer
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        attribution="© OpenStreetMap"
-                      />
-                      <PinMarker position={homePin} setPosition={setHomePin} />
-                    </MapContainer>
+                      {done ? <Check size={11} /> : n}
+                    </div>
+                    <span className="text-[11px] font-bold tracking-wide"
+                      style={{ color: active ? '#FF9533' : done ? '#4ade80' : 'rgba(255,255,255,0.4)' }}>
+                      {s}
+                    </span>
+                    {i < stepsList.length - 1 && <span className="w-4 h-px bg-white/20 mx-1" />}
                   </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Elevated Form Card */}
+          <div className="rounded-3xl overflow-hidden relative shadow-2xl bg-white"
+            style={{ boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.45)' }}>
+            <div className="h-[3.5px] flex">
+              <div className="flex-1" style={{ background: 'linear-gradient(90deg,#E65100,#FF7A00)' }} />
+              <div className="w-12 bg-white/60" />
+              <div className="flex-1 bg-[#00875A]" />
+            </div>
+
+            <div className="p-6 sm:p-7">
+              {/* Header */}
+              <div className="flex items-start justify-between pb-4 mb-4 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display font-black text-slate-900 text-xl tracking-tight">
+                    {role === 'citizen' ? 'Citizen Registration' : 'Municipal Staff Registration'}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                    {role === 'citizen'
+                      ? step === 1 ? 'Step 1: Personal Details' : step === 2 ? 'Step 2: Instant Email OTP Verification' : 'Step 3: Select or Request Your City'
+                      : step === 1 ? 'Step 1: Officer Identity' : 'Step 2: Department & Designation'}
+                  </p>
+                </div>
+                <div className="w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0"
+                  style={{ background: 'rgba(230,81,0,0.08)', border: '1px solid rgba(230,81,0,0.18)' }}>
+                  <FileBadge size={16} style={{ color: '#E65100' }} />
+                </div>
+              </div>
+
+              {/* Role selector (Only in step 1) */}
+              {step === 1 && (
+                <div className="p-1 rounded-2xl grid grid-cols-2 gap-1 mb-4"
+                  style={{ background: 'rgba(11,37,69,0.06)', border: '1px solid rgba(11,37,69,0.08)' }}>
+                  {[
+                    { key: 'citizen', icon: User, label: 'Citizen' },
+                    { key: 'staff', icon: Building2, label: 'Municipal Staff' },
+                  ].map(({ key, icon: Icon, label }) => (
+                    <button key={key} type="button"
+                      onClick={() => { setRole(key); setStep(1); setError('') }}
+                      className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold transition-all"
+                      style={role === key ? {
+                        background: 'linear-gradient(135deg,#E65100,#FF7A00)',
+                        color: 'white',
+                        boxShadow: '0 4px 12px rgba(230,81,0,0.35)',
+                      } : { color: 'rgba(11,37,69,0.45)' }}>
+                      <Icon size={12} />{label}
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
-          )}
 
-          {/* Language Preference */}
-          <div>
-            <label className={`text-xs font-semibold uppercase tracking-wider block mb-1.5 ${
-              isDark ? 'text-slate-300' : 'text-slate-700'
-            }`}>
-              Preferred Notification Language / ਭਾਸ਼ਾ ਚੋਣ
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {['ਪੰਜਾਬੀ (Punjabi)', 'हिन्दी (Hindi)', 'English'].map((lang) => (
-                <button
-                  key={lang}
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, preferredLanguage: lang }))}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition ${
-                    formData.preferredLanguage === lang
-                      ? isDark
-                        ? 'bg-orange-500/20 border-orange-500 text-orange-400 font-bold'
-                        : 'bg-orange-50 border-orange-500 text-orange-700 font-bold'
-                      : isDark
-                      ? 'border-slate-700 text-slate-400 hover:border-slate-600'
-                      : 'border-slate-300 text-slate-600 hover:border-slate-400 bg-white'
-                  }`}
-                >
-                  {lang}
-                </button>
-              ))}
+              {/* Error Alert */}
+              <AnimatePresence>
+                {error && (
+                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-4">
+                    <div className="flex items-start gap-2 p-3 rounded-2xl text-xs bg-red-50 border border-red-200 text-red-600">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                      <span className="font-medium">{error}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* ══════════ CITIZEN STEP 1 & STAFF STEP 1 ══════════ */}
+              {step === 1 && (
+                <form onSubmit={handleStep1Submit} className="space-y-3.5">
+                  <Field label="Full Legal Name *" hint="Official Name">
+                    <Input icon={User} name="name" type="text" value={formData.name}
+                      onChange={handleChange} required placeholder="Harpreet Singh Dhillon" />
+                  </Field>
+
+                  <Field label="Email Address *" hint={<span style={{ color: '#00875A' }}>OTP Sent Here</span>}>
+                    <Input icon={Mail} name="email" type="email" value={formData.email}
+                      onChange={handleChange} required placeholder="harpreet@domain.com" />
+                  </Field>
+
+                  <Field label="Mobile Phone Number *" hint={<span className="font-bold text-[#E65100]">Mandatory</span>}>
+                    <div className="flex gap-2">
+                      <div className="flex items-center px-3 rounded-2xl text-xs font-mono font-bold flex-shrink-0 text-[#0B2545]/75 bg-slate-100 border border-slate-200">
+                        🇮🇳 +91
+                      </div>
+                      <div className="flex-1">
+                        <Input icon={Phone} name="phone" type="tel" maxLength={10}
+                          value={formData.phone} onChange={handleChange} required placeholder="9876543210" />
+                      </div>
+                    </div>
+                  </Field>
+
+                  <Field label="Create Password *" hint="Min 6 characters">
+                    <div className="relative">
+                      <div className="absolute left-3.5 inset-y-0 flex items-center pointer-events-none">
+                        <Lock size={14} className="text-gray-300" />
+                      </div>
+                      <input name="password" type={showPass ? 'text' : 'password'}
+                        value={formData.password} onChange={handleChange}
+                        required minLength={6} placeholder="••••••••••••"
+                        className="w-full pl-10 pr-11 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none"
+                        style={{ background: 'rgba(11,37,69,0.04)', border: '1.5px solid rgba(11,37,69,0.1)' }}
+                        onFocus={e => { e.target.style.borderColor = '#E65100'; e.target.style.background = '#fff' }}
+                        onBlur={e => { e.target.style.borderColor = 'rgba(11,37,69,0.1)'; e.target.style.background = 'rgba(11,37,69,0.04)' }}
+                      />
+                      <button type="button" onClick={() => setShowPass(p => !p)}
+                        className="absolute right-3.5 inset-y-0 flex items-center text-gray-400 hover:text-gray-600">
+                        {showPass ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                    </div>
+
+                    {formData.password && (
+                      <div className="pt-1 space-y-1">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-gray-400">Password strength:</span>
+                          <span className="font-bold uppercase text-[9px]" style={{ color: passStrength.color }}>
+                            {passStrength.label}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                          <div style={{ width: passStrength.width, backgroundColor: passStrength.color }} className="h-full rounded-full transition-all" />
+                        </div>
+                      </div>
+                    )}
+                  </Field>
+
+                  <button type="submit" disabled={loading}
+                    className="w-full py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] mt-2 disabled:opacity-60"
+                    style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.35)' }}>
+                    {loading ? (
+                      <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Sending OTP…</>
+                    ) : (
+                      <>
+                        <span>{role === 'citizen' ? 'Verify with OTP' : 'Continue to Department Details'}</span>
+                        <ArrowRight size={14} />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+
+              {/* ══════════ CITIZEN STEP 2: INLINE OTP VERIFICATION ══════════ */}
+              {step === 2 && role === 'citizen' && (
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-2xl bg-orange-50/70 border border-orange-200/60 text-xs text-slate-700">
+                    <p className="font-bold text-[#E65100]">OTP Dispatched</p>
+                    <p className="mt-0.5 text-slate-500">
+                      We sent a 6-digit verification code to <strong className="text-slate-800">{formData.email}</strong>.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleVerifyOtp} className="space-y-4">
+                    <div>
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-2 text-center">
+                        Enter 6-Digit Code
+                      </label>
+                      <div className="flex justify-center gap-2 sm:gap-2.5">
+                        {otpDigits.map((digit, i) => (
+                          <input
+                            key={i}
+                            id={`reg-otp-${i}`}
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            value={digit}
+                            onChange={e => handleOtpDigitChange(i, e.target.value)}
+                            onKeyDown={e => handleOtpKeyDown(i, e.target.value ? e : e)}
+                            className="w-10 h-12 sm:w-11 sm:h-12 text-center text-lg font-black font-mono rounded-xl border border-slate-200 bg-slate-50 text-[#0B2545] focus:outline-none focus:border-[#E65100] focus:ring-2 focus:ring-orange-100 transition"
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {otpError && (
+                      <div className="flex items-center gap-1.5 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600 font-medium">
+                        <AlertCircle size={14} className="shrink-0" />
+                        <span>{otpError}</span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+                      <span className="flex items-center gap-1">
+                        <Clock size={12} />
+                        Expires in: <strong className="text-[#E65100]">{countdown}s</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleResendOtp}
+                        disabled={resendDisabled}
+                        className="font-bold text-[#E65100] hover:underline disabled:opacity-40 flex items-center gap-1"
+                      >
+                        <RefreshCw size={11} /> Resend OTP
+                      </button>
+                    </div>
+
+                    <div className="flex gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => { setStep(1); setError('') }}
+                        className="px-4 py-3 rounded-2xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition"
+                      >
+                        <ArrowLeft size={13} />
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={otpLoading || otpDigits.join('').length !== 6}
+                        className="flex-1 py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] disabled:opacity-50"
+                        style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.35)' }}
+                      >
+                        {otpLoading ? (
+                          <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Verifying…</>
+                        ) : (
+                          <><span>Verify & Continue to Location</span><ArrowRight size={14} /></>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* ══════════ CITIZEN STEP 3: MUNICIPALITY SELECTION OR REQUEST ══════════ */}
+              {step === 3 && role === 'citizen' && (
+                <div className="space-y-4">
+                  {/* Sub-tabs */}
+                  <div className="flex rounded-xl bg-slate-100 p-1 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setLocPanel('live')}
+                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        locPanel === 'live' ? 'bg-white text-[#E65100] shadow-sm' : 'text-slate-500'
+                      }`}
+                    >
+                      <Building2 size={13} /> Choose Live City
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLocPanel('request')}
+                      className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                        locPanel === 'request' ? 'bg-white text-[#E65100] shadow-sm' : 'text-slate-500'
+                      }`}
+                    >
+                      <Globe size={13} /> My City is Not Listed
+                    </button>
+                  </div>
+
+                  {/* Panel A: Live City & Address */}
+                  {locPanel === 'live' && (
+                    <form onSubmit={handleCitizenLocationSubmit} className="space-y-3.5">
+                      <Field label="Municipal Corporation / ULB *" hint="Covered Cities">
+                        <Select name="municipality" value={formData.municipality} onChange={handleChange} required>
+                          <option value="">— Select Your Municipality —</option>
+                          {municipalities.map(m => (
+                            <option key={m._id} value={m._id}>
+                              {m.name}{m.nameLocal ? ` (${m.nameLocal})` : ''} — {m.state}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Field label="Locality / Mohalla / Ward *" hint="Ward Area">
+                          <Input name="locality" type="text" required value={formData.locality}
+                            onChange={handleChange} placeholder="e.g. Model Town / Ward 12" />
+                        </Field>
+                        <Field label="Postal PIN Code *" hint="6 Digits">
+                          <Input name="pincode" type="text" maxLength={6} required value={formData.pincode}
+                            onChange={handleChange} placeholder="144001" />
+                        </Field>
+                      </div>
+
+                      <Field label="Street / House Address *" hint="Residential">
+                        <Input name="streetAddress" type="text" required value={formData.streetAddress}
+                          onChange={handleChange} placeholder="H.No 142, Street 3" />
+                      </Field>
+
+                      {/* Map Pin */}
+                      {selectedMuni && (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="flex items-center justify-between text-[11px] text-slate-600 font-bold">
+                            <span className="flex items-center gap-1">
+                              <MapPin size={12} className="text-[#E65100]" /> Tap map to pin neighborhood
+                            </span>
+                            {homePin && <span className="text-emerald-600 text-[10px]">✓ Pin Set</span>}
+                          </div>
+                          <div className="h-36 rounded-2xl overflow-hidden border border-slate-200">
+                            <MapContainer center={homePin || mapCenter} zoom={13} style={{ height: '100%', width: '100%' }}>
+                              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                              <PinMarker position={homePin} setPosition={setHomePin} />
+                            </MapContainer>
+                          </div>
+                        </div>
+                      )}
+
+                      <button type="submit" disabled={loading}
+                        className="w-full py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] mt-2 disabled:opacity-60"
+                        style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.35)' }}>
+                        {loading ? (
+                          <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Setting Up…</>
+                        ) : (
+                          <><span>Save & Open Dashboard</span><ArrowRight size={14} /></>
+                        )}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Panel B: Request Your City (Linked directly to verified user) */}
+                  {locPanel === 'request' && (
+                    <form onSubmit={handleCityRequestSubmit} className="space-y-3.5">
+                      <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/70 text-xs text-amber-900 leading-relaxed">
+                        <p className="font-bold">🏙️ City Expansion Request</p>
+                        <p className="mt-0.5 text-amber-800">
+                          Because your email is already verified, this single request is linked directly to your account. You can log in anytime to track rollout status!
+                        </p>
+                      </div>
+
+                      <Field label="City / Town Name *" hint="Required">
+                        <Input name="reqCity" type="text" required value={reqCity}
+                          onChange={e => setReqCity(e.target.value)} placeholder="e.g. Abohar, Moga, Fazilka" />
+                      </Field>
+
+                      <Field label="State / Union Territory *" hint="Priority Region">
+                        <Select value={reqState} onChange={e => setReqState(e.target.value)} required>
+                          {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
+                        </Select>
+                      </Field>
+
+                      {reqSuccess && (
+                        <div className="flex items-center gap-1.5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold">
+                          <CheckCircle2 size={15} /> <span>{reqSuccess}</span>
+                        </div>
+                      )}
+
+                      {reqError && (
+                        <div className="flex items-center gap-1.5 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600 font-medium">
+                          <AlertCircle size={15} /> <span>{reqError}</span>
+                        </div>
+                      )}
+
+                      <button type="submit" disabled={reqLoading}
+                        className="w-full py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] mt-2 disabled:opacity-60"
+                        style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.35)' }}>
+                        {reqLoading ? (
+                          <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Submitting…</>
+                        ) : (
+                          <><span>Submit City Request</span><Send size={14} /></>
+                        )}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {/* ══════════ STAFF STEP 2 (ORIGINAL FLOW PRESERVED) ══════════ */}
+              {step === 2 && role === 'staff' && (
+                <form onSubmit={handleStaffSubmit} className="space-y-3.5">
+                  <Field label="Municipal Corporation / ULB *" hint="Posting City">
+                    <Select name="municipality" value={formData.municipality} onChange={handleChange} required>
+                      <option value="">— Select Municipal Body —</option>
+                      {municipalities.map(m => (
+                        <option key={m._id} value={m._id}>
+                          {m.name}{m.nameLocal ? ` (${m.nameLocal})` : ''} — {m.state}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+
+                  <Field label="Official Municipal Department *">
+                    <Select name="department" value={formData.department} onChange={handleChange} required>
+                      <option value="">— Choose Department —</option>
+                      {departments.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
+                    </Select>
+                  </Field>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Employee ID *">
+                      <Input name="employeeId" type="text" value={formData.employeeId}
+                        onChange={handleChange} required placeholder="EMP-1024" />
+                    </Field>
+                    <Field label="Designation">
+                      <Input name="designation" type="text" value={formData.designation}
+                        onChange={handleChange} placeholder="Field Officer" />
+                    </Field>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    {[
+                      { n: 'consentSms', t: 'I agree to receive automated grievance resolution updates, SMS OTPs, and field crew notices.' },
+                      { n: 'declareJurisdiction', r: true, t: 'I declare my civic submissions pertain to the chosen municipal jurisdiction under the Punjab Right to Service Act 2011.' },
+                    ].map(({ n, r, t }) => (
+                      <label key={n} className="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" name={n} checked={formData[n]} onChange={handleChange}
+                          required={r} className="mt-0.5 rounded flex-shrink-0"
+                          style={{ accentColor: '#E65100' }} />
+                        <span className="text-[11px] text-gray-500 leading-relaxed">{t}</span>
+                      </label>
+                    ))}
+                  </div>
+
+                  <div className="flex gap-2.5 mt-2">
+                    <button type="button" onClick={() => { setStep(1); setError('') }}
+                      className="px-4 py-3 rounded-2xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">
+                      <ArrowLeft size={13} />
+                    </button>
+                    <button type="submit" disabled={loading}
+                      className="flex-1 py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                      style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.35)' }}>
+                      {loading ? (
+                        <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Creating Staff Profile…</>
+                      ) : (
+                        <><span>Register & Verify OTP</span><ArrowRight size={14} /></>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Footer Login Link */}
+              <p className="text-center text-xs text-gray-400 mt-5 pt-4 border-t border-slate-100">
+                Already registered with Nivaran?{' '}
+                <Link to="/login" className="font-black text-[#E65100] hover:underline">
+                  Sign in here →
+                </Link>
+              </p>
             </div>
           </div>
-
-          {/* Statutory Consent Checkboxes */}
-          <div className={`space-y-2 pt-1 text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                name="consentSms"
-                checked={formData.consentSms}
-                onChange={handleChange}
-                className="mt-0.5 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
-              />
-              <span className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                I agree to receive automated grievance resolution status updates and engineer dispatch notices.
-              </span>
-            </label>
-
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                name="declareJurisdiction"
-                checked={formData.declareJurisdiction}
-                onChange={handleChange}
-                required
-                className="mt-0.5 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
-              />
-              <span className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                I declare my grievance queries pertain to the selected municipal jurisdiction under the Punjab Right to Service Act.
-              </span>
-            </label>
-          </div>
-
-          {/* Submit Action */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.99] transition shadow-lg shadow-orange-600/30 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {loading ? (
-              <span className="flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Dispatching Verification OTP…
-              </span>
-            ) : (
-              <>
-                <span>Generate OTP & Complete Registration</span>
-                <span>→</span>
-              </>
-            )}
-          </button>
-        </form>
-      )}
-
-      {/* ── Login Link ─────────────────────────────────────────── */}
-      <div className={`mt-5 pt-4 border-t text-center ${
-        isDark ? 'border-slate-800' : 'border-slate-200'
-      }`}>
-        <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-          Already registered with Nivaran?{' '}
-          <Link to="/login" className="text-orange-600 font-bold hover:text-orange-500 transition">
-            Sign In here →
-          </Link>
-        </p>
+        </motion.div>
       </div>
-
-      {/* ── City Request Modal ──────────────────────────────────── */}
-      {showRequestModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`border rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 ${
-            isDark
-              ? 'bg-[#0E1420] border-slate-800 text-white'
-              : 'bg-white border-slate-200 text-slate-900'
-          }`}>
-            <div className={`flex items-center justify-between border-b pb-3 ${
-              isDark ? 'border-slate-800' : 'border-slate-200'
-            }`}>
-              <h3 className={`font-bold text-base flex items-center gap-2 ${
-                isDark ? 'text-slate-100' : 'text-slate-900'
-              }`}>
-                <span>🏙️</span> Request Your City in Punjab
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowRequestModal(false)}
-                className={`text-xl font-bold ${
-                  isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                &times;
-              </button>
-            </div>
-
-            <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Tell us which city or town you'd like to see on Nivaran. When citizen demand builds up, we coordinate with the municipal corporation to enable automated grievance redressal.
-            </p>
-
-            {requestSuccess && (
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 rounded-xl text-xs">
-                {requestSuccess}
-              </div>
-            )}
-            {requestError && (
-              <div className="p-3 bg-red-500/10 border border-red-500/30 text-red-600 rounded-xl text-xs">
-                {requestError}
-              </div>
-            )}
-
-            <form onSubmit={handleCityRequestSubmit} className="space-y-3">
-              <div>
-                <label className={`text-xs font-semibold block mb-1 ${
-                  isDark ? 'text-slate-300' : 'text-slate-700'
-                }`}>City / Town Name</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Ludhiana, Bathinda, Patiala"
-                  value={requestForm.cityName}
-                  onChange={(e) => setRequestForm({ ...requestForm, cityName: e.target.value })}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs ${
-                    isDark
-                      ? 'border-slate-700 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-slate-50 text-slate-900'
-                  }`}
-                />
-              </div>
-
-              <div>
-                <label className={`text-xs font-semibold block mb-1 ${
-                  isDark ? 'text-slate-300' : 'text-slate-700'
-                }`}>Your Email</label>
-                <input
-                  type="email"
-                  required
-                  placeholder="you@domain.com"
-                  value={requestForm.email}
-                  onChange={(e) => setRequestForm({ ...requestForm, email: e.target.value })}
-                  className={`w-full px-3 py-2 rounded-xl border text-xs ${
-                    isDark
-                      ? 'border-slate-700 bg-slate-900 text-white'
-                      : 'border-slate-300 bg-slate-50 text-slate-900'
-                  }`}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowRequestModal(false)}
-                  className={`px-3 py-1.5 rounded-lg text-xs ${
-                    isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={requestLoading}
-                  className="px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-orange-600 hover:bg-orange-500 transition"
-                >
-                  {requestLoading ? 'Submitting…' : 'Submit City Request'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </AuthLayout>
+    </div>
   )
 }

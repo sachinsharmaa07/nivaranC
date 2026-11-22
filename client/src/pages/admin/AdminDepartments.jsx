@@ -1,28 +1,29 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 
 const SECTORS_LIST = [
-  { key: 'ROADS', displayName: 'Roads & Footpaths' },
-  { key: 'WATER', displayName: 'Water Supply' },
-  { key: 'SEWERAGE', displayName: 'Sewerage & Drainage' },
-  { key: 'STREET_LIGHTING', displayName: 'Street Lighting' },
-  { key: 'ELECTRICITY', displayName: 'Electricity' },
-  { key: 'SOLID_WASTE', displayName: 'Solid Waste & Sanitation' },
-  { key: 'PARKS', displayName: 'Parks & Horticulture' },
-  { key: 'TRAFFIC_ENFORCEMENT', displayName: 'Traffic Enforcement' },
-  { key: 'PUBLIC_HEALTH', displayName: 'Public Health' },
-  { key: 'ANIMAL', displayName: 'Animal Control' },
-  { key: 'ENFORCEMENT', displayName: 'Municipal Enforcement' },
+  { key: 'ROADS', displayName: 'Roads & Footpaths', icon: '🛣️' },
+  { key: 'WATER', displayName: 'Water Supply', icon: '💧' },
+  { key: 'SEWERAGE', displayName: 'Sewerage & Drainage', icon: '🚰' },
+  { key: 'STREET_LIGHTING', displayName: 'Street Lighting', icon: '💡' },
+  { key: 'ELECTRICITY', displayName: 'Electricity', icon: '⚡' },
+  { key: 'SOLID_WASTE', displayName: 'Solid Waste & Sanitation', icon: '♻️' },
+  { key: 'PARKS', displayName: 'Parks & Horticulture', icon: '🌳' },
+  { key: 'TRAFFIC_ENFORCEMENT', displayName: 'Traffic Enforcement', icon: '🚦' },
+  { key: 'PUBLIC_HEALTH', displayName: 'Public Health', icon: '🏥' },
+  { key: 'ANIMAL', displayName: 'Animal Control', icon: '🐾' },
+  { key: 'ENFORCEMENT', displayName: 'Municipal Enforcement', icon: '🛡️' },
 ]
 
 const AGENCY_TYPES = [
-  { value: 'municipal', label: 'Municipal Wing' },
-  { value: 'state_dept', label: 'State Department' },
-  { value: 'utility', label: 'Utility Board' },
-  { value: 'police', label: 'Police / Law Enforcement' },
-  { value: 'other', label: 'Other External Agency' },
+  { value: 'municipal', label: 'Municipal Wing', icon: '🏛️', desc: 'Direct internal city department with municipal field staff' },
+  { value: 'state_dept', label: 'State Department', icon: '🏢', desc: 'State Government line ministry or apex department' },
+  { value: 'utility', label: 'Utility Board', icon: '⚡', desc: 'Autonomous power, water, or telecom statutory board' },
+  { value: 'police', label: 'Police / Law Enforcement', icon: '👮', desc: 'Traffic police or civil enforcement agency' },
+  { value: 'other', label: 'Other External Agency', icon: '🌐', desc: 'Third-party concessionaire or external contractor' },
 ]
 
 function AdminDepartments() {
@@ -44,8 +45,9 @@ function AdminDepartments() {
   const [page, setPage] = useState(1)
   const limit = 50
 
-  // Category search filter
+  // Category search filter & sector filter
   const [categorySearch, setCategorySearch] = useState('')
+  const [categorySectorFilter, setCategorySectorFilter] = useState('')
 
   // Feedback notifications
   const [msg, setMsg] = useState('')
@@ -246,12 +248,11 @@ function AdminDepartments() {
     }
   }
 
-  // Set as Primary Action
   const promptSetPrimary = (dept) => {
     setConfirmDialog({
       isOpen: true,
-      title: 'Set as Primary Department',
-      message: `Set "${dept.name}" as the primary department for sector "${dept.sectorDisplayName || dept.sector}"? Any existing primary for this sector will be replaced.`,
+      title: 'Set as Primary Sector Receiver',
+      message: `Set "${dept.name}" as the primary receiver for sector "${dept.sectorDisplayName || dept.sector}"? Any new reports in this sector without category overrides will route here automatically.`,
       actionType: 'set-primary',
       deptId: dept._id,
       deptName: dept.name,
@@ -262,7 +263,7 @@ function AdminDepartments() {
     setConfirmDialog({
       isOpen: true,
       title: 'Deactivate Department',
-      message: `Are you sure you want to deactivate "${dept.name}"? If this department has open reports or assigned staff, deactivation will be blocked.`,
+      message: `Are you sure you want to deactivate "${dept.name}"? If this department has open reports or assigned staff, deactivation will be blocked by system rules.`,
       actionType: 'deactivate',
       deptId: dept._id,
       deptName: dept.name,
@@ -314,7 +315,7 @@ function AdminDepartments() {
     }
   }
 
-  // ── Category Settings Handlers ──
+  // Category Settings Handlers
   const openEditCategoryModal = (cat) => {
     setSelectedCatSetting(cat)
     setCatFormData({
@@ -349,7 +350,6 @@ function AdminDepartments() {
       return
     }
 
-    // Check if disabling -> confirm warning
     if (selectedCatSetting.isEnabled && !catFormData.isEnabled) {
       const confirmed = window.confirm(
         'Citizens in your city will no longer be able to report this category. Existing reports are not affected. Proceed?'
@@ -393,110 +393,178 @@ function AdminDepartments() {
   }
 
   const filteredCategories = categorySettings.filter((c) => {
-    if (!categorySearch.trim()) return true
-    const q = categorySearch.toLowerCase()
-    return (
-      c.name.toLowerCase().includes(q) ||
-      (c.sector && c.sector.toLowerCase().includes(q))
-    )
+    const matchesSearch = !categorySearch.trim() || 
+      c.name.toLowerCase().includes(categorySearch.toLowerCase()) ||
+      (c.sector && c.sector.toLowerCase().includes(categorySearch.toLowerCase()))
+    const matchesSector = !categorySectorFilter || c.sector === categorySectorFilter
+    return matchesSearch && matchesSector
   })
 
+  // Derived sector stats
+  const totalSectorsCount = SECTORS_LIST.length
+  const primaryMappedCount = departments.filter((d) => d.isPrimary).length
+  const externalAgenciesCount = departments.filter((d) => d.isExternal).length
+
   return (
-    <div className="page-shell flex flex-col">
+    <div className="min-h-screen bg-[#EDF1F7] flex flex-col font-sans selection:bg-[#B8860B]/20 selection:text-[#1C3557]">
       <AdminNavbar />
 
-      <main className="flex-1 page-content-wide space-y-6">
-        {/* Header Title & Tab Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-sovereign-indigo tracking-tight">
-              City Operations Configuration
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Configure municipal wings, state agencies, primary routing, and city category tuning.
-            </p>
-          </div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Top Sovereign Header Banner */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1C3557] via-[#133E68] to-[#1C3557] p-6 sm:p-8 text-white shadow-xl border border-white/10">
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-[#B8860B]/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-[#1D6FA4]/20 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            {activeTab === 'departments' && (
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold tracking-widest uppercase text-[#FFB366]">
+                <span>🏛️ Municipal Structure Matrix</span>
+                <span>•</span>
+                <span>RTS Act Tier 1 Config</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white font-display">
+                City Operations Configuration
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+                Direct municipal departments, state boards, and external statutory agencies. Configure primary triage receivers, dispatch boundaries, and citizen category SLAs.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={openCreateModal}
-                className="btn-kesariya text-xs sm:text-sm flex items-center justify-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#B8860B] to-[#9A7009] text-white text-xs sm:text-sm font-bold shadow-lg shadow-[#B8860B]/25 hover:brightness-110 active:scale-95 transition flex items-center gap-2"
               >
-                <span>+</span> Add Department / Agency
+                <span>➕</span>
+                <span>Add Department / Agency</span>
               </button>
-            )}
+            </div>
+          </div>
+
+          {/* Quick HUD Counters */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-xs">
+            <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Total Departments</span>
+              <p className="text-xl font-black text-white mt-0.5">{total}</p>
+            </div>
+            <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
+              <span className="text-[10px] uppercase font-bold text-slate-400">External Agencies</span>
+              <p className="text-xl font-black text-[#FFB366] mt-0.5">{externalAgenciesCount}</p>
+            </div>
+            <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Sector Primary Set</span>
+              <p className="text-xl font-black text-emerald-400 mt-0.5">{primaryMappedCount} / {totalSectorsCount}</p>
+            </div>
+            <div className="bg-white/5 backdrop-blur-md rounded-xl p-3 border border-white/10">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Custom Category Tuning</span>
+              <p className="text-xl font-black text-sky-400 mt-0.5">
+                {categorySettings.filter((c) => c.severityOverride || c.slaHoursOverride || c.routeToDepartment || !c.isEnabled).length}
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex border-b border-gray-200">
+        {/* Tab Strip */}
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-100/80 border border-slate-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] w-fit">
           <button
-            onClick={() => setActiveTab('departments')}
-            className={`py-2.5 px-5 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
+            onClick={() => {
+              setActiveTab('departments')
+              setSearchParams({ tab: 'departments' })
+            }}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
               activeTab === 'departments'
-                ? 'border-kesariya text-kesariya bg-kesariya/5 rounded-t-lg'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? 'bg-[#1C3557] text-white shadow-[0_2px_8px_rgba(28,53,87,0.28)]'
+                : 'text-slate-600 hover:text-[#1C3557] hover:bg-white/70'
             }`}
           >
-            <span>🏛️ Departments & Agencies</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-bold">
+            <span>🏛️ Departments & Line Agencies</span>
+            <span className={`text-[11px] px-2 py-0.5 rounded-full font-black ${
+              activeTab === 'departments' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+            }`}>
               {departments.length}
             </span>
           </button>
+
           <button
-            onClick={() => setActiveTab('categories')}
-            className={`py-2.5 px-5 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
+            onClick={() => {
+              setActiveTab('categories')
+              setSearchParams({ tab: 'categories' })
+            }}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-2 ${
               activeTab === 'categories'
-                ? 'border-kesariya text-kesariya bg-kesariya/5 rounded-t-lg'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? 'bg-[#1C3557] text-white shadow-[0_2px_8px_rgba(28,53,87,0.28)]'
+                : 'text-slate-600 hover:text-[#1C3557] hover:bg-white/70'
             }`}
           >
-            <span>🏷️ Category Settings (City Tuning)</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-bold">
+            <span>🏷️ City Category Tuning & Routing</span>
+            <span className={`text-[11px] px-2 py-0.5 rounded-full font-black ${
+              activeTab === 'categories' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+            }`}>
               {categorySettings.length}
             </span>
           </button>
         </div>
 
-        {/* Alerts */}
-        {msg && (
-          <div className="p-3 bg-jan-kalyan-green/10 border border-jan-kalyan-green/30 text-jan-kalyan-green text-xs rounded-xl font-semibold flex items-center justify-between">
-            <span>{msg}</span>
-            <button onClick={() => setMsg('')} className="text-gray-400 hover:text-gray-600">✕</button>
-          </div>
-        )}
-        {error && (
-          <div className="p-3 bg-terracotta-alert/10 border border-terracotta-alert/30 text-terracotta-alert text-xs rounded-xl font-semibold flex items-center justify-between">
-            <span>{error}</span>
-            <button onClick={() => setError('')} className="text-gray-400 hover:text-gray-600">✕</button>
-          </div>
-        )}
+        {/* Alerts / Notice banner */}
+        <AnimatePresence>
+          {msg && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm rounded-2xl font-semibold flex items-center justify-between shadow-sm"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-base">✅</span>
+                <span>{msg}</span>
+              </div>
+              <button onClick={() => setMsg('')} className="text-emerald-500 hover:text-emerald-700 font-bold p-1">✕</button>
+            </motion.div>
+          )}
 
-        {/* ── TAB 1: Departments & Agencies ── */}
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm rounded-2xl font-semibold flex items-center justify-between shadow-sm"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-base">⚠️</span>
+                <span>{error}</span>
+              </div>
+              <button onClick={() => setError('')} className="text-rose-500 hover:text-rose-700 font-bold p-1">✕</button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* TAB 1: DEPARTMENTS & LINE AGENCIES */}
         {activeTab === 'departments' && (
-          <div className="card-nivaran p-6 space-y-6">
-            {/* Filters Bar */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-4">
+            {/* Filter Ribbon */}
+            <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {/* Search */}
-                <input
-                  type="text"
-                  placeholder="Search name or code..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="input-nivaran text-xs py-1.5 px-3 w-44 sm:w-56"
-                />
+                <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+                  <span className="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
+                  <input
+                    type="text"
+                    placeholder="Search name or code..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full text-xs py-2 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1C3557]/20 font-medium"
+                  />
+                </div>
 
                 {/* Sector Filter */}
                 <select
                   value={sectorFilter}
                   onChange={(e) => setSectorFilter(e.target.value)}
-                  className="input-nivaran text-xs py-1.5 px-2 bg-white cursor-pointer"
+                  className="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-700 font-semibold cursor-pointer"
                 >
-                  <option value="">All Sectors</option>
+                  <option value="">All Civic Sectors</option>
                   {SECTORS_LIST.map((s) => (
-                    <option key={s.key} value={s.key}>{s.displayName}</option>
+                    <option key={s.key} value={s.key}>{s.icon} {s.displayName}</option>
                   ))}
                 </select>
 
@@ -504,22 +572,22 @@ function AdminDepartments() {
                 <select
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
-                  className="input-nivaran text-xs py-1.5 px-2 bg-white cursor-pointer"
+                  className="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-700 font-semibold cursor-pointer"
                 >
-                  <option value="">All Types</option>
-                  <option value="municipal">Municipal Wings</option>
-                  <option value="external">External Agencies</option>
+                  <option value="">All Agency Types</option>
+                  <option value="municipal">🏛️ Municipal Wings Only</option>
+                  <option value="external">🏢 External Line Agencies Only</option>
                 </select>
 
                 {/* Active Filter */}
                 <select
                   value={activeFilter}
                   onChange={(e) => setActiveFilter(e.target.value)}
-                  className="input-nivaran text-xs py-1.5 px-2 bg-white cursor-pointer"
+                  className="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-700 font-semibold cursor-pointer"
                 >
                   <option value="">All Statuses</option>
-                  <option value="true">Active Only</option>
-                  <option value="false">Inactive Only</option>
+                  <option value="true">🟢 Active Only</option>
+                  <option value="false">⚪ Inactive Only</option>
                 </select>
 
                 {(sectorFilter || typeFilter || activeFilter !== '' || searchQuery) && (
@@ -531,742 +599,828 @@ function AdminDepartments() {
                       setSearchQuery('')
                       setPage(1)
                     }}
-                    className="text-xs text-gray-500 hover:text-gray-800 underline px-1"
+                    className="text-xs text-slate-500 hover:text-slate-800 font-bold px-2 py-1.5 rounded-lg hover:bg-slate-100 transition"
                   >
-                    Clear filters
+                    Reset Filters
                   </button>
                 )}
               </div>
 
-              <div className="text-xs text-gray-500">
-                Showing <span className="font-bold text-gray-700">{departments.length}</span> of <span className="font-bold text-gray-700">{total}</span> departments
+              <div className="text-xs text-slate-500 font-medium self-end lg:self-auto">
+                Showing <span className="font-bold text-slate-900">{departments.length}</span> of <span className="font-bold text-slate-900">{total}</span> agencies
               </div>
             </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto border border-gray-100 rounded-xl">
-              <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
-                <thead className="bg-gray-50">
-                  <tr className="text-gray-500 font-bold uppercase tracking-wider text-[11px] text-left">
-                    <th className="py-3 px-4">Department / Agency</th>
-                    <th className="py-3 px-4">Sector</th>
-                    <th className="py-3 px-4">Type</th>
-                    <th className="py-3 px-4 text-center">Primary</th>
-                    <th className="py-3 px-4 text-center">Status</th>
-                    <th className="py-3 px-4 text-center">Approved Staff</th>
-                    <th className="py-3 px-4 text-center">Open Tickets</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 bg-white">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="8" className="py-12 text-center text-gray-400">
-                        Loading departments & agencies...
-                      </td>
+            {/* Department Master Table / Cards */}
+            <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="py-3.5 px-5">Department / Statutory Agency</th>
+                      <th className="py-3.5 px-4">Sector</th>
+                      <th className="py-3.5 px-4">Jurisdiction</th>
+                      <th className="py-3.5 px-4 text-center">Primary Receiver</th>
+                      <th className="py-3.5 px-4 text-center">Operational Status</th>
+                      <th className="py-3.5 px-4 text-center">Active Staff</th>
+                      <th className="py-3.5 px-4 text-center">Open Incidents</th>
+                      <th className="py-3.5 px-5 text-right">Directives</th>
                     </tr>
-                  ) : departments.length === 0 ? (
-                    <tr>
-                      <td colSpan="8" className="py-12 text-center text-gray-400">
-                        No departments or agencies found matching filters.
-                      </td>
-                    </tr>
-                  ) : (
-                    departments.map((d) => (
-                      <tr key={d._id} className="hover:bg-gray-50/70 transition">
-                        {/* Name & Details */}
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-gray-900">{d.name}</span>
-                            {d.agencyCode && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 border border-gray-200">
-                                {d.agencyCode}
-                              </span>
-                            )}
-                          </div>
-                          {d.isExternal && (
-                            <p className="text-[11px] text-amber-700 font-medium mt-0.5">
-                              External agency: tickets are forwarded or tracked, not assigned to city staff.
-                            </p>
-                          )}
-                          {d.contact?.phone && (
-                            <p className="text-[11px] text-gray-400 mt-0.5">
-                              📞 {d.contact.phone} {d.contact.email ? `· ✉️ ${d.contact.email}` : ''}
-                            </p>
-                          )}
-                        </td>
-
-                        {/* Sector */}
-                        <td className="py-3 px-4">
-                          <span className="text-xs font-semibold text-gray-700">
-                            {d.sectorDisplayName || d.sector || 'Unassigned'}
-                          </span>
-                        </td>
-
-                        {/* Type Badge */}
-                        <td className="py-3 px-4">
-                          {d.isExternal ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                              🏢 External
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                              🏛️ Municipal
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Primary Star */}
-                        <td className="py-3 px-4 text-center">
-                          {d.isPrimary ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300" title="Primary routing receiver for this sector">
-                              ⭐ Primary
-                            </span>
-                          ) : (
-                            <span className="text-gray-300 text-xs">—</span>
-                          )}
-                        </td>
-
-                        {/* Active & Verified Badges */}
-                        <td className="py-3 px-4 text-center">
-                          <div className="flex flex-col items-center gap-1">
-                            {d.isActive ? (
-                              <span className="text-[11px] font-bold text-jan-kalyan-green bg-jan-kalyan-green/10 px-2 py-0.5 rounded">
-                                Active
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-bold text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
-                                Inactive
-                              </span>
-                            )}
-
-                            {d.isExternal && (
-                              d.verified ? (
-                                <span className="text-[10px] font-semibold text-jan-kalyan-green bg-jan-kalyan-green/15 px-1.5 py-0.2 rounded border border-jan-kalyan-green/30">
-                                  ✓ Verified
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-                                  ⚠ Unverified
-                                </span>
-                              )
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Staff Count */}
-                        <td className="py-3 px-4 text-center">
-                          {d.isExternal ? (
-                            <span className="text-gray-400 text-xs" title="External agencies do not have city staff">N/A</span>
-                          ) : (
-                            <span className="font-bold text-gray-800">{d.staffCount}</span>
-                          )}
-                        </td>
-
-                        {/* Open Tickets */}
-                        <td className="py-3 px-4 text-center">
-                          <span className={`font-bold ${d.openReportCount > 0 ? 'text-kesariya' : 'text-gray-400'}`}>
-                            {d.openReportCount}
-                          </span>
-                        </td>
-
-                        {/* Row Actions */}
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => openEditModal(d)}
-                              className="px-2 py-1 text-xs font-semibold text-sovereign-indigo hover:bg-gray-100 rounded transition"
-                            >
-                              Edit
-                            </button>
-
-                            {d.isActive && !d.isPrimary && d.sector && (
-                              <button
-                                onClick={() => promptSetPrimary(d)}
-                                className="px-2 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-50 rounded transition"
-                                title="Set as primary department for its sector"
-                              >
-                                ⭐ Set Primary
-                              </button>
-                            )}
-
-                            {d.isExternal && (
-                              <button
-                                onClick={() => handleToggleVerify(d)}
-                                className="px-2 py-1 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded transition"
-                              >
-                                {d.verified ? 'Unverify' : 'Verify'}
-                              </button>
-                            )}
-
-                            {d.isActive ? (
-                              <button
-                                onClick={() => promptDeactivate(d)}
-                                className="px-2 py-1 text-xs font-semibold text-terracotta-alert hover:bg-red-50 rounded transition"
-                              >
-                                Deactivate
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setConfirmDialog({
-                                    isOpen: true,
-                                    title: 'Activate Department',
-                                    message: `Re-activate "${d.name}"? It will become available for assignment and category routing.`,
-                                    actionType: 'activate',
-                                    deptId: d._id,
-                                    deptName: d.name,
-                                  })
-                                }}
-                                className="px-2 py-1 text-xs font-semibold text-jan-kalyan-green hover:bg-green-50 rounded transition"
-                              >
-                                Activate
-                              </button>
-                            )}
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loading ? (
+                      <tr>
+                        <td colSpan="8" className="py-16 text-center text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span className="w-6 h-6 border-2 border-[#1C3557] border-t-transparent rounded-full animate-spin" />
+                            <span className="text-xs font-semibold">Querying Department Matrix...</span>
                           </div>
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* ── TAB 2: Categories & City Tuning ── */}
-        {activeTab === 'categories' && (
-          <div className="card-nivaran p-6 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-4">
-              <div>
-                <h2 className="font-display text-base sm:text-lg font-bold text-sovereign-indigo">
-                  City Category Tuning ({filteredCategories.length})
-                </h2>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Tune national categories for your city: disable categories, override severity weight or SLA deadlines, or force routing to a specific department.
-                </p>
-              </div>
-
-              <div className="w-full sm:w-64">
-                <input
-                  type="text"
-                  placeholder="Filter category or sector..."
-                  value={categorySearch}
-                  onChange={(e) => setCategorySearch(e.target.value)}
-                  className="input-nivaran text-xs py-1.5 px-3 w-full"
-                />
-              </div>
-            </div>
-
-            <div className="overflow-x-auto border border-gray-100 rounded-xl">
-              <table className="min-w-full divide-y divide-gray-200 text-xs sm:text-sm">
-                <thead className="bg-gray-50">
-                  <tr className="text-gray-500 font-bold uppercase tracking-wider text-[11px] text-left">
-                    <th className="py-3 px-4">Category Name</th>
-                    <th className="py-3 px-4">Sector</th>
-                    <th className="py-3 px-4 text-center">National Defaults</th>
-                    <th className="py-3 px-4 text-center">City Effective Settings</th>
-                    <th className="py-3 px-4 text-center">Status / Badge</th>
-                    <th className="py-3 px-4">Routed Department</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 bg-white">
-                  {loadingCats ? (
-                    <tr>
-                      <td colSpan="7" className="py-12 text-center text-gray-400">
-                        Loading category settings...
-                      </td>
-                    </tr>
-                  ) : filteredCategories.length === 0 ? (
-                    <tr>
-                      <td colSpan="7" className="py-12 text-center text-gray-400">
-                        No categories found.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredCategories.map((cat) => {
-                      const isCustomised =
-                        cat.severityOverride !== null ||
-                        cat.slaHoursOverride !== null ||
-                        cat.routeToDepartment !== null ||
-                        cat.isEnabled === false
-
-                      return (
-                        <tr key={cat.categoryId} className="hover:bg-gray-50/70 transition">
-                          {/* Name */}
-                          <td className="py-3 px-4">
-                            <span className="font-bold text-gray-900">{cat.name}</span>
+                    ) : departments.length === 0 ? (
+                      <tr>
+                        <td colSpan="8" className="py-16 text-center text-slate-400">
+                          <p className="font-bold text-slate-600">No departments or line agencies found</p>
+                          <p className="text-xs mt-1">Try broadening your search or clear applied filters.</p>
+                        </td>
+                      </tr>
+                    ) : (
+                      departments.map((d) => (
+                        <tr key={d._id} className="hover:bg-slate-50/80 transition duration-150">
+                          {/* Name & Details */}
+                          <td className="py-4 px-5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-slate-900 text-sm">{d.name}</span>
+                              {d.agencyCode && (
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-bold">
+                                  {d.agencyCode}
+                                </span>
+                              )}
+                            </div>
+                            {d.isExternal && (
+                              <p className="text-[11px] text-amber-700 font-semibold mt-0.5 flex items-center gap-1">
+                                <span>⚡</span> External Body: Handled via official forwarding & portal tracking
+                              </p>
+                            )}
+                            {(d.contact?.phone || d.contact?.email) && (
+                              <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                                {d.contact?.phone && <span>📞 {d.contact.phone}</span>}
+                                {d.contact?.email && <span>✉️ {d.contact.email}</span>}
+                              </p>
+                            )}
                           </td>
 
                           {/* Sector */}
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded bg-gray-100 text-xs font-semibold text-gray-700">
-                              {cat.sector || 'Unassigned'}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold border border-slate-200">
+                              <span>{SECTORS_LIST.find((s) => s.key === d.sector)?.icon || '🏢'}</span>
+                              <span>{d.sectorDisplayName || d.sector || 'Unassigned'}</span>
                             </span>
                           </td>
 
-                          {/* National Defaults */}
-                          <td className="py-3 px-4 text-center text-gray-500">
-                            <div>Severity: <span className="font-bold text-gray-700">{cat.defaultSeverity}/10</span></div>
-                            <div>SLA: <span className="font-bold text-gray-700">{cat.defaultSlaHours}h</span></div>
-                          </td>
-
-                          {/* Effective Settings */}
-                          <td className="py-3 px-4 text-center">
-                            <div>
-                              Severity:{' '}
-                              <span className={`font-bold ${cat.severityOverride ? 'text-kesariya' : 'text-gray-900'}`}>
-                                {cat.effectiveSeverity}/10
+                          {/* Type */}
+                          <td className="py-4 px-4 whitespace-nowrap">
+                            {d.isExternal ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                <span>🏢</span> External Agency
                               </span>
-                              {cat.severityOverride && <span className="text-[10px] text-gray-400 block">(overridden)</span>}
-                            </div>
-                            <div>
-                              SLA:{' '}
-                              <span className={`font-bold ${cat.slaHoursOverride ? 'text-kesariya' : 'text-gray-900'}`}>
-                                {cat.effectiveSlaHours}h
-                              </span>
-                              {cat.slaHoursOverride && <span className="text-[10px] text-gray-400 block">(overridden)</span>}
-                            </div>
-                          </td>
-
-                          {/* Status Badges */}
-                          <td className="py-3 px-4 text-center">
-                            <div className="flex flex-col items-center gap-1">
-                              {!cat.isEnabled ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-terracotta-alert/15 text-terracotta-alert border border-terracotta-alert/30">
-                                  🚫 Disabled in your city
-                                </span>
-                              ) : (
-                                <span className="text-[11px] font-bold text-jan-kalyan-green bg-jan-kalyan-green/10 px-2 py-0.5 rounded">
-                                  Active
-                                </span>
-                              )}
-
-                              {isCustomised && cat.isEnabled && (
-                                <span className="text-[10px] font-semibold text-sovereign-indigo bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
-                                  ✦ Customised
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Forced Department / Auto */}
-                          <td className="py-3 px-4">
-                            {cat.routeToDepartment ? (
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-gray-800 text-xs">
-                                  {cat.routeToDepartment.name}
-                                </span>
-                                {cat.routeToDepartment.isExternal && (
-                                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 border border-amber-200 font-semibold">
-                                    External
-                                  </span>
-                                )}
-                              </div>
                             ) : (
-                              <span className="text-gray-400 text-xs italic">
-                                Automatic (Sector Primary)
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200">
+                                <span>🏛️</span> Municipal Wing
                               </span>
                             )}
                           </td>
 
-                          {/* Actions */}
-                          <td className="py-3 px-4 text-right">
+                          {/* Primary Receiver */}
+                          <td className="py-4 px-4 text-center whitespace-nowrap">
+                            {d.isPrimary ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-sm" title="Default receiver for all new citizen tickets in this sector">
+                                <span>⭐</span> Primary
+                              </span>
+                            ) : (
+                              <span className="text-slate-300 font-bold">—</span>
+                            )}
+                          </td>
+
+                          {/* Operational Status */}
+                          <td className="py-4 px-4 text-center whitespace-nowrap">
+                            <div className="flex flex-col items-center gap-1">
+                              {d.isActive ? (
+                                <span className="text-[11px] font-black text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                  ● Operational
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                                  ○ Decommissioned
+                                </span>
+                              )}
+
+                              {d.isExternal && (
+                                d.verified ? (
+                                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                    ✓ Verified Node
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                    ⚠ Unverified
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Staff Count */}
+                          <td className="py-4 px-4 text-center whitespace-nowrap">
+                            {d.isExternal ? (
+                              <span className="text-slate-400 text-xs italic" title="External statutory agencies maintain their own personnel">Ext. Roster</span>
+                            ) : (
+                              <span className="font-black text-slate-800 text-sm px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+                                {d.staffCount || 0}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Open Tickets */}
+                          <td className="py-4 px-4 text-center whitespace-nowrap">
+                            <span className={`font-black text-sm px-2.5 py-1 rounded-lg ${
+                              d.openReportCount > 0 
+                                ? 'bg-orange-50 text-orange-700 border border-orange-200' 
+                                : 'text-slate-400 bg-slate-50 border border-slate-200'
+                            }`}>
+                              {d.openReportCount}
+                            </span>
+                          </td>
+
+                          {/* Action Buttons */}
+                          <td className="py-4 px-5 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
-                                onClick={() => openEditCategoryModal(cat)}
-                                className="px-2.5 py-1 text-xs font-semibold text-kesariya hover:bg-kesariya/10 rounded transition"
+                                onClick={() => openEditModal(d)}
+                                className="px-2.5 py-1.5 text-xs font-bold text-[#1C3557] hover:bg-slate-100 rounded-lg border border-slate-200 transition"
                               >
-                                Edit Settings
+                                Edit
                               </button>
-                              {isCustomised && (
+
+                              {d.isActive && !d.isPrimary && d.sector && (
                                 <button
-                                  onClick={() => promptResetCategory(cat)}
-                                  className="px-2 py-1 text-xs font-semibold text-gray-500 hover:text-red-700 hover:bg-red-50 rounded transition"
-                                  title="Reset to national defaults"
+                                  onClick={() => promptSetPrimary(d)}
+                                  className="px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-50 rounded-lg border border-amber-300 transition"
+                                  title="Make this agency the default router for its civic sector"
                                 >
-                                  Reset
+                                  ⭐ Set Primary
+                                </button>
+                              )}
+
+                              {d.isExternal && (
+                                <button
+                                  onClick={() => handleToggleVerify(d)}
+                                  className="px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition"
+                                >
+                                  {d.verified ? 'Unverify' : 'Verify'}
+                                </button>
+                              )}
+
+                              {d.isActive ? (
+                                <button
+                                  onClick={() => promptDeactivate(d)}
+                                  className="px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-lg border border-rose-200 transition"
+                                >
+                                  Deactivate
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    setConfirmDialog({
+                                      isOpen: true,
+                                      title: 'Re-activate Department',
+                                      message: `Re-activate "${d.name}"? It will immediately return to active routing and staff assignment lists.`,
+                                      actionType: 'activate',
+                                      deptId: d._id,
+                                      deptName: d.name,
+                                    })
+                                  }}
+                                  className="px-2.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-200 transition"
+                                >
+                                  Activate
                                 </button>
                               )}
                             </div>
                           </td>
                         </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: CATEGORY SETTINGS & CITY TUNING */}
+        {activeTab === 'categories' && (
+          <div className="space-y-4">
+            {/* Filter Ribbon */}
+            <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                <div className="relative min-w-[220px] flex-1 sm:flex-initial">
+                  <span className="absolute left-3 top-2.5 text-slate-400 text-xs">🔍</span>
+                  <input
+                    type="text"
+                    placeholder="Search category or sector..."
+                    value={categorySearch}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full text-xs py-2 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1C3557]/20 font-medium"
+                  />
+                </div>
+
+                <select
+                  value={categorySectorFilter}
+                  onChange={(e) => setCategorySectorFilter(e.target.value)}
+                  className="text-xs py-2 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-700 font-semibold cursor-pointer"
+                >
+                  <option value="">All Sectors</option>
+                  {SECTORS_LIST.map((s) => (
+                    <option key={s.key} value={s.key}>{s.displayName}</option>
+                  ))}
+                </select>
+
+                {(categorySearch || categorySectorFilter) && (
+                  <button
+                    onClick={() => {
+                      setCategorySearch('')
+                      setCategorySectorFilter('')
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-800 font-bold px-2 py-1.5 rounded-lg hover:bg-slate-100 transition"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+
+              <div className="text-xs text-slate-500 font-medium">
+                Showing <span className="font-bold text-slate-900">{filteredCategories.length}</span> categories
+              </div>
+            </div>
+
+            {/* Category Table */}
+            <div className="bg-white/80 backdrop-blur-xl rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="py-3.5 px-5">Grievance Category</th>
+                      <th className="py-3.5 px-4">Sector</th>
+                      <th className="py-3.5 px-4 text-center">National Standards</th>
+                      <th className="py-3.5 px-4 text-center">City Config (Effective)</th>
+                      <th className="py-3.5 px-4 text-center">Status / Tuning</th>
+                      <th className="py-3.5 px-4">Direct Dispatch Route</th>
+                      <th className="py-3.5 px-5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loadingCats ? (
+                      <tr>
+                        <td colSpan="7" className="py-16 text-center text-slate-400">
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <span className="w-6 h-6 border-2 border-[#1C3557] border-t-transparent rounded-full animate-spin" />
+                            <span className="text-xs font-semibold">Loading National & City Tuning Rules...</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : filteredCategories.length === 0 ? (
+                      <tr>
+                        <td colSpan="7" className="py-16 text-center text-slate-400">
+                          <p className="font-bold text-slate-600">No categories matching query</p>
+                          <p className="text-xs mt-1">Try resetting the category search filters.</p>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredCategories.map((cat) => {
+                        const isCustomised =
+                          cat.severityOverride !== null ||
+                          cat.slaHoursOverride !== null ||
+                          cat.routeToDepartment !== null ||
+                          cat.isEnabled === false
+
+                        return (
+                          <tr key={cat.categoryId} className="hover:bg-slate-50/80 transition duration-150">
+                            {/* Category Name */}
+                            <td className="py-4 px-5">
+                              <span className="font-bold text-slate-900 text-sm">{cat.name}</span>
+                            </td>
+
+                            {/* Sector */}
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">
+                                {cat.sector || 'Unassigned'}
+                              </span>
+                            </td>
+
+                            {/* National Defaults */}
+                            <td className="py-4 px-4 text-center whitespace-nowrap text-slate-500">
+                              <div className="text-xs">
+                                <span>Severity: </span>
+                                <span className="font-bold text-slate-700">{cat.defaultSeverity}/10</span>
+                              </div>
+                              <div className="text-xs mt-0.5">
+                                <span>Target SLA: </span>
+                                <span className="font-bold text-slate-700">{cat.defaultSlaHours}h</span>
+                              </div>
+                            </td>
+
+                            {/* City Effective */}
+                            <td className="py-4 px-4 text-center whitespace-nowrap">
+                              <div>
+                                <span className="text-xs text-slate-500">Severity: </span>
+                                <span className={`text-xs font-black ${cat.severityOverride ? 'text-[#B8860B]' : 'text-slate-900'}`}>
+                                  {cat.effectiveSeverity}/10
+                                </span>
+                                {cat.severityOverride && (
+                                  <span className="text-[10px] text-[#B8860B] font-bold block">(custom)</span>
+                                )}
+                              </div>
+                              <div className="mt-0.5">
+                                <span className="text-xs text-slate-500">Target SLA: </span>
+                                <span className={`text-xs font-black ${cat.slaHoursOverride ? 'text-[#B8860B]' : 'text-slate-900'}`}>
+                                  {cat.effectiveSlaHours}h
+                                </span>
+                                {cat.slaHoursOverride && (
+                                  <span className="text-[10px] text-[#B8860B] font-bold block">(custom)</span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Status */}
+                            <td className="py-4 px-4 text-center whitespace-nowrap">
+                              <div className="flex flex-col items-center gap-1">
+                                {!cat.isEnabled ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200">
+                                    🚫 Disabled in City
+                                  </span>
+                                ) : (
+                                  <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                    ● Active
+                                  </span>
+                                )}
+
+                                {isCustomised && cat.isEnabled && (
+                                  <span className="text-[10px] font-black text-[#1C3557] bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
+                                    ✦ City Customized
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Routed Department */}
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              {cat.routeToDepartment ? (
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-bold text-slate-900 text-xs">
+                                    {cat.routeToDepartment.name}
+                                  </span>
+                                  {cat.routeToDepartment.isExternal && (
+                                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold border border-amber-200">
+                                      Ext
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400 text-xs italic font-medium">
+                                  Automatic (Sector Primary Default)
+                                </span>
+                              )}
+                            </td>
+
+                            {/* Actions */}
+                            <td className="py-4 px-5 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => openEditCategoryModal(cat)}
+                                  className="px-3 py-1.5 text-xs font-bold text-[#B8860B] hover:bg-[#B8860B]/10 rounded-lg border border-[#B8860B]/30 transition"
+                                >
+                                  Tune
+                                </button>
+                                {isCustomised && (
+                                  <button
+                                    onClick={() => promptResetCategory(cat)}
+                                    className="px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg border border-slate-200 transition"
+                                    title="Reset all custom settings back to national defaults"
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
       </main>
 
-      {/* ── Modal: Category Settings Tuning ── */}
-      {showCatSettingsModal && selectedCatSetting && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <div>
-                <h3 className="font-display text-lg font-bold text-sovereign-indigo">
-                  Tune "{selectedCatSetting.name}"
-                </h3>
-                <p className="text-xs text-gray-500">
-                  National Sector: <span className="font-semibold text-gray-700">{selectedCatSetting.sector}</span>
-                </p>
-              </div>
-              <button
-                onClick={() => setShowCatSettingsModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            {catFormErrors.server && (
-              <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
-                {catFormErrors.server}
-              </div>
-            )}
-
-            <form onSubmit={handleSaveCategorySettings} className="space-y-4">
-              {/* Enable / Disable Switch */}
-              <div className="p-3.5 rounded-xl border border-gray-200 bg-gray-50/60 flex items-center justify-between">
+      {/* MODAL: CATEGORY SETTINGS TUNING */}
+      <AnimatePresence>
+        {showCatSettingsModal && selectedCatSetting && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C3557]/40 backdrop-blur-md overflow-y-auto">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 space-y-5 my-8"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
-                  <span className="text-xs font-bold text-gray-800 block">
-                    Citizen Reporting for this Category
-                  </span>
-                  <span className="text-[11px] text-gray-500">
-                    If disabled, citizens in your city cannot submit new reports under this category.
-                  </span>
+                  <div className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-bold text-slate-600 mb-1">
+                    Sector: {selectedCatSetting.sector}
+                  </div>
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#1C3557]">
+                    Tune "{selectedCatSetting.name}"
+                  </h3>
                 </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={catFormData.isEnabled}
-                    onChange={(e) => setCatFormData({ ...catFormData, isEnabled: e.target.checked })}
-                    className="sr-only peer"
-                  />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-kesariya"></div>
-                </label>
-              </div>
-
-              {/* Severity Override */}
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="block text-xs font-bold text-gray-700">
-                    Severity Weight Override (1 – 10)
-                  </label>
-                  <span className="text-[11px] text-gray-400">
-                    National default: {selectedCatSetting.defaultSeverity}/10
-                  </span>
-                </div>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={catFormData.severityOverride}
-                  onChange={(e) => setCatFormData({ ...catFormData, severityOverride: e.target.value })}
-                  placeholder={`Default: ${selectedCatSetting.defaultSeverity}`}
-                  className="input-nivaran w-full text-xs"
-                />
-                <p className="text-[10px] text-gray-400 mt-0.5">Applies to new reports only.</p>
-                {catFormErrors.severityOverride && (
-                  <p className="text-[11px] text-terracotta-alert mt-0.5">{catFormErrors.severityOverride}</p>
-                )}
-              </div>
-
-              {/* SLA Hours Override */}
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="block text-xs font-bold text-gray-700">
-                    SLA Target Hours Override (1 – 720)
-                  </label>
-                  <span className="text-[11px] text-gray-400">
-                    National default: {selectedCatSetting.defaultSlaHours} hours
-                  </span>
-                </div>
-                <input
-                  type="number"
-                  min="1"
-                  max="720"
-                  value={catFormData.slaHoursOverride}
-                  onChange={(e) => setCatFormData({ ...catFormData, slaHoursOverride: e.target.value })}
-                  placeholder={`Default: ${selectedCatSetting.defaultSlaHours} hours`}
-                  className="input-nivaran w-full text-xs"
-                />
-                <p className="text-[10px] text-gray-400 mt-0.5">Applies to new reports only.</p>
-                {catFormErrors.slaHoursOverride && (
-                  <p className="text-[11px] text-terracotta-alert mt-0.5">{catFormErrors.slaHoursOverride}</p>
-                )}
-              </div>
-
-              {/* Route to Department Override */}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Route to Specific Department (Optional Override)
-                </label>
-                <select
-                  value={catFormData.routeToDepartment}
-                  onChange={(e) => setCatFormData({ ...catFormData, routeToDepartment: e.target.value })}
-                  className="input-nivaran w-full text-xs bg-white"
-                >
-                  <option value="">Use automatic routing (Sector Primary)</option>
-                  {activeDepartmentsList.map((d) => (
-                    <option key={d._id} value={d._id}>
-                      {d.name} {d.isExternal ? '(External Agency)' : '(Municipal)'}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[10px] text-gray-400 mt-0.5">
-                  Overrules sector primary: sends all new reports in this category to this chosen department.
-                </p>
-              </div>
-
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-between pt-3 border-t border-gray-100">
                 <button
-                  type="button"
-                  onClick={() => promptResetCategory(selectedCatSetting)}
-                  className="text-xs text-red-600 hover:text-red-800 font-semibold"
+                  onClick={() => setShowCatSettingsModal(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-sm transition"
                 >
-                  Reset to Defaults
+                  ✕
                 </button>
-                <div className="flex items-center gap-2">
+              </div>
+
+              {catFormErrors.server && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-bold">
+                  {catFormErrors.server}
+                </div>
+              )}
+
+              <form onSubmit={handleSaveCategorySettings} className="space-y-4">
+                {/* Enable/Disable Toggle Card */}
+                <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-4">
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 block">
+                      Citizen Reporting Channel
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      If disabled, citizens in your city will not see this category when lodging grievances.
+                    </span>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={catFormData.isEnabled}
+                      onChange={(e) => setCatFormData({ ...catFormData, isEnabled: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#B8860B]"></div>
+                  </label>
+                </div>
+
+                {/* Severity Override */}
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Priority Severity Weight (1 – 10)
+                    </label>
+                    <span className="text-[11px] text-slate-400 font-semibold">
+                      National: {selectedCatSetting.defaultSeverity}/10
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={catFormData.severityOverride}
+                    onChange={(e) => setCatFormData({ ...catFormData, severityOverride: e.target.value })}
+                    placeholder={`Default: ${selectedCatSetting.defaultSeverity}`}
+                    className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-medium focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Applies to all newly filed tickets in your city.</p>
+                  {catFormErrors.severityOverride && (
+                    <p className="text-[11px] text-rose-600 font-bold mt-0.5">{catFormErrors.severityOverride}</p>
+                  )}
+                </div>
+
+                {/* SLA Hours Override */}
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      RTS Act SLA Deadline (Hours: 1 – 720)
+                    </label>
+                    <span className="text-[11px] text-slate-400 font-semibold">
+                      National: {selectedCatSetting.defaultSlaHours}h
+                    </span>
+                  </div>
+                  <input
+                    type="number"
+                    min="1"
+                    max="720"
+                    value={catFormData.slaHoursOverride}
+                    onChange={(e) => setCatFormData({ ...catFormData, slaHoursOverride: e.target.value })}
+                    placeholder={`Default: ${selectedCatSetting.defaultSlaHours} hours`}
+                    className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-medium focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Defines automatic escalation timers under the RTS Act.</p>
+                  {catFormErrors.slaHoursOverride && (
+                    <p className="text-[11px] text-rose-600 font-bold mt-0.5">{catFormErrors.slaHoursOverride}</p>
+                  )}
+                </div>
+
+                {/* Route to Specific Department Override */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Mandated Direct Routing (Department / Agency Override)
+                  </label>
+                  <select
+                    value={catFormData.routeToDepartment}
+                    onChange={(e) => setCatFormData({ ...catFormData, routeToDepartment: e.target.value })}
+                    className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none cursor-pointer"
+                  >
+                    <option value="">Use Sector Primary Department (Default)</option>
+                    {activeDepartmentsList.map((d) => (
+                      <option key={d._id} value={d._id}>
+                        {d.name} {d.isExternal ? '(External Agency)' : '(Municipal)'}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Bypasses the sector primary and routes tickets of this category directly to this specific unit.
+                  </p>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setShowCatSettingsModal(false)}
-                    className="btn-ghost text-xs"
+                    onClick={() => promptResetCategory(selectedCatSetting)}
+                    className="text-xs text-rose-600 hover:text-rose-800 font-bold"
+                  >
+                    Reset Defaults
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCatSettingsModal(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={catSaving}
+                      className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#B8860B] to-[#9A7009] text-white text-xs font-bold shadow hover:brightness-110 active:scale-95 transition"
+                    >
+                      {catSaving ? 'Saving...' : 'Save Category Settings'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: CREATE / EDIT DEPARTMENT */}
+      <AnimatePresence>
+        {showFormModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C3557]/40 backdrop-blur-md overflow-y-auto">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-xl w-full p-6 sm:p-7 space-y-5 my-8"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div>
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-[#1C3557]">
+                    {editingDept ? `Edit Agency: ${editingDept.name}` : 'Provision Department or Statutory Body'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Configure municipal wings or connect external state statutory authorities.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowFormModal(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-sm transition"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveDepartment} className="space-y-4">
+                {/* Name */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Department / Line Agency Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="e.g. Roads & Bridges Division, State Electricity Board"
+                    className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-medium focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
+                  />
+                  {formErrors.name && <p className="text-[11px] text-rose-600 font-bold mt-0.5">{formErrors.name}</p>}
+                </div>
+
+                {/* Sector & Agency Type */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Civic Sector <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={formData.sector}
+                      onChange={(e) => setFormData({ ...formData, sector: e.target.value })}
+                      className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none cursor-pointer"
+                    >
+                      {SECTORS_LIST.map((s) => (
+                        <option key={s.key} value={s.key}>{s.icon} {s.displayName}</option>
+                      ))}
+                    </select>
+                    {formErrors.sector && <p className="text-[11px] text-rose-600 font-bold mt-0.5">{formErrors.sector}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Agency Structure <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={formData.agencyType}
+                      onChange={(e) => setFormData({ ...formData, agencyType: e.target.value })}
+                      className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 font-semibold focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none cursor-pointer"
+                    >
+                      {AGENCY_TYPES.map((t) => (
+                        <option key={t.value} value={t.value}>{t.icon} {t.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Agency Code */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Agency Sovereign Code (Optional: Uppercase, alphanumeric, hyphen)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.agencyCode}
+                    onChange={(e) => setFormData({ ...formData, agencyCode: e.target.value.toUpperCase() })}
+                    placeholder="e.g. PSPCL-EAST-01, PWD-ZONE-B"
+                    className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-mono uppercase focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
+                  />
+                  {formErrors.agencyCode && <p className="text-[11px] text-rose-600 font-bold mt-0.5">{formErrors.agencyCode}</p>}
+                </div>
+
+                {/* Description & Internal Notes */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Scope Description</label>
+                    <input
+                      type="text"
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      placeholder="Jurisdiction mandate or work radius"
+                      className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-medium focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Internal Escalation Notes</label>
+                    <input
+                      type="text"
+                      value={formData.notes}
+                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                      placeholder="Executive contacts or desk room details"
+                      className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-medium focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
+                    />
+                    {formErrors.notes && <p className="text-[11px] text-rose-600 font-bold mt-0.5">{formErrors.notes}</p>}
+                  </div>
+                </div>
+
+                {/* Contact Information Sub-card */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <h4 className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                    Official Communication Channels
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Helpline Phone (Shortcode)</label>
+                      <input
+                        type="text"
+                        value={formData.helplinePhone}
+                        onChange={(e) => setFormData({ ...formData, helplinePhone: e.target.value })}
+                        placeholder="e.g. 1912, 1077"
+                        className="w-full text-xs py-1.5 px-3 rounded-lg border border-slate-200 bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Direct Office Phone</label>
+                      <input
+                        type="text"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        placeholder="e.g. 0181-2223344"
+                        className="w-full text-xs py-1.5 px-3 rounded-lg border border-slate-200 bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Official Email</label>
+                      <input
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        placeholder="control@agency.gov.in"
+                        className="w-full text-xs py-1.5 px-3 rounded-lg border border-slate-200 bg-white focus:outline-none"
+                      />
+                      {formErrors.email && <p className="text-[11px] text-rose-600 font-bold mt-0.5">{formErrors.email}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Public Portal / Web URL</label>
+                      <input
+                        type="text"
+                        value={formData.website}
+                        onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full text-xs py-1.5 px-3 rounded-lg border border-slate-200 bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Modal Action Buttons */}
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowFormModal(false)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    disabled={catSaving}
-                    className="btn-kesariya text-xs font-semibold px-4 py-2"
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#1C3557] to-[#133E68] text-white text-xs font-bold shadow hover:brightness-110 active:scale-95 transition"
                   >
-                    {catSaving ? 'Saving...' : 'Save Settings'}
+                    {editingDept ? 'Save Changes' : 'Confirm & Create Agency'}
                   </button>
                 </div>
-              </div>
-            </form>
+              </form>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
-      {/* ── Create / Edit Department Modal ── */}
-      {showFormModal && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl max-w-xl w-full p-6 space-y-4 my-8">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <h3 className="font-display text-lg font-bold text-sovereign-indigo">
-                {editingDept ? `Edit ${editingDept.name}` : 'Add New Department or Agency'}
-              </h3>
-              <button
-                onClick={() => setShowFormModal(false)}
-                className="text-gray-400 hover:text-gray-600 text-lg"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDepartment} className="space-y-4">
-              {/* Name */}
+      {/* CONFIRMATION DIALOG MODAL */}
+      <AnimatePresence>
+        {confirmDialog.isOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C3557]/40 backdrop-blur-md">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center text-xl">
+                ⚠️
+              </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Department / Agency Name <span className="text-terracotta-alert">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Roads & Bridges Wing, PSPCL Division 1"
-                  className="input-nivaran w-full text-xs"
-                />
-                {formErrors.name && <p className="text-[11px] text-terracotta-alert mt-0.5">{formErrors.name}</p>}
+                <h3 className="font-display text-lg font-bold text-[#1C3557]">
+                  {confirmDialog.title}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  {confirmDialog.message}
+                </p>
               </div>
 
-              {/* Sector & Agency Type */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Sector <span className="text-terracotta-alert">*</span>
-                  </label>
-                  <select
-                    value={formData.sector}
-                    onChange={(e) => setFormData({ ...formData, sector: e.target.value })}
-                    className="input-nivaran w-full text-xs bg-white"
-                  >
-                    {SECTORS_LIST.map((s) => (
-                      <option key={s.key} value={s.key}>{s.displayName}</option>
-                    ))}
-                  </select>
-                  {formErrors.sector && <p className="text-[11px] text-terracotta-alert mt-0.5">{formErrors.sector}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Agency Type <span className="text-terracotta-alert">*</span>
-                  </label>
-                  <select
-                    value={formData.agencyType}
-                    onChange={(e) => setFormData({ ...formData, agencyType: e.target.value })}
-                    className="input-nivaran w-full text-xs bg-white"
-                  >
-                    {AGENCY_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Agency Code */}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
-                  Agency Code (Optional, uppercase letters, digits, hyphen)
-                </label>
-                <input
-                  type="text"
-                  value={formData.agencyCode}
-                  onChange={(e) => setFormData({ ...formData, agencyCode: e.target.value.toUpperCase() })}
-                  placeholder="e.g. PSPCL-JAL-01"
-                  className="input-nivaran w-full text-xs font-mono"
-                />
-                {formErrors.agencyCode && <p className="text-[11px] text-terracotta-alert mt-0.5">{formErrors.agencyCode}</p>}
-              </div>
-
-              {/* Description & Notes */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Description</label>
-                  <input
-                    type="text"
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Short description of department scope"
-                    className="input-nivaran w-full text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Internal Notes</label>
-                  <input
-                    type="text"
-                    value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Escalation protocol, office location..."
-                    className="input-nivaran w-full text-xs"
-                  />
-                  {formErrors.notes && <p className="text-[11px] text-terracotta-alert mt-0.5">{formErrors.notes}</p>}
-                </div>
-              </div>
-
-              {/* Contact Information Sub-section */}
-              <div className="border-t border-gray-100 pt-3 space-y-3">
-                <h4 className="text-xs font-bold text-gray-800 uppercase tracking-wider">
-                  Contact Information
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Helpline Phone</label>
-                    <input
-                      type="text"
-                      value={formData.helplinePhone}
-                      onChange={(e) => setFormData({ ...formData, helplinePhone: e.target.value })}
-                      placeholder="e.g. 1912"
-                      className="input-nivaran w-full text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Direct Office Phone</label>
-                    <input
-                      type="text"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="e.g. 0181-2223344"
-                      className="input-nivaran w-full text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Contact Email</label>
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="dept@example.gov.in"
-                      className="input-nivaran w-full text-xs"
-                    />
-                    {formErrors.email && <p className="text-[11px] text-terracotta-alert mt-0.5">{formErrors.email}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Portal / Website</label>
-                    <input
-                      type="text"
-                      value={formData.website}
-                      onChange={(e) => setFormData({ ...formData, website: e.target.value })}
-                      placeholder="https://..."
-                      className="input-nivaran w-full text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowFormModal(false)}
-                  className="btn-ghost text-xs"
+                  onClick={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  className="btn-kesariya text-xs font-semibold px-4 py-2"
+                  type="button"
+                  onClick={handleConfirmAction}
+                  className={`px-5 py-2 rounded-xl text-xs font-bold text-white shadow transition ${
+                    confirmDialog.actionType === 'deactivate' || confirmDialog.actionType === 'reset-category'
+                      ? 'bg-rose-600 hover:bg-rose-700'
+                      : 'bg-[#B8860B] hover:bg-[#D84315]'
+                  }`}
                 >
-                  {editingDept ? 'Save Changes' : 'Create Department'}
+                  Confirm Action
                 </button>
               </div>
-            </form>
+            </motion.div>
           </div>
-        </div>
-      )}
-
-      {/* ── Confirm Dialog Modal ── */}
-      {confirmDialog.isOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="font-display text-lg font-bold text-sovereign-indigo">
-              {confirmDialog.title}
-            </h3>
-            <p className="text-xs text-gray-600 leading-relaxed">
-              {confirmDialog.message}
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
-                className="btn-ghost text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmAction}
-                className={`text-xs font-bold px-4 py-2 rounded-xl text-white shadow ${
-                  confirmDialog.actionType === 'deactivate' || confirmDialog.actionType === 'reset-category'
-                    ? 'bg-terracotta-alert hover:bg-red-700'
-                    : 'bg-kesariya hover:bg-orange-600'
-                }`}
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
 export default AdminDepartments
+

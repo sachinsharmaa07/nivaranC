@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
@@ -8,8 +8,14 @@ import iconShadow from 'leaflet/dist/images/marker-shadow.png'
 import api from '../../utils/api'
 import CitizenNavbar from '../../components/CitizenNavbar'
 import { useAuth } from '../../context/AuthContext'
+import { motion, AnimatePresence } from 'framer-motion'
+import confetti from 'canvas-confetti'
+import {
+  Camera, MapPin, Tag, FileText, Send, AlertTriangle,
+  CheckCircle, X, Eye, EyeOff, Users, Shield, ChevronRight,
+  Loader2, RefreshCw, UserX
+} from 'lucide-react'
 
-// Fix Leaflet default icon issue with Vite
 L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
 
 function LocationMarker({ position, setPosition }) {
@@ -23,11 +29,27 @@ function LocationMarker({ position, setPosition }) {
   )
 }
 
+/* ── Radar pulse CSS animation injected inline ── */
+const RADAR_STYLE = `
+  @keyframes ri-ping { 0%{transform:scale(0.5);opacity:0.8} 100%{transform:scale(2.8);opacity:0} }
+  .ri-radar-ring { animation: ri-ping 2s cubic-bezier(0,0,0.2,1) infinite; }
+  .ri-radar-ring2 { animation: ri-ping 2s cubic-bezier(0,0,0.2,1) infinite 0.7s; }
+`
+
+/* ── Step config ── */
+const STEPS = [
+  { id: 1, label: 'Category',  labelHi: 'ਸ਼੍ਰੇਣੀ',  icon: Tag },
+  { id: 2, label: 'Photo',     labelHi: 'ਫ਼ੋਟੋ',      icon: Camera },
+  { id: 3, label: 'Location',  labelHi: 'ਸਥਾਨ',      icon: MapPin },
+  { id: 4, label: 'Submit',    labelHi: 'ਜਮ੍ਹਾਂ',    icon: Send },
+]
+
 function ReportIssue() {
   const { user } = useAuth()
-  const [formData, setFormData] = useState({
-    category: '', description: '', lat: null, lng: null, isAnonymous: false,
-  })
+  const navigate = useNavigate()
+
+  const [currentStep, setCurrentStep] = useState(1)
+  const [formData, setFormData] = useState({ category: '', description: '', lat: null, lng: null, isAnonymous: false })
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
   const [categories, setCategories] = useState([])
@@ -38,24 +60,15 @@ function ReportIssue() {
   const [position, setPosition] = useState(null)
   const [possibleDuplicate, setPossibleDuplicate] = useState(null)
   const [showDuplicateConfirm, setShowDuplicateConfirm] = useState(false)
-  const navigate = useNavigate()
-
-  // Initial map center resolution:
-  // 1. User's GPS (if allowed)
-  // 2. User's municipality centroid and defaultZoom
-  // 3. India's center [20.5937, 78.9629]
-  const muniCentroid = user?.municipality?.centroid
-  const fallbackCenter = muniCentroid
-    ? [muniCentroid.lat, muniCentroid.lng]
-    : [20.5937, 78.9629]
-  const fallbackZoom = user?.municipality?.defaultZoom || 13
-
   const [pinCity, setPinCity] = useState(null)
   const [detectingCity, setDetectingCity] = useState(false)
+  const fileRef = useRef(null)
 
-  useEffect(() => {
-    getUserLocation()
-  }, [])
+  const muniCentroid = user?.municipality?.centroid
+  const fallbackCenter = muniCentroid ? [muniCentroid.lat, muniCentroid.lng] : [20.5937, 78.9629]
+  const fallbackZoom = user?.municipality?.defaultZoom || 13
+
+  useEffect(() => { getUserLocation() }, [])
 
   useEffect(() => {
     if (position) {
@@ -71,7 +84,6 @@ function ReportIssue() {
       const params = (lat !== undefined && lng !== undefined) ? { lat, lng } : {}
       const catRes = await api.get('/api/categories', { params })
       setCategories(catRes.data.categories)
-
       if (lat !== undefined && lng !== undefined) {
         setDetectingCity(true)
         try {
@@ -79,27 +91,13 @@ function ReportIssue() {
           setPinCity(res.data.municipality)
         } catch (resErr) {
           if (resErr.response?.status === 403) {
-            setPinCity({
-              name: resErr.response.data.name,
-              state: resErr.response.data.state,
-              isLive: false,
-              message: resErr.response.data.message,
-            })
+            setPinCity({ name: resErr.response.data.name, state: resErr.response.data.state, isLive: false, message: resErr.response.data.message })
           } else if (resErr.response?.status === 400) {
-            setPinCity({
-              outOfRange: true,
-              message: resErr.response.data.message || 'Location is outside supported municipal boundaries',
-            })
-          } else {
-            setPinCity(null)
-          }
+            setPinCity({ outOfRange: true, message: resErr.response.data.message || 'Location is outside supported municipal boundaries' })
+          } else { setPinCity(null) }
         }
       }
-    } catch {
-      // Non-blocking fallback
-    } finally {
-      setDetectingCity(false)
-    }
+    } catch { /* non-blocking */ } finally { setDetectingCity(false) }
   }
 
   const getUserLocation = () => {
@@ -111,7 +109,6 @@ function ReportIssue() {
           setFormData(prev => ({ ...prev, lat: latitude, lng: longitude }))
         },
         () => {
-          // If GPS denied/failed, center on user's municipality centroid
           if (muniCentroid) {
             setPosition([muniCentroid.lat, muniCentroid.lng])
             setFormData(prev => ({ ...prev, lat: muniCentroid.lat, lng: muniCentroid.lng }))
@@ -130,7 +127,7 @@ function ReportIssue() {
   }
 
   const handleSubmit = async (e, forceNew = false) => {
-    e.preventDefault()
+    e?.preventDefault()
     setError(''); setSuccess(''); setSubmitting(true)
     if (!formData.category || !formData.description || !formData.lat || !formData.lng) {
       setError('Please fill all required fields and select a location on the map.')
@@ -152,7 +149,8 @@ function ReportIssue() {
         setSubmitting(false); return
       }
       setSuccess(`Your report has been filed as ${response.data.ticketId}`)
-      setTimeout(() => navigate('/citizen/reports'), 2000)
+      confetti({ particleCount: 80, spread: 65, origin: { y: 0.6 }, colors: ['#E65100', '#00875A', '#FFB300', '#0B2545', '#FFFFFF'] })
+      setTimeout(() => navigate('/citizen/reports'), 2200)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to submit report')
     } finally { setSubmitting(false) }
@@ -162,236 +160,413 @@ function ReportIssue() {
     if (!possibleDuplicate) return
     try {
       setSubmitting(true)
-      await api.post(`/api/reports/${possibleDuplicate.id}/join`, {
-        lat: formData.lat,
-        lng: formData.lng,
-      })
+      await api.post(`/api/reports/${possibleDuplicate.id}/join`, { lat: formData.lat, lng: formData.lng })
       setSuccess(`You have joined ticket ${possibleDuplicate.ticketId}. Report count updated.`)
       setShowDuplicateConfirm(false)
-      setTimeout(() => navigate('/citizen/reports'), 2000)
+      confetti({ particleCount: 60, spread: 50, origin: { y: 0.6 }, colors: ['#E65100', '#00875A', '#0B2545'] })
+      setTimeout(() => navigate('/citizen/reports'), 2200)
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to join report')
     } finally { setSubmitting(false) }
   }
 
+  const selectedCategory = categories.find(c => c._id === formData.category)
+  const canProceedStep1 = formData.category && formData.description.trim().length >= 10
+  const canProceedStep2 = true // photo optional
+  const canProceedStep3 = formData.lat && formData.lng
+
+  const bgStyle = {
+    background: '#FDFBF7',
+    backgroundImage: 'radial-gradient(circle at 20% 20%, rgba(230,81,0,0.04) 0%, transparent 50%), radial-gradient(rgba(11,37,69,0.04) 1px, transparent 1px)',
+    backgroundSize: 'auto, 28px 28px',
+  }
+
+  const glassCard = {
+    background: 'rgba(255,255,255,0.80)',
+    backdropFilter: 'blur(28px) saturate(160%)',
+    WebkitBackdropFilter: 'blur(28px) saturate(160%)',
+    border: '1px solid rgba(255,255,255,0.95)',
+    boxShadow: '0 8px 32px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,1)',
+  }
+
   return (
-    <div className="min-h-screen bg-sandstone">
+    <div style={bgStyle} className="min-h-screen">
+      <style>{RADAR_STYLE}</style>
       <CitizenNavbar />
 
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="mb-6">
-          <h1 className="font-display text-2xl font-bold text-sovereign-indigo">
-            Report an Issue
-          </h1>
-          <p className="text-gray-500 text-sm mt-1">
-            Pin the location, attach a photo, and our local team will address it.
-          </p>
-        </div>
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
 
-        {error && (
-          <div className="alert-error mb-5 flex items-start gap-2">
-            <span>⚠️</span>
-            <span>{error}</span>
+        {/* Page header */}
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }} className="mb-8">
+          <p className="text-xs font-semibold tracking-widest uppercase text-[#E65100] mb-1">ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰੋ</p>
+          <h1 className="font-display text-3xl font-bold text-[#0B2545]">Report a Civic Issue</h1>
+          <p className="text-sm text-gray-400 mt-1">Pin the location, attach a photo, and our team will address it.</p>
+        </motion.div>
+
+        {/* Step progress bar */}
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.08 }} className="mb-8">
+          <div className="flex items-center gap-0">
+            {STEPS.map((step, i) => {
+              const Icon = step.icon
+              const done = currentStep > step.id
+              const active = currentStep === step.id
+              return (
+                <div key={step.id} className="flex items-center flex-1">
+                  <div className="flex flex-col items-center">
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 relative"
+                      style={{
+                        background: done ? '#00875A' : active ? 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' : 'rgba(255,255,255,0.7)',
+                        border: done ? '1px solid #00875A' : active ? 'none' : '1px solid rgba(0,0,0,0.1)',
+                        boxShadow: active ? '0 4px 16px rgba(230,81,0,0.35)' : done ? '0 2px 8px rgba(0,135,90,0.3)' : '0 1px 4px rgba(0,0,0,0.06)',
+                      }}
+                    >
+                      {done
+                        ? <CheckCircle size={16} className="text-white" />
+                        : <Icon size={15} style={{ color: active ? '#fff' : '#9CA3AF' }} />
+                      }
+                    </div>
+                    <span className={`text-[9px] mt-1 font-semibold tracking-wide ${active ? 'text-[#E65100]' : done ? 'text-[#00875A]' : 'text-gray-400'}`}>{step.label}</span>
+                  </div>
+                  {i < STEPS.length - 1 && (
+                    <div className="flex-1 h-[2px] mx-1 rounded-full transition-all duration-500" style={{ background: currentStep > step.id ? '#00875A' : 'rgba(0,0,0,0.08)' }} />
+                  )}
+                </div>
+              )
+            })}
           </div>
-        )}
+        </motion.div>
 
-        {success && (
-          <div className="alert-success mb-5 flex items-start gap-2">
-            <span>✓</span>
-            <span>{success}</span>
-          </div>
-        )}
+        {/* Alerts */}
+        <AnimatePresence>
+          {error && (
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium mb-5" style={{ background: 'rgba(220,38,38,0.08)', color: '#DC2626', border: '1px solid rgba(220,38,38,0.15)' }}>
+              <AlertTriangle size={14} className="flex-shrink-0" />{error}
+            </motion.div>
+          )}
+          {success && (
+            <motion.div initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 px-4 py-4 rounded-xl text-sm font-semibold mb-5" style={{ background: 'rgba(0,135,90,0.1)', color: '#00875A', border: '1px solid rgba(0,135,90,0.2)' }}>
+              <CheckCircle size={16} className="flex-shrink-0" />{success}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {showDuplicateConfirm && possibleDuplicate && (
-          <div className="card-nivaran p-5 mb-5 border-2 border-kesariya bg-parchment">
-            <h3 className="font-display font-bold text-sovereign-indigo text-base mb-2">
-              Similar Issue Already Reported Nearby
-            </h3>
-            <p className="text-sm text-gray-600 mb-3">
-              A report matching this category was recently filed nearby ({possibleDuplicate.ticketId}).
-              Joining an existing ticket increases its priority and gets it fixed faster.
-            </p>
-            <div className="bg-white rounded p-3 text-xs space-y-1 mb-4 border border-earthen-slate">
-              <p><span className="font-semibold">Ticket:</span> {possibleDuplicate.ticketId}</p>
-              <p><span className="font-semibold">Category:</span> {possibleDuplicate.category}</p>
-              <p><span className="font-semibold">Description:</span> {possibleDuplicate.description}</p>
-              <p><span className="font-semibold">Status:</span> {possibleDuplicate.status}</p>
-              <p><span className="font-semibold">Citizens who reported:</span> {possibleDuplicate.reportCount}</p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={handleJoinExisting}
-                disabled={submitting}
-                className="btn-primary flex-1 py-2 text-sm"
-              >
-                Join This Ticket (+1 Report)
-              </button>
-              <button
-                type="button"
-                onClick={(e) => { setShowDuplicateConfirm(false); handleSubmit(e, true) }}
-                disabled={submitting}
-                className="btn-secondary flex-1 py-2 text-sm"
-              >
-                File as New Issue Anyway
-              </button>
-            </div>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Category & Description */}
-          <div className="card-nivaran p-5 space-y-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Issue Details</p>
-
-            <div>
-              <label htmlFor="category" className="label-nivaran">Category *</label>
-              <select
-                id="category"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                required
-                className="input-nivaran"
-              >
-                <option value="">Select a category…</option>
-                {categories.map((cat) => (
-                  <option key={cat._id} value={cat._id}>
-                    {cat.name} ({cat.slaHours}h SLA)
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="description" className="label-nivaran">Description *</label>
-              <textarea
-                id="description"
-                value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                required
-                rows={4}
-                className="input-nivaran resize-none"
-                placeholder="Describe the issue clearly — what, where, and how long it's been there…"
-              />
-            </div>
-          </div>
-
-          {/* Photo upload */}
-          <div className="card-nivaran p-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-3">Photo Evidence</p>
-            <label
-              htmlFor="photo"
-              className="flex flex-col items-center justify-center border-2 border-dashed border-earthen-slate rounded cursor-pointer hover:border-kesariya hover:bg-parchment/50 transition-all p-6 text-center"
+        {/* AI Duplicate warning */}
+        <AnimatePresence>
+          {showDuplicateConfirm && possibleDuplicate && (
+            <motion.div
+              initial={{ opacity: 0, y: -12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12 }}
+              className="rounded-2xl p-5 mb-6 relative overflow-hidden"
+              style={{ background: 'rgba(255,251,235,0.9)', border: '1.5px solid rgba(245,158,11,0.35)', boxShadow: '0 8px 32px rgba(245,158,11,0.15), inset 0 1px 0 rgba(255,255,255,0.8)' }}
             >
-              {photoPreview ? (
-                <img src={photoPreview} alt="Preview" className="h-40 w-auto rounded object-cover" />
-              ) : (
-                <>
-                  <span className="text-3xl mb-2">📷</span>
-                  <p className="text-sm font-medium text-gray-600">Click to upload a photo</p>
-                  <p className="text-xs text-gray-400 mt-1">JPG, PNG, WebP up to 5MB</p>
-                </>
-              )}
-              <input
-                id="photo"
-                type="file"
-                onChange={handlePhotoChange}
-                accept="image/*"
-                className="sr-only"
-              />
-            </label>
-            {photoPreview && (
+              {/* Amber glow */}
+              <div className="absolute -top-6 -right-6 w-32 h-32 rounded-full opacity-20 pointer-events-none" style={{ background: 'radial-gradient(circle, #F59E0B 0%, transparent 70%)' }} />
+              <div className="flex items-start gap-3 mb-3">
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 status-glow-amber" style={{ background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)' }}>
+                  <AlertTriangle size={15} className="text-amber-600" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-amber-900 text-sm">🤖 AI Detected: Similar Issue Nearby</h3>
+                  <p className="text-xs text-amber-700 mt-0.5">A recent report nearby matches your category</p>
+                </div>
+              </div>
+              <div className="rounded-xl p-3 mb-4 text-xs space-y-1" style={{ background: 'rgba(255,255,255,0.7)', border: '1px solid rgba(245,158,11,0.15)' }}>
+                <p><span className="font-semibold text-amber-900">Ticket:</span> <span className="font-mono text-amber-800">{possibleDuplicate.ticketId}</span></p>
+                <p><span className="font-semibold text-amber-900">Category:</span> {possibleDuplicate.category}</p>
+                <p><span className="font-semibold text-amber-900">Description:</span> {possibleDuplicate.description}</p>
+                <p><span className="font-semibold text-amber-900">Status:</span> {possibleDuplicate.status}</p>
+                <p><span className="font-semibold text-amber-900">Report Count:</span> {possibleDuplicate.reportCount} citizen{possibleDuplicate.reportCount !== 1 ? 's' : ''}</p>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={handleJoinExisting} disabled={submitting}
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold text-white transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+                  style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 4px 14px rgba(230,81,0,0.3)' }}>
+                  <Users size={13} className="inline mr-1.5" />Join Ticket (+1 Report)
+                </button>
+                <button type="button" onClick={(e) => { setShowDuplicateConfirm(false); handleSubmit(e, true) }} disabled={submitting}
+                  className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium text-amber-800 transition-all hover:bg-amber-100"
+                  style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.2)' }}>
+                  File as New Issue
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ── STEP PANELS ── */}
+        <AnimatePresence mode="wait">
+
+          {/* STEP 1 — Category & Description */}
+          {currentStep === 1 && (
+            <motion.div key="step1" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+              className="rounded-3xl p-6 space-y-5" style={glassCard}>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">Step 1 of 4 · Issue Details</p>
+
+                {/* Category grid */}
+                <label className="block text-sm font-semibold text-[#0B2545] mb-3">
+                  Category <span className="text-[#E65100]">*</span>
+                </label>
+                {categories.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat._id}
+                        type="button"
+                        onClick={() => setFormData(p => ({ ...p, category: cat._id }))}
+                        className="text-left p-3.5 rounded-xl transition-all duration-200 relative overflow-hidden"
+                        style={formData.category === cat._id ? {
+                          background: 'linear-gradient(135deg, rgba(230,81,0,0.12) 0%, rgba(255,122,0,0.08) 100%)',
+                          border: '1.5px solid rgba(230,81,0,0.4)',
+                          boxShadow: '0 4px 16px rgba(230,81,0,0.15)',
+                        } : {
+                          background: 'rgba(255,255,255,0.6)',
+                          border: '1px solid rgba(0,0,0,0.07)',
+                        }}
+                      >
+                        <p className="text-xs font-semibold text-[#0B2545] truncate">{cat.name}</p>
+                        <p className="text-[9px] text-gray-400 mt-0.5">{cat.slaHours}h SLA</p>
+                        {formData.category === cat._id && (
+                          <div className="absolute top-2 right-2">
+                            <CheckCircle size={12} className="text-[#E65100]" />
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })} className="w-full px-4 py-3 rounded-xl border border-black/08 bg-white/60 text-sm focus:outline-none focus:ring-2 focus:ring-[#E65100]/30 focus:border-[#E65100]">
+                    <option value="">Select a category…</option>
+                    {categories.map((cat) => <option key={cat._id} value={cat._id}>{cat.name} ({cat.slaHours}h SLA)</option>)}
+                  </select>
+                )}
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-semibold text-[#0B2545] mb-2">
+                  Description <span className="text-[#E65100]">*</span>
+                  <span className="ml-2 text-xs font-normal text-gray-400">(min 10 chars)</span>
+                </label>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  required rows={4}
+                  className="w-full px-4 py-3 rounded-xl text-sm resize-none transition-all focus:outline-none focus:ring-2 focus:ring-[#E65100]/30 focus:border-[#E65100]"
+                  style={{ background: 'rgba(248,246,243,0.8)', border: '1px solid rgba(0,0,0,0.09)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.04)' }}
+                  placeholder="Describe the issue clearly — what, where, and how long it's been there…"
+                />
+                <div className="flex justify-between mt-1">
+                  <span className="text-[10px] text-gray-400">Be specific to help staff address it faster</span>
+                  <span className={`text-[10px] font-mono ${formData.description.length < 10 ? 'text-red-400' : 'text-[#00875A]'}`}>{formData.description.length}</span>
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={() => { setPhoto(null); setPhotoPreview(null) }}
-                className="mt-2 text-xs text-terracotta-alert hover:underline"
+                onClick={() => { if (canProceedStep1) setCurrentStep(2); else setError('Please select a category and describe the issue (min 10 chars).') }}
+                className="w-full py-3.5 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.99]"
+                style={{ background: canProceedStep1 ? 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' : '#D1D5DB', boxShadow: canProceedStep1 ? '0 6px 20px rgba(230,81,0,0.28)' : 'none' }}
               >
-                Remove photo
+                Next: Add Photo <ChevronRight size={16} />
               </button>
-            )}
-          </div>
+            </motion.div>
+          )}
 
-          {/* Location picker */}
-          <div className="card-nivaran p-5">
-            <p className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-1">Location *</p>
-            <p className="text-xs text-gray-400 mb-3">
-              Click on the map to pin the issue location, or drag the marker to adjust.
-            </p>
-            <div className="h-72 rounded overflow-hidden border border-earthen-slate">
-              <MapContainer
-                center={position || fallbackCenter}
-                zoom={fallbackZoom}
-                style={{ height: '100%', width: '100%' }}
+          {/* STEP 2 — Photo */}
+          {currentStep === 2 && (
+            <motion.div key="step2" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+              className="rounded-3xl p-6 space-y-5" style={glassCard}>
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Step 2 of 4 · Photo Evidence</p>
+
+              <label
+                htmlFor="photo"
+                className="flex flex-col items-center justify-center border-2 border-dashed rounded-2xl cursor-pointer transition-all p-8 text-center group"
+                style={photoPreview ? {} : { borderColor: 'rgba(230,81,0,0.25)', background: 'rgba(230,81,0,0.03)' }}
               >
-                <TileLayer
-                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  attribution='© OpenStreetMap'
-                />
-                <LocationMarker position={position} setPosition={setPosition} />
-              </MapContainer>
-            </div>
-            {position ? (
-              <div className="mt-2 space-y-1">
-                <p className="text-xs text-jan-kalyan-green font-semibold">
-                  ✓ Location set: {position[0].toFixed(5)}, {position[1].toFixed(5)}
-                </p>
-                {pinCity && pinCity.outOfRange ? (
-                  <div className="text-xs px-2.5 py-1.5 rounded flex items-center justify-between bg-red-50 text-red-800 border border-red-200">
-                    <span>⚠️ {pinCity.message}</span>
-                    <span className="font-semibold text-[11px] uppercase tracking-wider">Out of Range</span>
+                {photoPreview ? (
+                  <div className="relative w-full">
+                    <img src={photoPreview} alt="Preview" className="w-full max-h-56 object-cover rounded-xl" />
+                    <div className="absolute inset-0 rounded-xl bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <span className="text-white text-sm font-semibold">Click to change</span>
+                    </div>
                   </div>
-                ) : pinCity && pinCity.isLive === false ? (
-                  <div className="text-xs px-2.5 py-1.5 rounded flex items-center justify-between bg-amber-50 text-amber-800 border border-amber-200">
-                    <span>⚠️ <strong>{pinCity.name}, {pinCity.state}</strong> is not live on Nivaran yet.</span>
-                    <span className="font-semibold text-[11px] uppercase tracking-wider">Not Live</span>
-                  </div>
-                ) : pinCity ? (
-                  <div className="text-xs px-2.5 py-1.5 rounded flex items-center justify-between bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    <span>
-                      📍 Assigned to: <strong>{pinCity.name}, {pinCity.state}</strong>
-                      {pinCity.name !== user?.municipality?.name && ' (travelling)'}
-                    </span>
-                    <span className="font-semibold text-[11px] uppercase tracking-wider">
-                      Live City ✓
-                    </span>
-                  </div>
-                ) : null}
+                ) : (
+                  <>
+                    <div className="w-16 h-16 rounded-2xl mb-4 flex items-center justify-center transition-transform duration-300 group-hover:scale-110" style={{ background: 'linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(255,122,0,0.07) 100%)', border: '1px solid rgba(230,81,0,0.15)' }}>
+                      <Camera size={28} className="text-[#E65100] opacity-80" />
+                    </div>
+                    <p className="text-sm font-semibold text-[#0B2545] mb-1">Click to upload a photo</p>
+                    <p className="text-xs text-gray-400">JPG, PNG, WebP — up to 5 MB</p>
+                    <p className="text-[10px] text-[#E65100] mt-2 font-medium">ਫ਼ੋਟੋ ਦਰਜ ਕਰੋ · Visual evidence speeds up resolution</p>
+                  </>
+                )}
+                <input id="photo" ref={fileRef} type="file" onChange={handlePhotoChange} accept="image/*" className="sr-only" />
+              </label>
+
+              {photoPreview && (
+                <button type="button" onClick={() => { setPhoto(null); setPhotoPreview(null) }}
+                  className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-700 font-medium transition-colors">
+                  <X size={12} />Remove photo
+                </button>
+              )}
+
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setCurrentStep(1)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-600 border border-black/10 bg-white/60 hover:bg-white/90 transition-all">← Back</button>
+                <button type="button" onClick={() => setCurrentStep(3)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01]" style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.25)' }}>
+                  {photoPreview ? 'Next: Set Location' : 'Skip, Set Location'} <ChevronRight size={16} />
+                </button>
               </div>
-            ) : (
-              <p className="text-xs text-amber-600 mt-2">⚠ No location selected yet</p>
-            )}
-          </div>
+            </motion.div>
+          )}
 
-          {/* Anonymous checkbox */}
-          <div className="card-nivaran p-4 flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold text-sovereign-indigo">Report Anonymously</p>
-              <p className="text-xs text-gray-500">
-                Your name will not be shown to other citizens or staff
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              id="isAnonymous"
-              checked={formData.isAnonymous}
-              onChange={(e) => setFormData({ ...formData, isAnonymous: e.target.checked })}
-              className="w-4 h-4 text-kesariya border-gray-300 rounded focus:ring-kesariya"
-            />
-          </div>
+          {/* STEP 3 — Location */}
+          {currentStep === 3 && (
+            <motion.div key="step3" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+              className="rounded-3xl p-6 space-y-4" style={glassCard}>
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Step 3 of 4 · Pin Location</p>
 
-          <button
-            type="submit"
-            disabled={submitting || loading}
-            className="btn-primary w-full py-3.5 text-base"
-          >
-            {submitting ? (
-              <span className="flex items-center justify-center gap-2">
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                Submitting Report…
-              </span>
-            ) : 'Submit Report →'}
-          </button>
-        </form>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-[#0B2545]">Issue Location <span className="text-[#E65100]">*</span></p>
+                  <p className="text-xs text-gray-400 mt-0.5">Click on the map or drag the marker to place precisely.</p>
+                </div>
+                {/* GPS radar indicator */}
+                <div className="relative w-10 h-10 flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-full border-2 border-[#E65100]/30 ri-radar-ring" />
+                  <div className="absolute inset-0 rounded-full border-2 border-[#E65100]/20 ri-radar-ring2" />
+                  <div className="w-4 h-4 rounded-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' }}>
+                    <MapPin size={8} className="text-white" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Detect GPS button */}
+              <button type="button" onClick={getUserLocation} className="flex items-center gap-2 text-xs font-semibold text-[#0277BD] px-3 py-2 rounded-xl transition-all hover:bg-[#0277BD]/08" style={{ border: '1px solid rgba(2,119,189,0.2)', background: 'rgba(2,119,189,0.05)' }}>
+                <RefreshCw size={12} />Re-detect my GPS location
+              </button>
+
+              {/* Map */}
+              <div className="h-72 rounded-2xl overflow-hidden" style={{ border: '1px solid rgba(0,0,0,0.08)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.05)' }}>
+                <MapContainer center={position || fallbackCenter} zoom={fallbackZoom} style={{ height: '100%', width: '100%' }}>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='© OpenStreetMap' />
+                  <LocationMarker position={position} setPosition={setPosition} />
+                </MapContainer>
+              </div>
+
+              {/* Location status */}
+              {position ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs text-[#00875A] font-semibold">
+                    <CheckCircle size={13} />
+                    Location set: {position[0].toFixed(5)}, {position[1].toFixed(5)}
+                  </div>
+                  {detectingCity && <p className="text-xs text-gray-400 flex items-center gap-1.5"><Loader2 size={11} className="animate-spin" />Detecting municipality…</p>}
+                  {pinCity && pinCity.outOfRange && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium" style={{ background: 'rgba(220,38,38,0.08)', color: '#DC2626', border: '1px solid rgba(220,38,38,0.15)' }}>
+                      <AlertTriangle size={12} />⚠ {pinCity.message}
+                    </div>
+                  )}
+                  {pinCity && pinCity.isLive === false && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium" style={{ background: 'rgba(245,158,11,0.08)', color: '#B45309', border: '1px solid rgba(245,158,11,0.2)' }}>
+                      <AlertTriangle size={12} /><strong>{pinCity.name}, {pinCity.state}</strong> — not live on Nivaran yet
+                    </div>
+                  )}
+                  {pinCity && pinCity.isLive !== false && !pinCity.outOfRange && (
+                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold" style={{ background: 'rgba(0,135,90,0.08)', color: '#00875A', border: '1px solid rgba(0,135,90,0.2)' }}>
+                      <CheckCircle size={12} />Assigned to: <strong>{pinCity.name}, {pinCity.state}</strong>
+                      {pinCity.name !== user?.municipality?.name && ' (travelling)'}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-amber-600 flex items-center gap-1.5"><AlertTriangle size={12} />No location selected yet — click on the map above</p>
+              )}
+
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setCurrentStep(2)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-600 border border-black/10 bg-white/60 hover:bg-white/90 transition-all">← Back</button>
+                <button type="button" onClick={() => { if (canProceedStep3) { setError(''); setCurrentStep(4) } else setError('Please pin the location on the map.') }}
+                  className="flex-1 py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01]"
+                  style={{ background: canProceedStep3 ? 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' : '#D1D5DB', boxShadow: canProceedStep3 ? '0 6px 20px rgba(230,81,0,0.25)' : 'none' }}>
+                  Review & Submit <ChevronRight size={16} />
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {/* STEP 4 — Review & Submit */}
+          {currentStep === 4 && (
+            <motion.div key="step4" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+              className="rounded-3xl p-6 space-y-5" style={glassCard}>
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Step 4 of 4 · Review & Submit</p>
+
+              {/* Summary */}
+              <div className="space-y-3">
+                {[
+                  { label: 'Category', value: selectedCategory?.name || formData.category, sub: selectedCategory ? `${selectedCategory.slaHours}h SLA guaranteed` : '' },
+                  { label: 'Description', value: formData.description },
+                  { label: 'Location', value: position ? `${position[0].toFixed(5)}, ${position[1].toFixed(5)}` : '—', sub: pinCity?.name ? `${pinCity.name}${pinCity.state ? ', ' + pinCity.state : ''}` : '' },
+                ].map((item) => (
+                  <div key={item.label} className="p-3.5 rounded-xl" style={{ background: 'rgba(248,246,243,0.8)', border: '1px solid rgba(0,0,0,0.07)' }}>
+                    <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400 mb-0.5">{item.label}</p>
+                    <p className="text-sm font-medium text-[#0B2545] leading-snug">{item.value}</p>
+                    {item.sub && <p className="text-[10px] text-[#00875A] mt-0.5 font-medium">{item.sub}</p>}
+                  </div>
+                ))}
+
+                {photoPreview && (
+                  <div className="p-3.5 rounded-xl" style={{ background: 'rgba(248,246,243,0.8)', border: '1px solid rgba(0,0,0,0.07)' }}>
+                    <p className="text-[9px] font-bold uppercase tracking-widest text-gray-400 mb-2">Photo Evidence</p>
+                    <img src={photoPreview} alt="Preview" className="w-full h-32 object-cover rounded-xl" />
+                  </div>
+                )}
+              </div>
+
+              {/* Anonymous toggle */}
+              <div className="flex items-center justify-between p-4 rounded-xl" style={{ background: 'rgba(248,246,243,0.8)', border: '1px solid rgba(0,0,0,0.07)' }}>
+                <div className="flex items-center gap-2.5">
+                  <UserX size={16} className="text-gray-400" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#0B2545]">Report Anonymously</p>
+                    <p className="text-xs text-gray-400">Your name won't be shown to other citizens</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData(p => ({ ...p, isAnonymous: !p.isAnonymous }))}
+                  className="relative w-11 h-6 rounded-full transition-all duration-300"
+                  style={{ background: formData.isAnonymous ? '#E65100' : '#D1D5DB' }}
+                >
+                  <div className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-300" style={{ transform: formData.isAnonymous ? 'translateX(20px)' : 'translateX(0)' }} />
+                </button>
+              </div>
+
+              {/* RTS note */}
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl" style={{ background: 'rgba(0,135,90,0.06)', border: '1px solid rgba(0,135,90,0.12)' }}>
+                <Shield size={13} className="text-[#00875A] flex-shrink-0" />
+                <p className="text-xs text-[#00875A] font-medium">Punjab RTS Act 2011 — time-bound resolution guarantee applies</p>
+              </div>
+
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setCurrentStep(3)} disabled={submitting} className="flex-1 py-3.5 rounded-xl text-sm font-semibold text-gray-600 border border-black/10 bg-white/60 hover:bg-white/90 transition-all disabled:opacity-50">← Back</button>
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  className="flex-1 py-3.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                  style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 8px 24px rgba(230,81,0,0.3)' }}
+                >
+                  {submitting
+                    ? <><Loader2 size={16} className="animate-spin" />Submitting…</>
+                    : <><Send size={15} />File Report</>
+                  }
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   )

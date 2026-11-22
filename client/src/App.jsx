@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext'
 import { SocketProvider } from './context/SocketContext'
 import NotificationBanner from './components/NotificationBanner'
 import ProtectedRoute from './components/ProtectedRoute'
+import GuestRoute from './components/GuestRoute'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 // Eager load public entry routes for instant initial render
@@ -19,6 +20,7 @@ const PublicTransparency = lazy(() => import('./pages/PublicTransparency'))
 
 // Citizen Pages
 const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'))
+const ExpansionWaitlist = lazy(() => import('./pages/citizen/ExpansionWaitlist'))
 const ReportIssue = lazy(() => import('./pages/citizen/ReportIssue'))
 const MyReports = lazy(() => import('./pages/citizen/MyReports'))
 const ReportDetail = lazy(() => import('./pages/citizen/ReportDetail'))
@@ -45,6 +47,7 @@ const SuperAdminAuditLog = lazy(() => import('./pages/superadmin/SuperAdminAudit
 const CityDetail = lazy(() => import('./pages/superadmin/CityDetail'))
 const SuperAdminAdmins = lazy(() => import('./pages/superadmin/SuperAdminAdmins'))
 const SuperAdminCityRequests = lazy(() => import('./pages/superadmin/SuperAdminCityRequests'))
+const SuperAdminCivicUpdates = lazy(() => import('./pages/superadmin/SuperAdminCivicUpdates'))
 
 function RouteFallback() {
   return (
@@ -68,9 +71,9 @@ function App() {
             <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/transparency" element={<PublicTransparency />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/verify-otp" element={<VerifyOTP />} />
+            <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
+            <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+            <Route path="/verify-otp" element={<GuestRoute><VerifyOTP /></GuestRoute>} />
             <Route path="/set-password" element={<SetPassword />} />
             
             {/* Protected Routes */}
@@ -81,6 +84,14 @@ function App() {
                   <CitizenDashboard />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/citizen/expansion-waitlist"
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <ExpansionWaitlist />
+                </ProtectedRoute>
+              }
             />
             <Route 
               path="/citizen/report" 
@@ -243,6 +254,14 @@ function App() {
                   <SuperAdminAuditLog />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/superadmin/civic-updates"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <SuperAdminCivicUpdates />
+                </ProtectedRoute>
+              }
             />
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />

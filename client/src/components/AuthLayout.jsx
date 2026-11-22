@@ -1,5 +1,40 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  ShieldCheck, MapPin, Clock, Zap, Sun, Moon,
+  PhoneCall, Activity, CheckCircle2, Radio
+} from 'lucide-react'
+
+/* ─── Feature cards shown on the left hero panel ─── */
+const HERO_FEATURES = [
+  {
+    icon: Zap,
+    color: '#E65100',
+    label: 'Zero Delay Routing',
+    desc: 'Auto-routed to ward engineers & field teams in <60 seconds.',
+  },
+  {
+    icon: MapPin,
+    color: '#0277BD',
+    label: 'GPS Photo Audit',
+    desc: 'EXIF geo-tagged before/after photos prevent ghost closures.',
+  },
+  {
+    icon: Clock,
+    color: '#00875A',
+    label: 'RTS SLA Enforced',
+    desc: 'Legally binding 48–72h escalation to Zonal Commissioner.',
+  },
+]
+
+/* ─── Static live stats strip ─── */
+const LIVE_STATS = [
+  { label: 'Live Redressals', value: '1,842', sub: 'Punjab wards', delta: '↓ 8.4%', deltaColor: '#00875A' },
+  { label: 'Avg Resolution', value: '4.2h', sub: 'Roads & Sanitation', delta: 'RTS Sec-7', deltaColor: '#E65100' },
+  { label: 'Verified Rate', value: '96.8%', sub: 'Photo validated', delta: 'Geo-Tagged', deltaColor: '#00875A' },
+  { label: 'Field Squads', value: '42', sub: 'Roads, Light, Water', delta: 'Active', deltaColor: '#E65100' },
+]
 
 export default function AuthLayout({
   children,
@@ -18,499 +53,475 @@ export default function AuthLayout({
     localStorage.setItem('nivaran_auth_theme', theme)
   }, [theme])
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
-  }
-
+  const toggleTheme = () => setTheme(prev => prev === 'dark' ? 'light' : 'dark')
   const isDark = theme === 'dark'
+
+  /* shared glass style helpers */
+  const glassCard = isDark
+    ? {
+        background: 'rgba(255,255,255,0.045)',
+        backdropFilter: 'blur(28px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+        border: '1px solid rgba(255,255,255,0.1)',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12)',
+      }
+    : {
+        background: 'rgba(255,255,255,0.88)',
+        backdropFilter: 'blur(28px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(28px) saturate(160%)',
+        border: '1px solid rgba(255,255,255,0.95)',
+        boxShadow: '0 20px 60px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,1)',
+      }
+
+  const bgStyle = isDark
+    ? {
+        background: 'linear-gradient(145deg, #060D1F 0%, #080f1e 50%, #0a1428 100%)',
+        backgroundImage: `
+          radial-gradient(ellipse 70% 60% at 20% -10%, rgba(230,81,0,0.14) 0%, transparent 60%),
+          radial-gradient(ellipse 60% 50% at 80% 110%, rgba(0,135,90,0.08) 0%, transparent 60%),
+          radial-gradient(circle at 1px 1px, rgba(255,255,255,0.028) 1px, transparent 0)
+        `,
+        backgroundSize: 'auto, auto, 28px 28px',
+      }
+    : {
+        background: '#F7F5F1',
+        backgroundImage: `
+          radial-gradient(ellipse 60% 50% at 20% -10%, rgba(230,81,0,0.07) 0%, transparent 55%),
+          radial-gradient(ellipse 50% 50% at 85% 110%, rgba(11,37,69,0.05) 0%, transparent 55%),
+          radial-gradient(circle at 1px 1px, rgba(11,37,69,0.04) 1px, transparent 0)
+        `,
+        backgroundSize: 'auto, auto, 26px 26px',
+      }
 
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors duration-300 font-body ${
-        isDark
-          ? 'bg-[#06090F] text-slate-100 selection:bg-orange-600 selection:text-white'
-          : 'bg-[#FAF8F5] text-slate-900 selection:bg-orange-500 selection:text-white'
-      }`}
-      style={{
-        backgroundImage: isDark
-          ? 'radial-gradient(ellipse 80% 50% at 50% -20%, rgba(234, 88, 12, 0.08), transparent 70%), radial-gradient(circle at 1px 1px, rgba(255,255,255,0.03) 1px, transparent 0)'
-          : 'radial-gradient(ellipse 80% 50% at 50% -20%, rgba(234, 88, 12, 0.05), transparent 70%), radial-gradient(circle at 1px 1px, rgba(0,0,0,0.03) 1px, transparent 0)',
-        backgroundSize: '100% 100%, 24px 24px',
-      }}
+      className="relative min-h-screen flex flex-col font-body transition-colors duration-300"
+      style={bgStyle}
     >
-      {/* ── Top Sovereign Government Header ───────────────────────────── */}
-      <header
-        className={`w-full border-b transition-colors duration-200 z-30 sticky top-0 backdrop-blur-md ${
-          isDark
-            ? 'bg-[#0B0F17]/90 border-slate-800/80'
-            : 'bg-white/95 border-amber-100/80 shadow-xs'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Brand + Localized Emblem */}
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center text-white shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform">
-                <span className="font-display font-black text-xl">🏛</span>
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className={`font-display font-bold text-xl tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    Nivaran
-                  </span>
-                  <span className={`px-1.5 py-0.5 text-[10px] font-semibold rounded font-mono ${
-                    isDark
-                      ? 'bg-orange-500/10 text-orange-400 border border-orange-500/20'
-                      : 'bg-orange-50 text-orange-700 border border-orange-200'
-                  }`}>
-                    ਨਿਵਾਰਣ • निवारण
-                  </span>
-                </div>
-                <p className={`text-[11px] leading-none ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Punjab Public Redressal Infrastructure
-                </p>
-              </div>
-            </Link>
+      {/* ── Ambient aurora orbs (dark only) ──────────────── */}
+      {isDark && (
+        <>
+          <div className="pointer-events-none fixed -top-32 left-[8%] h-[560px] w-[560px] rounded-full blur-[130px]"
+            style={{ background: 'radial-gradient(circle, rgba(230,81,0,0.14) 0%, transparent 70%)' }} />
+          <div className="pointer-events-none fixed top-[30%] right-[2%] h-[500px] w-[500px] rounded-full blur-[150px]"
+            style={{ background: 'radial-gradient(circle, rgba(0,135,90,0.1) 0%, transparent 70%)' }} />
+          <div className="pointer-events-none fixed bottom-0 left-[40%] h-[400px] w-[400px] rounded-full blur-[120px]"
+            style={{ background: 'radial-gradient(circle, rgba(11,37,69,0.3) 0%, transparent 70%)' }} />
+        </>
+      )}
 
-            {/* Jurisdiction Badge */}
-            <div
-              className={`hidden md:flex items-center gap-2 pl-4 ml-3 border-l py-1 text-xs ${
-                isDark ? 'border-slate-800 text-slate-300' : 'border-slate-200 text-slate-600'
-              }`}
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              <span className="font-medium">Punjab Municipal Grid</span>
-              <span className={`px-1.5 py-0.5 text-[10px] rounded font-mono ${
-                isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
-              }`}>
-                80 Wards Active
+      {/* ── Sticky glass navbar ──────────────────────────── */}
+      <header
+        className="sticky top-0 z-40 transition-all duration-300"
+        style={{
+          background: isDark ? 'rgba(6,13,31,0.75)' : 'rgba(255,255,255,0.84)',
+          backdropFilter: 'blur(24px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(160%)',
+          borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.07)',
+          boxShadow: isDark
+            ? '0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08)'
+            : '0 4px 24px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,1)',
+        }}
+      >
+        {/* Tricolor micro-ribbon */}
+        <div className="flex h-[3px]">
+          <div className="flex-1 bg-[#E65100]" />
+          <div className="flex-1" style={{ background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.6)' }} />
+          <div className="flex-1 bg-[#00875A]" />
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[60px] flex items-center justify-between gap-4">
+          {/* Brand */}
+          <Link to="/" className="flex items-center gap-3 group flex-shrink-0">
+            <div className="relative w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold shadow-lg group-hover:scale-105 transition-transform"
+              style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.4)' }}>
+              <span style={{ fontFamily: 'serif', fontSize: '17px' }}>ਨ</span>
+              {/* Live dot */}
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-400" />
               </span>
             </div>
+            <div className="leading-none">
+              <div className="flex items-center gap-2">
+                <span className={`font-display font-bold text-[17px] tracking-tight ${isDark ? 'text-white' : 'text-[#0B2545]'}`}>
+                  Nivaran
+                </span>
+                <span className={`px-2 py-0.5 text-[9px] font-bold rounded-full font-mono uppercase tracking-wider ${
+                  isDark ? 'bg-[#E65100]/15 text-[#FF7A00] border border-[#E65100]/30' : 'bg-orange-50 text-orange-700 border border-orange-200'
+                }`}>ਨਿਵਾਰਣ</span>
+              </div>
+              <p className={`text-[11px] leading-none mt-0.5 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+                Punjab Public Redressal Infrastructure
+              </p>
+            </div>
+          </Link>
+
+          {/* Centre indicator */}
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full"
+            style={{ background: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(11,37,69,0.05)', border: `1px solid ${isDark ? 'rgba(255,255,255,0.1)' : 'rgba(11,37,69,0.1)'}` }}>
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
+            <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-[#0B2545]'}`}>
+              Punjab Municipal Grid
+            </span>
+            <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full ${isDark ? 'bg-white/10 text-slate-300' : 'bg-black/06 text-gray-600'}`}>
+              80 Wards Active
+            </span>
           </div>
 
-          {/* Quick Nav & Mode Switcher */}
-          <div className="flex items-center gap-2 sm:gap-4">
-            <nav className="hidden lg:flex items-center gap-5 text-xs font-medium">
-              <Link to="/" className={`transition hover:text-orange-500 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                Public Home
-              </Link>
-              <Link to="/transparency" className={`transition hover:text-orange-500 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                Transparency Log
-              </Link>
-              <Link to="/register" className={`transition hover:text-orange-500 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                File Issue
-              </Link>
-            </nav>
-
-            {/* Theme Toggle Button */}
+          {/* Right actions */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {/* Theme toggle */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all hover:scale-105 ${
                 isDark
-                  ? 'bg-slate-900 border-slate-700 text-slate-200 hover:border-slate-600'
-                  : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400 shadow-xs'
+                  ? 'bg-white/[0.06] border-white/12 text-slate-200 hover:border-white/25'
+                  : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 shadow-sm'
               }`}
             >
-              {isDark ? (
-                <>
-                  <span className="text-amber-400">🌙</span>
-                  <span>Dark</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-amber-500">☀️</span>
-                  <span>Light</span>
-                </>
-              )}
+              {isDark
+                ? <><Moon className="h-3.5 w-3.5 text-amber-300" /><span>Dark</span></>
+                : <><Sun className="h-3.5 w-3.5 text-amber-500" /><span>Light</span></>
+              }
             </button>
 
-            {/* Emergency / Report CTA */}
+            {/* Quick nav links */}
+            <nav className="hidden lg:flex items-center gap-4 text-[11px] font-semibold">
+              {[
+                { to: '/', label: 'Home' },
+                { to: '/transparency', label: 'Transparency' },
+              ].map(({ to, label }) => (
+                <Link key={to} to={to}
+                  className={`transition hover:text-[#E65100] ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+                  {label}
+                </Link>
+              ))}
+            </nav>
+
+            {/* CTA */}
             <Link
-              to="/login"
-              className="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 shadow-md shadow-orange-600/20 active:scale-95 transition"
+              to="/register"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-white transition-all hover:scale-105 active:scale-95"
+              style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 4px 14px rgba(230,81,0,0.35)' }}
             >
-              <span>🚨</span>
+              <Radio className="h-3.5 w-3.5 animate-pulse" />
               <span>Report Issue</span>
-              <span className="text-[10px] opacity-75 font-mono bg-black/20 px-1 py-0.2 rounded">&lt;60s</span>
             </Link>
           </div>
         </div>
       </header>
 
-      {/* ── Main Responsive Content Area ──────────────────────────────── */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 flex flex-col justify-center">
-        {/* Multi-step Top Tracker (e.g. For Registration or Verification) */}
+      {/* ── Main layout ──────────────────────────────────── */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 relative z-10">
+
+        {/* Step progress tracker */}
         {steps && (
-          <div className="mb-8 max-w-5xl mx-auto w-full">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-8 max-w-3xl mx-auto"
+          >
+            {/* Step line */}
+            <div className="flex items-center gap-0">
               {steps.map((st, idx) => {
-                const stepNum = idx + 1
-                const isActive = step?.current === stepNum
-                const isPassed = step?.current > stepNum
+                const num = idx + 1
+                const isActive = step?.current === num
+                const isPassed = step?.current > num
+                const isLast = idx === steps.length - 1
                 return (
-                  <div
-                    key={st.title}
-                    className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-                      isActive
-                        ? isDark
-                          ? 'bg-slate-900/90 border-orange-500/50 shadow-lg shadow-orange-950/30'
-                          : 'bg-white border-orange-500 shadow-sm ring-1 ring-orange-500/20'
-                        : isPassed
-                        ? isDark
-                          ? 'bg-slate-900/40 border-slate-800 text-slate-400'
-                          : 'bg-emerald-50/60 border-emerald-200 text-slate-700'
-                        : isDark
-                        ? 'bg-slate-950/40 border-slate-900 text-slate-500'
-                        : 'bg-white/70 border-slate-200 text-slate-400'
-                    }`}
-                  >
-                    <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold font-mono transition-colors ${
-                        isActive
-                          ? 'bg-orange-500 text-white shadow-xs'
-                          : isPassed
-                          ? 'bg-emerald-500 text-white'
-                          : isDark
-                          ? 'bg-slate-800 text-slate-400'
-                          : 'bg-slate-200 text-slate-600'
-                      }`}
-                    >
-                      {isPassed ? '✓' : `0${stepNum}`}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[10px] font-mono uppercase tracking-wider font-semibold ${
-                          isActive ? 'text-orange-600' : isPassed ? 'text-emerald-600' : 'text-slate-400'
-                        }`}>
-                          Step 0{stepNum}
-                        </span>
-                        {isActive && (
-                          <span className={`text-[9px] px-1 py-0.2 rounded font-bold ${
-                            isDark ? 'bg-orange-500/20 text-orange-400' : 'bg-orange-100 text-orange-700'
-                          }`}>
-                            ACTIVE
-                          </span>
-                        )}
+                  <div key={st.title} className={`flex items-center ${isLast ? '' : 'flex-1'}`}>
+                    {/* Node */}
+                    <div className="flex flex-col items-center gap-1.5">
+                      <div
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black transition-all duration-300"
+                        style={{
+                          background: isPassed ? '#00875A' : isActive ? '#E65100' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)',
+                          color: isPassed || isActive ? 'white' : isDark ? 'rgba(255,255,255,0.3)' : 'rgba(0,0,0,0.3)',
+                          boxShadow: isActive ? '0 4px 14px rgba(230,81,0,0.4)' : isPassed ? '0 4px 14px rgba(0,135,90,0.3)' : 'none',
+                        }}
+                      >
+                        {isPassed ? <CheckCircle2 size={16} /> : `0${num}`}
                       </div>
-                      <p className={`text-xs font-semibold truncate ${
-                        isActive
-                          ? isDark ? 'text-white' : 'text-slate-900'
-                          : isDark ? 'text-slate-400' : 'text-slate-600'
-                      }`}>
-                        {st.title}
-                      </p>
+                      <p className={`text-[9px] font-bold uppercase tracking-wider text-center ${
+                        isActive ? 'text-[#E65100]' : isPassed ? 'text-[#00875A]' : isDark ? 'text-slate-500' : 'text-gray-400'
+                      }`}>{st.title}</p>
                     </div>
+                    {/* Connector */}
+                    {!isLast && (
+                      <div className="flex-1 h-[2px] mx-2 mt-[-18px]" style={{
+                        background: isPassed ? '#00875A' : isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'
+                      }} />
+                    )}
                   </div>
                 )
               })}
             </div>
-          </div>
+          </motion.div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Left Column: Civic Hero Guarantee & Telemetry Cards */}
-          <div className="lg:col-span-6 xl:col-span-7 space-y-6">
+        {/* Two-column grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+          {/* ── Left hero panel ─────────────────────── */}
+          <div className="lg:col-span-6 xl:col-span-7 space-y-7">
             {customHero || (
               <>
-                {/* Government Statutory Badge */}
-                <div
-                  className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full border text-xs font-medium shadow-xs ${
-                    isDark
-                      ? 'bg-slate-900/80 border-orange-500/30'
-                      : 'bg-orange-50/80 border-orange-200/90 text-orange-950'
-                  }`}
+                {/* Badge */}
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+                  className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-xs font-semibold"
+                  style={{
+                    background: isDark ? 'rgba(230,81,0,0.14)' : 'rgba(230,81,0,0.08)',
+                    border: isDark ? '1px solid rgba(230,81,0,0.3)' : '1px solid rgba(230,81,0,0.2)',
+                    backdropFilter: 'blur(12px)',
+                  }}
                 >
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                   </span>
-                  <span className="font-semibold text-orange-600 tracking-wide">{badgeText}</span>
-                  <span className="px-1.5 py-0.2 text-[10px] rounded bg-orange-600 text-white font-mono font-bold">
+                  <span style={{ color: isDark ? '#FF7A00' : '#c65100' }}>{badgeText}</span>
+                  <span className="px-2 py-0.5 text-[9px] rounded-full font-mono font-bold text-white" style={{ background: '#E65100' }}>
                     {badgeSub}
                   </span>
-                </div>
+                </motion.div>
 
-                {/* Primary Headline & Gurmukhi/Hindi Subtitle */}
-                <div className="space-y-2">
-                  <h1 className={`font-display text-3xl sm:text-4xl xl:text-5xl font-black tracking-tight leading-tight ${
-                    isDark ? 'text-white' : 'text-slate-900'
-                  }`}>
-                    Your voice connects directly to governance.
+                {/* Headline */}
+                <motion.div
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 240, damping: 24, delay: 0.07 }}
+                  className="space-y-3"
+                >
+                  <div className={`flex items-center gap-3 text-[10px] font-bold uppercase tracking-[.22em] ${isDark ? 'text-slate-500' : 'text-gray-400'}`}>
+                    <span>NIVARAN / SOVEREIGN CIVIC PORTAL</span>
+                    <span className="h-px w-8" style={{ background: isDark ? 'rgba(230,81,0,0.4)' : 'rgba(230,81,0,0.3)' }} />
+                    <span>2026</span>
+                  </div>
+
+                  <h1
+                    className="font-display font-extrabold tracking-tight leading-[1.04]"
+                    style={{
+                      fontSize: 'clamp(2.2rem, 5vw, 3.6rem)',
+                      color: isDark ? '#fff' : '#0B2545',
+                    }}
+                  >
+                    Your voice connects
+                    <br />
+                    <span style={{
+                      background: 'linear-gradient(90deg, #E65100, #FF7A00, #FFAB40)',
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                      backgroundClip: 'text',
+                    }}>
+                      directly to resolution.
+                    </span>
                   </h1>
-                  <p className="text-base sm:text-lg font-bold text-orange-600">
+
+                  <p className="text-sm font-bold" style={{ color: '#E65100' }}>
                     ਤੁਹਾਡੀ ਆਵਾਜ਼, ਸਿੱਧਾ ਨਿਵਾਰਣ • त्वरित नागरिक समाधान
                   </p>
-                  <p className={`text-sm sm:text-base leading-relaxed max-w-xl ${
-                    isDark ? 'text-slate-300' : 'text-slate-600'
-                  }`}>
-                    A frictionless, single-window municipal command gateway for Punjab residents.
-                    Track ground crews, enforce statutory SLAs under RTS Sec-7, and verify public works in real time.
+
+                  <p className={`text-sm leading-relaxed max-w-lg ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+                    A single-window command gateway for residents and municipal officers. Report ground issues, track field teams,
+                    enforce statutory SLA timelines, and audit every resolved repair.
                   </p>
-                </div>
+                </motion.div>
 
-                {/* Statutory Feature Pillars */}
-                <div className="space-y-3 pt-2">
-                  {/* Pillar 1 */}
-                  <div
-                    className={`p-4 rounded-xl border transition-all ${
-                      isDark
-                        ? 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
-                        : 'bg-white border-amber-100/90 shadow-sm hover:border-amber-200'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg flex-shrink-0 ${
-                        isDark
-                          ? 'bg-orange-500/10 border border-orange-500/20 text-orange-400'
-                          : 'bg-orange-50 border border-orange-200 text-orange-600'
-                      }`}>
-                        ⚡
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            Zero-Delay Civic Dispatch
-                          </h4>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-                            isDark
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          }`}>
-                            AUTOMATED
-                          </span>
-                        </div>
-                        <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                          Instant encrypted ticketing routed directly to ward sanitary inspectors and road engineers without bureaucratic bottlenecks.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Pillar 2 */}
-                  <div
-                    className={`p-4 rounded-xl border transition-all ${
-                      isDark
-                        ? 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
-                        : 'bg-white border-amber-100/90 shadow-sm hover:border-amber-200'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg flex-shrink-0 ${
-                        isDark
-                          ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400'
-                          : 'bg-emerald-50 border border-emerald-200 text-emerald-600'
-                      }`}>
-                        📍
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            GPS Geo-Tagged Accountability
-                          </h4>
-                          <span className="flex items-center gap-1.5 text-[10px] font-mono font-medium text-emerald-600">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            Live Telemetry Active
-                          </span>
-                        </div>
-                        <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                          All before-and-after work evidence requires verified geo-coordinates and photo audit to prevent ghost completions.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Pillar 3 */}
-                  <div
-                    className={`p-4 rounded-xl border transition-all ${
-                      isDark
-                        ? 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
-                        : 'bg-white border-amber-100/90 shadow-sm hover:border-amber-200'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg flex-shrink-0 ${
-                        isDark
-                          ? 'bg-amber-500/10 border border-amber-500/20 text-amber-400'
-                          : 'bg-amber-50 border border-amber-200 text-amber-600'
-                      }`}>
-                        ⏱️
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            Statutory Resolution SLA (48–72 Hrs)
-                          </h4>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-                            isDark
-                              ? 'bg-orange-500/10 text-orange-400 border-orange-500/20'
-                              : 'bg-orange-50 text-orange-700 border-orange-200'
-                          }`}>
-                            LEGALLY BINDING
-                          </span>
-                        </div>
-                        <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                          Time-bound automatic escalation to the Zonal Commissioner if citizen grievances remain unaddressed past statutory window.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 24x7 Helpline Bar */}
-                <div
-                  className={`p-3.5 rounded-xl border flex items-center justify-between text-xs ${
-                    isDark
-                      ? 'bg-slate-950/80 border-slate-800/80 text-slate-300'
-                      : 'bg-gradient-to-r from-amber-50/90 to-orange-50/70 border-amber-200/90 text-amber-950 shadow-xs'
-                  }`}
+                {/* Feature cards — glass */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.18 }}
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-base">🎧</span>
+                  {HERO_FEATURES.map(({ icon: Icon, color, label, desc }, i) => (
+                    <div
+                      key={label}
+                      className="p-4 rounded-2xl"
+                      style={{
+                        ...(isDark ? {
+                          background: 'rgba(255,255,255,0.038)',
+                          border: '1px solid rgba(255,255,255,0.09)',
+                          backdropFilter: 'blur(20px)',
+                        } : {
+                          background: 'rgba(255,255,255,0.88)',
+                          border: '1px solid rgba(255,255,255,0.95)',
+                          boxShadow: '0 4px 16px rgba(0,0,0,0.055)',
+                          backdropFilter: 'blur(20px)',
+                        }),
+                      }}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+                          style={{ background: `${color}18`, border: `1px solid ${color}30` }}>
+                          <Icon size={13} style={{ color }} />
+                        </div>
+                        <span className="text-[10px] font-black uppercase tracking-widest" style={{ color }}>{label}</span>
+                      </div>
+                      <p className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>{desc}</p>
+                    </div>
+                  ))}
+                </motion.div>
+
+                {/* Helpline strip */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.24 }}
+                  className="p-4 rounded-2xl flex items-center justify-between"
+                  style={{
+                    background: isDark ? 'rgba(230,81,0,0.1)' : 'rgba(230,81,0,0.07)',
+                    border: `1px solid ${isDark ? 'rgba(230,81,0,0.25)' : 'rgba(230,81,0,0.18)'}`,
+                    backdropFilter: 'blur(16px)',
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center"
+                      style={{ background: 'rgba(230,81,0,0.2)', border: '1px solid rgba(230,81,0,0.3)' }}>
+                      <PhoneCall size={15} style={{ color: '#E65100' }} />
+                    </div>
                     <div>
-                      <p className="font-bold">Toll-Free Civic Helpline</p>
-                      <p className={isDark ? 'text-slate-400' : 'text-amber-800'}>
-                        Dial 1800-180-2121 (JMC Civic Redressal Desk)
+                      <p className={`text-xs font-bold ${isDark ? 'text-white' : 'text-[#0B2545]'}`}>
+                        Toll-Free Punjab Civic Redressal Helpline
+                      </p>
+                      <p className={`text-[10px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+                        Dial 1800-180-2121 (24×7 Nodal Center)
                       </p>
                     </div>
                   </div>
-                  <div className="px-2.5 py-1 rounded-md font-mono font-bold text-[11px] bg-orange-600 text-white shadow-xs">
-                    24x7 Ready
-                  </div>
-                </div>
+                  <span className="text-[9px] font-bold font-mono px-2.5 py-1 rounded-full"
+                    style={{ background: 'rgba(230,81,0,0.2)', color: isDark ? '#FF7A00' : '#c65100', border: '1px solid rgba(230,81,0,0.3)' }}>
+                    TOLL-FREE
+                  </span>
+                </motion.div>
               </>
             )}
           </div>
 
-          {/* Right Column: High-contrast Form Card Container */}
+          {/* ── Right glass form card ─────────────────── */}
           <div className="lg:col-span-6 xl:col-span-5">
-            <div
-              className={`rounded-2xl border p-6 sm:p-8 backdrop-blur-xl transition-all shadow-xl relative overflow-hidden ${
-                isDark
-                  ? 'bg-[#0E1420]/95 border-slate-800 text-white shadow-black/40'
-                  : 'bg-white border-slate-200/90 text-slate-900 shadow-xl shadow-slate-200/80 ring-1 ring-slate-950/5'
-              }`}
+            <motion.div
+              initial={{ opacity: 0, y: 20, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 240, damping: 26, delay: 0.05 }}
+              className="rounded-3xl overflow-hidden relative"
+              style={glassCard}
             >
-              {/* Subtle Ambient Glow */}
-              <div
-                className={`absolute -top-24 -right-24 w-48 h-48 rounded-full pointer-events-none blur-3xl ${
-                  isDark ? 'opacity-20 bg-orange-600' : 'opacity-15 bg-orange-300'
-                }`}
-              />
-              <div
-                className={`absolute -bottom-24 -left-24 w-48 h-48 rounded-full pointer-events-none blur-3xl ${
-                  isDark ? 'opacity-15 bg-emerald-500' : 'opacity-10 bg-emerald-300'
-                }`}
-              />
+              {/* Inner specular highlight */}
+              <div className="absolute inset-x-0 top-0 h-px"
+                style={{ background: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,1)' }} />
 
-              {/* Pass theme to children if needed via data-theme attribute */}
-              <div className="relative z-10" data-theme={theme}>{children}</div>
-            </div>
+              {/* Card header bar */}
+              <div className="flex items-center justify-between px-7 pt-6 pb-4"
+                style={{ borderBottom: isDark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.06)' }}>
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className={`text-[10px] font-black uppercase tracking-[.2em] ${isDark ? 'text-[#FF7A00]' : 'text-[#E65100]'}`}>
+                    Sovereign Gateway
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full"
+                  style={{
+                    background: isDark ? 'rgba(0,135,90,0.12)' : 'rgba(0,135,90,0.08)',
+                    border: '1px solid rgba(0,135,90,0.25)',
+                    color: '#00875A',
+                  }}>
+                  <ShieldCheck size={11} />
+                  256-BIT TLS
+                </div>
+              </div>
+
+              {/* Form content */}
+              <div className="px-7 py-6" data-theme={theme}>
+                {children}
+              </div>
+            </motion.div>
           </div>
+
         </div>
 
-        {/* ── Bottom Live Redressals Strip ────────────────────────────── */}
+        {/* ── Bottom stats strip ───────────────────────── */}
         {showTicker && (
-          <div
-            className={`mt-12 rounded-2xl border p-5 transition-all ${
-              isDark
-                ? 'bg-slate-900/60 border-slate-800/80 text-slate-300'
-                : 'bg-white border-amber-100/90 text-slate-700 shadow-sm'
-            }`}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="mt-10 rounded-3xl p-6"
+            style={{
+              ...(isDark ? {
+                background: 'rgba(255,255,255,0.038)',
+                border: '1px solid rgba(255,255,255,0.09)',
+                backdropFilter: 'blur(28px)',
+                boxShadow: '0 20px 60px rgba(0,0,0,0.4)',
+              } : {
+                background: 'rgba(255,255,255,0.86)',
+                border: '1px solid rgba(255,255,255,0.95)',
+                backdropFilter: 'blur(28px)',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.06)',
+              }),
+            }}
           >
-            <div className={`grid grid-cols-2 sm:grid-cols-4 gap-6 text-center sm:text-left divide-y sm:divide-y-0 sm:divide-x ${
-              isDark ? 'divide-slate-800/40' : 'divide-slate-200'
-            }`}>
-              <div className="pt-2 sm:pt-0 sm:pr-4">
-                <p className={`text-[11px] uppercase tracking-wider font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Live Active Redressals
-                </p>
-                <div className="flex items-baseline gap-2 mt-1 justify-center sm:justify-start">
-                  <span className={`text-2xl font-black font-display ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    1,842
-                  </span>
-                  <span className="text-xs font-bold text-emerald-600 font-mono">↓ 8.4%</span>
-                </div>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                  Across Punjab Wards
-                </p>
-              </div>
-
-              <div className="pt-4 sm:pt-0 sm:px-4">
-                <p className={`text-[11px] uppercase tracking-wider font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Mean Resolution Speed
-                </p>
-                <div className="flex items-baseline gap-2 mt-1 justify-center sm:justify-start">
-                  <span className="text-2xl font-black font-display text-orange-600">
-                    4.2 hrs
-                  </span>
-                  <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                    Roads & Sanitation
-                  </span>
-                </div>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                  Within Section 7 RTS Rules
-                </p>
-              </div>
-
-              <div className="pt-4 sm:pt-0 sm:px-4">
-                <p className={`text-[11px] uppercase tracking-wider font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Verified Resolution Rate
-                </p>
-                <div className="flex items-baseline gap-2 mt-1 justify-center sm:justify-start">
-                  <span className={`text-2xl font-black font-display ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    96.8%
-                  </span>
-                  <span className="text-xs font-bold text-emerald-600 font-mono">Geo-Tagged</span>
-                </div>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                  Photo-validated by residents
-                </p>
-              </div>
-
-              <div className="pt-4 sm:pt-0 sm:pl-4">
-                <p className={`text-[11px] uppercase tracking-wider font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                  Active Municipal Squads
-                </p>
-                <div className="flex items-baseline gap-2 mt-1 justify-center sm:justify-start">
-                  <span className={`text-2xl font-black font-display ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                    42 teams
-                  </span>
-                </div>
-                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-                  Sanitation, Lighting & Water
-                </p>
+            {/* Section label */}
+            <div className="flex items-center gap-2 mb-5">
+              <Activity size={12} style={{ color: '#E65100' }} />
+              <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: '#E65100' }}>
+                Punjab Municipal Live Dashboard
+              </span>
+              <div className="flex-1 h-px" style={{ background: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)' }} />
+              <div className="flex items-center gap-1 text-[9px] font-bold" style={{ color: '#00875A' }}>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00875A] animate-pulse" />
+                LIVE
               </div>
             </div>
-          </div>
+            <div className={`grid grid-cols-2 sm:grid-cols-4 gap-5 divide-y sm:divide-y-0 sm:divide-x ${
+              isDark ? 'divide-white/08' : 'divide-black/06'
+            }`}>
+              {LIVE_STATS.map(({ label, value, sub, delta, deltaColor }, i) => (
+                <div key={label} className={`${i > 0 ? 'pt-4 sm:pt-0 sm:pl-5' : ''}`}>
+                  <p className={`text-[9px] uppercase tracking-widest font-bold mb-1 ${isDark ? 'text-slate-500' : 'text-gray-400'}`}>
+                    {label}
+                  </p>
+                  <div className="flex items-baseline gap-2">
+                    <span className={`text-2xl font-black font-display tabular-nums ${isDark ? 'text-white' : 'text-[#0B2545]'}`}>
+                      {value}
+                    </span>
+                    <span className="text-[10px] font-bold font-mono" style={{ color: deltaColor }}>{delta}</span>
+                  </div>
+                  <p className={`text-[10px] mt-0.5 ${isDark ? 'text-slate-500' : 'text-gray-400'}`}>{sub}</p>
+                </div>
+              ))}
+            </div>
+          </motion.div>
         )}
       </main>
 
-      {/* ── Official Footer Strip ────────────────────────────────────── */}
+      {/* ── Footer ─────────────────────────────────────── */}
       <footer
-        className={`w-full border-t py-4 text-xs transition-colors ${
-          isDark
-            ? 'bg-[#0B0F17]/90 border-slate-900 text-slate-400'
-            : 'bg-white border-slate-200 text-slate-600'
-        }`}
+        className="border-t py-4 text-xs relative z-10"
+        style={{
+          background: isDark ? 'rgba(4,7,13,0.9)' : 'rgba(255,255,255,0.9)',
+          borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)',
+          backdropFilter: 'blur(16px)',
+        }}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>
-              An independent civic platform • Connecting citizens & municipal administration across Punjab
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span className={isDark ? 'text-slate-500' : 'text-gray-500'}>
+              Punjab Public Redressal Infrastructure • Right to Service Act 2011
             </span>
           </div>
-          <div className="flex items-center gap-4 text-[11px]">
-            <Link to="/transparency" className="hover:text-orange-500 transition">
-              Statutory Citizen Charter
-            </Link>
-            <span>•</span>
-            <span>Right to Service Act Enforced</span>
+          <div className={`flex items-center gap-4 ${isDark ? 'text-slate-500' : 'text-gray-500'}`}>
+            <Link to="/transparency" className="hover:text-[#E65100] transition">Statutory Citizen Charter</Link>
             <span>•</span>
             <span className="font-mono">© {new Date().getFullYear()} Nivaran OS</span>
           </div>

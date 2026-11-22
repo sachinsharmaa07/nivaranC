@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, useEffect } from 'react'
-import api from '../utils/api'
 
 const AuthContext = createContext(null)
 
@@ -12,7 +11,12 @@ export const AuthProvider = ({ children }) => {
     const userData = localStorage.getItem('user')
     
     if (token && userData) {
-      setUser(JSON.parse(userData))
+      try {
+        setUser(JSON.parse(userData))
+      } catch {
+        localStorage.removeItem('user')
+        localStorage.removeItem('token')
+      }
     }
     setLoading(false)
   }, [])
@@ -29,12 +33,27 @@ export const AuthProvider = ({ children }) => {
     setUser(null)
   }
 
+  // Update partial user fields in context + localStorage (e.g. after jurisdiction update)
+  const updateUser = (partialData) => {
+    setUser(prev => {
+      if (!prev) return prev
+      const updated = { ...prev, ...partialData }
+      localStorage.setItem('user', JSON.stringify(updated))
+      return updated
+    })
+  }
+
   const isAuthenticated = () => {
     return !!user
   }
 
+  // Helper: does the logged-in citizen still need to pick their municipality?
+  const needsJurisdictionSetup =
+    user?.role === 'citizen' &&
+    (user?.jurisdictionStatus === 'pending_expansion' || !user?.municipality)
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated, loading }}>
+    <AuthContext.Provider value={{ user, login, logout, updateUser, isAuthenticated, loading, needsJurisdictionSetup }}>
       {children}
     </AuthContext.Provider>
   )

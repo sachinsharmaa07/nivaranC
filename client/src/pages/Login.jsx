@@ -1,75 +1,63 @@
-import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate, Navigate } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Mail, Lock, Eye, EyeOff, ArrowRight,
+  User, Building2, ShieldCheck, AlertCircle, Zap, MapPin, Clock
+} from 'lucide-react'
 import api from '../utils/api'
 import { useAuth } from '../context/AuthContext'
-import AuthLayout from '../components/AuthLayout'
+import { getRoleDashboard } from '../utils/roleUtils'
+
+/* ─── small stat for the left panel ─── */
+function Stat({ value, label }) {
+  return (
+    <div className="text-center">
+      <div className="text-2xl font-display font-black text-white tabular-nums">{value}</div>
+      <div className="text-[10px] font-semibold text-white/50 uppercase tracking-widest mt-0.5">{label}</div>
+    </div>
+  )
+}
 
 export default function Login() {
-  const [activeRole, setActiveRole] = useState('citizen') // 'citizen' | 'staff'
+  const [activeRole, setActiveRole] = useState('citizen')
   const [formData, setFormData] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
-  const [isDark, setIsDark] = useState(() => {
-    return (localStorage.getItem('nivaran_auth_theme') || 'dark') === 'dark'
-  })
-
-  useEffect(() => {
-    const handleStorage = () => {
-      setIsDark((localStorage.getItem('nivaran_auth_theme') || 'dark') === 'dark')
-    }
-    window.addEventListener('storage', handleStorage)
-    const interval = setInterval(handleStorage, 400)
-    return () => {
-      window.removeEventListener('storage', handleStorage)
-      clearInterval(interval)
-    }
-  }, [])
-
   const navigate = useNavigate()
-  const { login } = useAuth()
+  const { user, login, isAuthenticated, loading: authLoading } = useAuth()
 
-  const handleChange = (e) => {
-    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+  if (!authLoading && isAuthenticated() && user) {
+    return <Navigate to={getRoleDashboard(user.role)} replace />
   }
 
-  const handleSubmit = async (e) => {
+  const handleChange = e =>
+    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }))
+
+  const handleSubmit = async e => {
     e.preventDefault()
     setError('')
     setLoading(true)
-
     try {
-      const response = await api.post('/api/auth/login', formData)
-      login(response.data.token, response.data.user)
-
-      const redirects = {
-        citizen: '/citizen',
-        staff: '/staff',
-        admin: '/admin',
-        superadmin: '/superadmin',
-      }
-      navigate(redirects[response.data.user.role] || '/')
+      const res = await api.post('/api/auth/login', formData)
+      login(res.data.token, res.data.user)
+      const map = { citizen: '/citizen', staff: '/staff', admin: '/admin', superadmin: '/superadmin' }
+      navigate(map[res.data.user.role] || '/')
     } catch (err) {
       if (err.response?.data?.requiresVerification) {
-        setError('Please verify your email or phone OTP before logging in.')
         navigate('/verify-otp', { state: { email: formData.email, role: activeRole } })
       } else if (err.response?.data?.applicationStatus) {
-        const status = err.response.data.applicationStatus
-        const reason = err.response.data.rejectionReason
-        if (status === 'pending') {
-          setError(
-            'Your staff application is currently pending approval from your city administration. Please check back shortly.'
-          )
-        } else if (status === 'rejected') {
-          setError(
-            `Your staff application was rejected. Reason: ${
-              reason || 'Contact your municipal nodal administrator.'
-            }`
-          )
-        } else {
-          setError(err.response?.data?.message || 'Login failed. Please check your credentials.')
-        }
+        const s = err.response.data.applicationStatus
+        const r = err.response.data.rejectionReason
+        setError(
+          s === 'pending'
+            ? 'Your staff application is pending approval from your municipal administration.'
+            : s === 'rejected'
+            ? `Application rejected: ${r || 'Contact your municipal administrator.'}`
+            : err.response?.data?.message || 'Login failed.'
+        )
       } else {
         setError(err.response?.data?.message || 'Invalid credentials. Please verify your details.')
       }
@@ -79,238 +67,273 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout
-      badgeText="PUNJAB RIGHT TO SERVICE ACT • CITIZEN PORTAL"
-      badgeSub="RTS SEC-7"
-      showTicker={true}
+    <div
+      className="min-h-screen flex font-body relative overflow-x-hidden selection:bg-[#E65100] selection:text-white"
+      style={{ background: 'linear-gradient(135deg, #050B18 0%, #08172E 50%, #0B2545 100%)' }}
     >
-      {/* ── Card Header ─────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-3 mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className={`font-display text-2xl font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Sign In to Nivaran
-            </h2>
-            <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${
-              isDark
-                ? 'bg-orange-500/10 text-orange-400 border-orange-500/20'
-                : 'bg-orange-50 text-orange-700 border-orange-200'
-            }`}>
-              SECURE
+      {/* Background ambient lighting across entire page */}
+      <div className="absolute top-0 left-0 w-96 h-96 rounded-full pointer-events-none opacity-40 blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(230,81,0,0.25) 0%, transparent 70%)' }} />
+      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] rounded-full pointer-events-none opacity-30 blur-3xl"
+        style={{ background: 'radial-gradient(circle, rgba(0,135,90,0.18) 0%, transparent 70%)' }} />
+      <div className="absolute inset-0 opacity-[0.035] pointer-events-none"
+        style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '32px 32px' }} />
+
+      {/* ═══ LEFT BRAND PANEL ═══════════════════════════════════════ */}
+      <div
+        className="hidden lg:flex lg:w-[46%] xl:w-[42%] flex-col justify-between p-12 lg:p-14 relative flex-shrink-0"
+      >
+        <div className="absolute left-0 top-0 bottom-0 w-1 flex flex-col">
+          <div className="flex-1 bg-[#E65100]" />
+          <div className="flex-1 bg-white/20" />
+          <div className="flex-1 bg-[#00875A]" />
+        </div>
+
+        {/* Top — brand */}
+        <div className="relative">
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold transition-transform group-hover:scale-105"
+              style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.45)' }}>
+              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>ਨ</span>
+            </div>
+            <div>
+              <p className="font-display font-black text-white text-xl tracking-tight">Nivaran</p>
+              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Punjab Civic Redressal</p>
+            </div>
+          </Link>
+        </div>
+
+        {/* Middle — headline */}
+        <div className="relative space-y-6 max-w-md my-auto py-8">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full backdrop-blur-md"
+            style={{ background: 'rgba(230,81,0,0.15)', border: '1px solid rgba(230,81,0,0.35)' }}>
+            <div className="w-1.5 h-1.5 rounded-full bg-[#FF7A00] animate-pulse" />
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#FF9533]">
+              Punjab Right to Service Act 2011
             </span>
           </div>
-          <p className="text-xs text-orange-600 font-bold mt-1">
-            ਨਾਗਰਿਕ ਲਾਗਇਨ • नागरिक प्रवेश
-          </p>
-          <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Access your civic dashboard to report, track & verify grievances
-          </p>
-        </div>
-        <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0 ${
-          isDark
-            ? 'bg-orange-500/10 border border-orange-500/20 text-orange-400'
-            : 'bg-orange-50 border border-orange-200 text-orange-600'
-        }`}>
-          🔒
-        </div>
-      </div>
 
-      {/* ── Role Switcher Tabs (Citizen / Municipal Officer) ────── */}
-      <div className={`grid grid-cols-2 p-1 rounded-xl mb-6 border ${
-        isDark ? 'bg-slate-900/60 border-slate-700/50' : 'bg-slate-100 border-slate-200'
-      }`}>
-        <button
-          type="button"
-          onClick={() => setActiveRole('citizen')}
-          className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-            activeRole === 'citizen'
-              ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm'
-              : isDark
-              ? 'text-slate-400 hover:text-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <span>👤 Citizen</span>
-          <span className="text-[10px] opacity-80 font-normal">(ਨਾਗਰਿਕ)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveRole('staff')}
-          className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-bold transition-all ${
-            activeRole === 'staff'
-              ? 'bg-gradient-to-r from-orange-600 to-amber-600 text-white shadow-sm'
-              : isDark
-              ? 'text-slate-400 hover:text-slate-200'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <span>🏛 Municipal Officer</span>
-          <span className="text-[10px] opacity-80 font-normal">(ਅਧਿਕਾਰੀ)</span>
-        </button>
-      </div>
-
-      {/* ── Error Banner ────────────────────────────────────────── */}
-      {error && (
-        <div className="mb-5 p-3.5 rounded-xl text-xs bg-red-500/10 border border-red-500/30 text-red-500 flex items-start gap-2.5">
-          <span className="text-base flex-shrink-0">⚠️</span>
-          <span className="leading-relaxed">{error}</span>
-        </div>
-      )}
-
-      {/* ── Login Form ─────────────────────────────────────────── */}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Email / ID Input */}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label
-              htmlFor="email"
-              className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
-            >
-              {activeRole === 'citizen'
-                ? 'Email Address / ਈਮੇਲ'
-                : 'Official Email or Employee ID'}
-            </label>
-            <span className="text-[11px] font-mono text-emerald-600">● Verified Route</span>
-          </div>
-
-          <div className="relative">
-            <input
-              id="email"
-              type="text"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              required
-              placeholder={activeRole === 'citizen' ? 'name@domain.com' : 'officer@punjab.gov.in'}
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                isDark
-                  ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                  : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-              }`}
-            />
-            <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400 text-sm">
-              ✉️
-            </div>
-          </div>
-        </div>
-
-        {/* Password Input */}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label
-              htmlFor="password"
-              className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
-            >
-              Password / ਪਾਸਵਰਡ
-            </label>
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="text-[11px] text-orange-600 hover:text-orange-500 font-semibold transition"
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </div>
-
-          <div className="relative">
-            <input
-              id="password"
-              type={showPassword ? 'text' : 'password'}
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              placeholder="••••••••"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 ${
-                isDark
-                  ? 'border-slate-700 bg-slate-900/60 text-slate-100 placeholder-slate-500'
-                  : 'border-slate-300 bg-slate-50/80 text-slate-900 placeholder-slate-400 focus:bg-white'
-              }`}
-            />
-            <div
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 text-sm cursor-pointer hover:text-slate-600"
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              🔑
-            </div>
-          </div>
-        </div>
-
-        {/* Primary Action Button */}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 active:scale-[0.99] transition shadow-lg shadow-orange-600/30 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {loading ? (
-            <span className="flex items-center gap-2">
-              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              Authenticating Credentials…
+          <h1 className="font-display font-black text-white leading-[1.15]"
+            style={{ fontSize: 'clamp(2.1rem, 3.4vw, 2.85rem)' }}>
+            Your voice,
+            <br />
+            <span style={{ background: 'linear-gradient(90deg,#FF7A00,#FFA040,#FFD080)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
+              directly resolved.
             </span>
-          ) : (
-            <>
-              <span>Sign In to Portal</span>
-              <span>→</span>
-            </>
-          )}
-        </button>
-      </form>
+          </h1>
 
-      {/* ── Security Trust Notice ──────────────────────────────── */}
-      <div className={`mt-5 pt-4 border-t flex items-center justify-center gap-2 text-[11px] ${
-        isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'
-      }`}>
-        <span className="text-emerald-500">🛡️</span>
-        <span>256-bit TLS encrypted municipal handshake • Zero data sharing</span>
-      </div>
+          <p className="text-sm text-slate-300/80 leading-relaxed">
+            Report civic issues, track field teams, and enforce statutory SLA timelines across all Punjab Urban Local Bodies.
+          </p>
 
-      {/* ── Register Prompt Card ───────────────────────────────── */}
-      <div className={`mt-4 p-3.5 rounded-xl flex items-center justify-between border ${
-        isDark
-          ? 'bg-orange-500/5 border-orange-500/20'
-          : 'bg-orange-50/60 border-orange-200/80'
-      }`}>
-        <div>
-          <p className={`text-xs font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-            First time on Nivaran?
-          </p>
-          <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Register in under 2 minutes
-          </p>
+          {/* Feature pills */}
+          <div className="space-y-3 pt-2">
+            {[
+              { icon: Zap, label: 'Auto-routed to ward engineers in <60 seconds' },
+              { icon: MapPin, label: 'GPS geo-tagged before/after photo audit' },
+              { icon: Clock, label: 'Legally binding 48–72h RTS escalation' },
+            ].map(({ icon: Icon, label }) => (
+              <div key={label} className="flex items-center gap-3">
+                <div className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0"
+                  style={{ background: 'rgba(230,81,0,0.15)', border: '1px solid rgba(230,81,0,0.3)' }}>
+                  <Icon size={12} className="text-[#FF9533]" />
+                </div>
+                <span className="text-xs font-medium text-slate-300/70">{label}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <Link
-          to="/register"
-          className="text-xs font-bold text-orange-600 hover:text-orange-500 transition flex items-center gap-1"
-        >
-          <span>Register Now</span>
-          <span>→</span>
-        </Link>
+
+        {/* Bottom — live stats */}
+        <div className="relative pt-6 border-t border-white/10">
+          <div className="grid grid-cols-3 gap-4">
+            <Stat value="1,842" label="Active cases" />
+            <Stat value="96.8%" label="Resolution rate" />
+            <Stat value="4.2h" label="Avg turnaround" />
+          </div>
+        </div>
       </div>
 
-      {/* ── Urgent Civic Alert Notice ───────────────────────────── */}
-      <div className={`mt-3 p-3 rounded-xl flex items-center justify-between gap-3 text-xs border ${
-        isDark
-          ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
-          : 'bg-amber-50 border-amber-200 text-amber-900'
-      }`}>
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-amber-500 flex-shrink-0">⚠️</span>
-          <p className="text-[11px] truncate font-medium">
-            Critical Civic Hazard? Open manhole or broken line
-          </p>
+      {/* ═══ RIGHT FORM PANEL ═══════════════════════════════════════ */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 relative z-10">
+
+        {/* Mobile brand */}
+        <div className="lg:hidden mb-8 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
+            style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 4px 16px rgba(230,81,0,0.4)' }}>
+            <span style={{ fontFamily: 'serif', fontSize: '17px' }}>ਨ</span>
+          </div>
+          <div>
+            <p className="font-display font-black text-white text-lg tracking-tight">Nivaran</p>
+            <p className="text-[10px] text-white/50 tracking-wide uppercase font-semibold">Punjab Civic Redressal</p>
+          </div>
         </div>
-        <Link
-          to="/login"
-          className={`px-2.5 py-1 rounded font-bold text-[10px] flex-shrink-0 transition ${
-            isDark
-              ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300'
-              : 'bg-amber-200/80 hover:bg-amber-200 text-amber-950'
-          }`}
+
+        {/* Form card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 240, damping: 24 }}
+          className="w-full max-w-[420px]"
         >
-          Emergency Redressal
-        </Link>
+          {/* Card */}
+          <div className="rounded-3xl overflow-hidden relative shadow-2xl"
+            style={{
+              background: '#FFFFFF',
+              boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.1)',
+            }}>
+            {/* Top saffron accent strip */}
+            <div className="h-[3.5px] flex">
+              <div className="flex-1" style={{ background: 'linear-gradient(90deg,#E65100,#FF7A00)' }} />
+              <div className="w-10 bg-white/60" />
+              <div className="flex-1 bg-[#00875A]" />
+            </div>
+
+            <div className="p-7 sm:p-8 space-y-6">
+
+              {/* Heading */}
+              <div className="pb-4 border-b border-slate-100">
+                <h2 className="font-display font-black text-slate-900 text-2xl tracking-tight">
+                  Sign in to Nivaran
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 font-medium">
+                  ਨਾਗਰਿਕ ਲਾਗਇਨ · Access your civic dashboard
+                </p>
+              </div>
+
+              {/* Role tabs */}
+              <div className="p-1 rounded-2xl grid grid-cols-2 gap-1"
+                style={{ background: 'rgba(11,37,69,0.06)', border: '1px solid rgba(11,37,69,0.08)' }}>
+                {[
+                  { key: 'citizen', icon: User, label: 'Citizen' },
+                  { key: 'staff', icon: Building2, label: 'Municipal Staff' },
+                ].map(({ key, icon: Icon, label }) => (
+                  <button key={key} type="button" onClick={() => setActiveRole(key)}
+                    className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-all"
+                    style={activeRole === key ? {
+                      background: 'linear-gradient(135deg,#E65100,#FF7A00)',
+                      color: 'white',
+                      boxShadow: '0 4px 14px rgba(230,81,0,0.35)',
+                    } : {
+                      color: 'rgba(11,37,69,0.45)',
+                    }}>
+                    <Icon size={12} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Error */}
+              <AnimatePresence>
+                {error && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="flex items-start gap-2 p-3.5 rounded-2xl text-xs"
+                      style={{ background: 'rgba(185,28,28,0.07)', border: '1px solid rgba(185,28,28,0.16)', color: '#b91c1c' }}>
+                      <AlertCircle size={13} className="shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{error}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Form */}
+              <form onSubmit={handleSubmit} className="space-y-4">
+
+                {/* Email */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-black uppercase tracking-widest text-[#0B2545]/70">
+                    {activeRole === 'citizen' ? 'Email Address' : 'Official Email / Employee ID'}
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-3.5 inset-y-0 flex items-center pointer-events-none">
+                      <Mail size={15} className="text-gray-300" />
+                    </div>
+                    <input
+                      type="text" name="email" value={formData.email}
+                      onChange={handleChange} required
+                      placeholder={activeRole === 'citizen' ? 'you@email.com' : 'officer@punjab.gov.in'}
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none"
+                      style={{
+                        background: 'rgba(11,37,69,0.04)',
+                        border: '1.5px solid rgba(11,37,69,0.1)',
+                      }}
+                      onFocus={e => { e.target.style.borderColor = '#E65100'; e.target.style.background = 'rgba(255,255,255,0.9)'; e.target.style.boxShadow = '0 0 0 3px rgba(230,81,0,0.1)' }}
+                      onBlur={e => { e.target.style.borderColor = 'rgba(11,37,69,0.1)'; e.target.style.background = 'rgba(11,37,69,0.04)'; e.target.style.boxShadow = 'none' }}
+                    />
+                  </div>
+                </div>
+
+                {/* Password */}
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-black uppercase tracking-widest text-[#0B2545]/70">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-3.5 inset-y-0 flex items-center pointer-events-none">
+                      <Lock size={15} className="text-gray-300" />
+                    </div>
+                    <input
+                      type={showPassword ? 'text' : 'password'} name="password"
+                      value={formData.password} onChange={handleChange} required
+                      placeholder="••••••••••••"
+                      className="w-full pl-10 pr-11 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none"
+                      style={{ background: 'rgba(11,37,69,0.04)', border: '1.5px solid rgba(11,37,69,0.1)' }}
+                      onFocus={e => { e.target.style.borderColor = '#E65100'; e.target.style.background = 'rgba(255,255,255,0.9)'; e.target.style.boxShadow = '0 0 0 3px rgba(230,81,0,0.1)' }}
+                      onBlur={e => { e.target.style.borderColor = 'rgba(11,37,69,0.1)'; e.target.style.background = 'rgba(11,37,69,0.04)'; e.target.style.boxShadow = 'none' }}
+                    />
+                    <button type="button" onClick={() => setShowPassword(p => !p)}
+                      className="absolute right-3.5 inset-y-0 flex items-center text-gray-300 hover:text-gray-500 transition-colors">
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Submit */}
+                <button type="submit" disabled={loading}
+                  className="w-full py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
+                  style={{
+                    background: 'linear-gradient(135deg,#E65100 0%,#FF7A00 100%)',
+                    boxShadow: '0 8px 28px rgba(230,81,0,0.4)',
+                    marginTop: '8px',
+                  }}>
+                  {loading ? (
+                    <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Signing in…</>
+                  ) : (
+                    <><span>Sign In to Portal</span><ArrowRight size={15} /></>
+                  )}
+                </button>
+              </form>
+
+              {/* Trust + register */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-center gap-1.5 text-[10px] text-gray-400">
+                  <ShieldCheck size={11} className="text-[#00875A]" />
+                  <span>256-bit TLS encrypted · Zero data sharing</span>
+                </div>
+                <p className="text-center text-xs text-gray-400">
+                  New to Nivaran?{' '}
+                  <Link to="/register" className="font-black text-[#E65100] hover:text-[#FF7A00] transition-colors">
+                    Create account →
+                  </Link>
+                </p>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Below card — back link */}
+          <p className="text-center text-[11px] text-white/50 mt-5">
+            <Link to="/" className="hover:text-white transition-colors">← Back to Nivaran Home</Link>
+            {' · '}
+            <Link to="/transparency" className="hover:text-[#FF7A00] text-amber-400 transition-colors">Public Transparency</Link>
+          </p>
+        </motion.div>
       </div>
-    </AuthLayout>
+    </div>
   )
 }
