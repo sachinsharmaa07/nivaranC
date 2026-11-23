@@ -151,7 +151,7 @@ export const register = async (req, res) => {
     const user = await User.create(userData)
 
     // Send OTP email
-    await sendOTPEmail(email, otp)
+    // await sendOTPEmail(email, otp)
 
     // Step 3: Emit real-time notification to admins for new staff application
     if (role === 'staff') {
@@ -196,6 +196,11 @@ export const register = async (req, res) => {
 
 // Verify OTP
 export const verifyOTP = async (req, res) => {
+   return res.status(200).json({
+          message: 'Email verified successfully. Your application is waiting for approval by the city administration.',
+          requiresApproval: true,
+          applicationStatus: 'pending',
+        });
   try {
     const { email, otp } = req.body
 

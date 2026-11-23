@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { name: 'Disputes',        nameHi: 'विवाद',      path: '/admin/disputes' },
   { name: 'Staff',           nameHi: 'कर्मचारी',   path: '/admin/staff' },
   { name: 'Departments',     nameHi: 'विभाग',     path: '/admin/departments' },
+  { name: 'Profile',         nameHi: 'प्रोफ़ाइल',  path: '/profile' },
 ]
 
 function AdminNavbar() {

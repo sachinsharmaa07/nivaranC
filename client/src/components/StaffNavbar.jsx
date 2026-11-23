@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
 
@@ -33,6 +33,18 @@ function StaffNavbar() {
         {/* Right */}
         <div className="flex items-center gap-2">
           <NotificationBell />
+          <NavLink
+            to="/profile"
+            className={({ isActive }) =>
+              `text-[11px] font-semibold border px-2.5 py-1 rounded transition ${
+                isActive
+                  ? 'text-white border-white/60 bg-white/15'
+                  : 'text-white/70 hover:text-white border-white/20 hover:border-white/40'
+              }`
+            }
+          >
+            Profile
+          </NavLink>
           <button
             onClick={handleLogout}
             className="text-[11px] font-semibold text-white/70 hover:text-white border border-white/20 hover:border-white/40 px-2.5 py-1 rounded transition"

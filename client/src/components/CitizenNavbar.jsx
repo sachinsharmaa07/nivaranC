@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { label: 'रिपोर्ट करें', labelEn: 'Report Issue', path: '/citizen/report' },
   { label: 'मेरी शिकायतें', labelEn: 'My Reports', path: '/citizen/reports' },
   { label: 'पास की समस्याएं', labelEn: 'Nearby', path: '/citizen/nearby' },
+  { label: 'प्रोफ़ाइल', labelEn: 'Profile', path: '/profile' },
 ]
 
 function CitizenNavbar() {

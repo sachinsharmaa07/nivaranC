@@ -46,6 +46,8 @@ const CityDetail = lazy(() => import('./pages/superadmin/CityDetail'))
 const SuperAdminAdmins = lazy(() => import('./pages/superadmin/SuperAdminAdmins'))
 const SuperAdminCityRequests = lazy(() => import('./pages/superadmin/SuperAdminCityRequests'))
 
+const Profile = lazy(() => import('./pages/Profile'))
+
 function RouteFallback() {
   return (
     <div className="min-h-[50vh] flex items-center justify-center">
@@ -243,6 +245,14 @@ function App() {
                   <SuperAdminAuditLog />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute allowedRoles={['citizen', 'staff', 'admin', 'superadmin']}>
+                  <Profile />
+                </ProtectedRoute>
+              }
             />
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />

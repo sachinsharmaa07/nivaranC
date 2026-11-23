@@ -234,12 +234,14 @@ export const submitReport = async (req, res) => {
         const file = await toFile(req.file.buffer, req.file.originalname, {
           type: req.file.mimetype,
         })
+        console.log("Problem hai");
         const uploadResponse = await imagekit.files.upload({
           file,
           fileName: `report-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
           useUniqueFileName: true,
           folder: '/nivaran/reports',
         })
+        console.log("Problem hai 2");
         if (uploadResponse && uploadResponse.url) {
           reportData.photoUrl = uploadResponse.url
         } else {
