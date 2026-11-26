@@ -175,6 +175,7 @@ export default function AdminNavbar() {
                     >
                       <Icon size={13} className="flex-shrink-0" />
                       <span>{item.name}</span>
+                      {item.hasUnread && <UnreadBadge theme="admin" />}
                       {isStaff && pendingCount > 0 && (
                         <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#B8860B] text-white text-[9px] font-black shadow-sm">
                           {pendingCount > 9 ? '9+' : pendingCount}

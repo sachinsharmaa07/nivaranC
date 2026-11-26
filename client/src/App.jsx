@@ -6,6 +6,7 @@ import NotificationBanner from './components/NotificationBanner'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import FloatingMessageButton from './components/messaging/FloatingMessageButton'
 
 // Eager load public entry routes for instant initial render
 import Landing from './pages/Landing'
@@ -17,6 +18,8 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 const VerifyOTP = lazy(() => import('./pages/VerifyOTP'))
 const SetPassword = lazy(() => import('./pages/SetPassword'))
 const PublicTransparency = lazy(() => import('./pages/PublicTransparency'))
+const About = lazy(() => import('./pages/About'))
+const ContactUs = lazy(() => import('./pages/ContactUs'))
 
 // Citizen Pages
 const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'))
@@ -25,10 +28,12 @@ const ReportIssue = lazy(() => import('./pages/citizen/ReportIssue'))
 const MyReports = lazy(() => import('./pages/citizen/MyReports'))
 const ReportDetail = lazy(() => import('./pages/citizen/ReportDetail'))
 const NearbyIssues = lazy(() => import('./pages/citizen/NearbyIssues'))
+const CitizenMessages = lazy(() => import('./pages/citizen/CitizenMessages'))
 
 // Staff Pages
 const StaffDashboard = lazy(() => import('./pages/staff/StaffDashboard'))
 const StaffTicketDetail = lazy(() => import('./pages/staff/StaffTicketDetail'))
+const StaffMessages = lazy(() => import('./pages/staff/StaffMessages'))
 
 // Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'))
@@ -39,6 +44,7 @@ const AdminStaff = lazy(() => import('./pages/admin/AdminStaff'))
 const AdminDepartments = lazy(() => import('./pages/admin/AdminDepartments'))
 const AdminDisputes = lazy(() => import('./pages/admin/AdminDisputes'))
 const AdminAnalytics = lazy(() => import('./pages/admin/AdminAnalytics'))
+const AdminMessages = lazy(() => import('./pages/admin/AdminMessages'))
 
 // SuperAdmin Pages
 const SuperAdminDashboard = lazy(() => import('./pages/superadmin/SuperAdminDashboard'))
@@ -48,6 +54,8 @@ const CityDetail = lazy(() => import('./pages/superadmin/CityDetail'))
 const SuperAdminAdmins = lazy(() => import('./pages/superadmin/SuperAdminAdmins'))
 const SuperAdminCityRequests = lazy(() => import('./pages/superadmin/SuperAdminCityRequests'))
 const SuperAdminCivicUpdates = lazy(() => import('./pages/superadmin/SuperAdminCivicUpdates'))
+const SuperAdminContacts = lazy(() => import('./pages/superadmin/SuperAdminContacts'))
+const SuperAdminMessages = lazy(() => import('./pages/superadmin/SuperAdminMessages'))
 
 function RouteFallback() {
   return (
@@ -70,6 +78,8 @@ function App() {
           <Suspense fallback={<RouteFallback />}>
             <Routes>
             <Route path="/" element={<Landing />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<ContactUs />} />
             <Route path="/transparency" element={<PublicTransparency />} />
             <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
             <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
@@ -126,6 +136,14 @@ function App() {
               } 
             />
             <Route 
+              path="/messages" 
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <CitizenMessages />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
               path="/staff" 
               element={
                 <ProtectedRoute allowedRoles={['staff']}>
@@ -142,10 +160,26 @@ function App() {
               } 
             />
             <Route 
+              path="/staff/messages" 
+              element={
+                <ProtectedRoute allowedRoles={['staff']}>
+                  <StaffMessages />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
               path="/admin" 
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/admin/messages" 
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminMessages />
                 </ProtectedRoute>
               } 
             />
@@ -263,10 +297,27 @@ function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/superadmin/contacts"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <SuperAdminContacts />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/messages"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <SuperAdminMessages />
+                </ProtectedRoute>
+              }
+            />
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
+          <FloatingMessageButton />
         </BrowserRouter>
       </SocketProvider>
     </AuthProvider>
