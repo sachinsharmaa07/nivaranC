@@ -29,6 +29,12 @@ import {
   updateCivicUpdate,
   deleteCivicUpdate,
 } from '../controllers/superadminController.js'
+import {
+  listContactMessages,
+  updateContactStatus,
+  replyToContactMessage,
+  deleteContactMessage,
+} from '../controllers/contactController.js'
 
 const router = express.Router()
 
@@ -72,5 +78,11 @@ router.get('/updates', listCivicUpdates)
 router.post('/updates', superadminWriteLimiter, upload.single('image'), createCivicUpdate)
 router.put('/updates/:id', superadminWriteLimiter, upload.single('image'), updateCivicUpdate)
 router.delete('/updates/:id', superadminWriteLimiter, deleteCivicUpdate)
+
+// Contact Inquiries
+router.get('/contacts', listContactMessages)
+router.patch('/contacts/:id/status', superadminWriteLimiter, updateContactStatus)
+router.post('/contacts/:id/reply', superadminWriteLimiter, replyToContactMessage)
+router.delete('/contacts/:id', superadminWriteLimiter, deleteContactMessage)
 
 export default router
