@@ -29,6 +29,7 @@ const suites = [
   { name: 'test:deptadmin', file: 'tests/deptadmin.test.js' },
   { name: 'test:cities', file: 'tests/cities.test.js' },
   { name: 'test:crosscity', file: 'tests/crossCityReport.test.js' },
+  { name: 'test:messaging', file: 'tests/messaging.test.js' },
   { name: 'test:scale', file: 'tests/scale.test.js' },
 ]
 
