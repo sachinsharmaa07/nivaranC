@@ -660,6 +660,31 @@ export default function AdminTicketDetail() {
                   <RefreshCw size={13} className="text-[#1D6FA4]" />
                 </button>
               )}
+
+              {/* Message Citizen Direct Channel */}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    // Look up or navigate to message thread linked to this report
+                    const res = await api.get(`/api/messages?type=citizen_admin`);
+                    const conv = res.data?.conversations?.find(
+                      (c) => c.report && (c.report._id === report._id || c.report === report._id)
+                    );
+                    if (conv) {
+                      navigate(`/admin/messages?tab=citizens&id=${conv._id}`);
+                    } else {
+                      navigate(`/admin/messages?tab=citizens`);
+                    }
+                  } catch (err) {
+                    navigate(`/admin/messages?tab=citizens`);
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-2xl font-bold text-xs text-amber-900 bg-amber-50/80 border border-amber-200 hover:bg-amber-100/80 transition text-left flex items-center justify-between"
+              >
+                <span>Message Reporter Directly</span>
+                <MessageSquare size={13} className="text-amber-600" />
+              </button>
             </div>
 
           </div>

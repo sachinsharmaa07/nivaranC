@@ -10,12 +10,13 @@ import {
   ArrowLeft, Navigation, Camera, CheckCircle2,
   Clock, ShieldAlert, AlertCircle, MessageSquare,
   Send, Users, Eye, Sparkles, ChevronRight,
-  MapPin, Check, Upload, Flame, FileText
+  MapPin, Check, Upload, Flame, FileText, X
 } from 'lucide-react'
 import api from '../../utils/api'
 import StatusBadge from '../../components/StatusBadge'
 import StaffNavbar from '../../components/StaffNavbar'
 import { getDeptColor } from '../../utils/deptColors'
+import { extractExifGps } from '../../utils/exifGps'
 
 L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
 
@@ -30,21 +31,36 @@ function ResolveForm({ reportId, onSuccess, onCancel }) {
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
+  const [photoGps, setPhotoGps] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const handlePhoto = (e) => {
+  const handlePhoto = async (e) => {
     const file = e.target.files[0]
-    if (file) {
-      setPhoto(file)
-      setPhotoPreview(URL.createObjectURL(file))
+    if (!file) return
+
+    setError('')
+    const gps = await extractExifGps(file)
+    if (!gps) {
+      setPhoto(null)
+      setPhotoPreview(null)
+      setPhotoGps(null)
+      e.target.value = ''
+      setError(
+        'This image is not geo-tagged. Please upload a geo-tagged JPEG photo taken with Location/GPS enabled.'
+      )
+      return
     }
+
+    setPhoto(file)
+    setPhotoPreview(URL.createObjectURL(file))
+    setPhotoGps(gps)
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!photo) {
-      setError('An after-repair photo is legally mandatory under RTS Act before closing.')
+    if (!photo || !photoGps) {
+      setError('A geo-tagged after-repair photo is mandatory before closing.')
       return
     }
     if (!note.trim()) {
@@ -226,6 +242,7 @@ export default function StaffTicketDetail() {
   // Comments state
   const [commentText, setCommentText] = useState('')
   const [commentSubmitting, setCommentSubmitting] = useState(false)
+  const [lightboxImage, setLightboxImage] = useState(null)
   const [commentError, setCommentError] = useState('')
 
   useEffect(() => {
@@ -492,13 +509,21 @@ export default function StaffTicketDetail() {
             </div>
 
             {report.photoUrl ? (
-              <div className="h-44 w-full rounded-2xl overflow-hidden bg-gray-100 border border-gray-100">
+              <button
+                type="button"
+                onClick={() => setLightboxImage({ url: report.photoUrl, label: 'Initial Issue Evidence' })}
+                className="relative group h-44 w-full rounded-2xl overflow-hidden bg-gray-100 border border-gray-100 cursor-zoom-in block"
+                title="Click to enlarge"
+              >
                 <img
                   src={report.photoUrl}
                   alt="Initial Issue"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
-              </div>
+                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
+                  Click to enlarge
+                </span>
+              </button>
             ) : (
               <div className="h-44 w-full rounded-2xl bg-gray-50 border border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 text-xs">
                 <Camera size={24} className="mb-1 opacity-40" />
@@ -525,13 +550,21 @@ export default function StaffTicketDetail() {
             </div>
 
             {report.resolutionPhotoUrl ? (
-              <div className="h-44 w-full rounded-2xl overflow-hidden bg-gray-100 border border-green-100">
+              <button
+                type="button"
+                onClick={() => setLightboxImage({ url: report.resolutionPhotoUrl, label: 'Resolution Proof' })}
+                className="relative group h-44 w-full rounded-2xl overflow-hidden bg-gray-100 border border-green-100 cursor-zoom-in block"
+                title="Click to enlarge"
+              >
                 <img
                   src={report.resolutionPhotoUrl}
                   alt="Resolution Proof"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
-              </div>
+                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
+                  Click to enlarge
+                </span>
+              </button>
             ) : (
               <div className="h-44 w-full rounded-2xl bg-gray-50 border border-dashed border-gray-200 flex flex-col items-center justify-center text-gray-400 text-xs text-center p-3">
                 <CheckCircle2 size={24} className="mb-1 opacity-40 text-green-600" />
@@ -707,6 +740,38 @@ export default function StaffTicketDetail() {
         </div>
 
       </main>
+
+      {/* Enlarged Image Lightbox Modal */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl w-full flex flex-col items-center gap-3"
+          >
+            <div className="w-full flex items-center justify-between text-white px-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-white/80">
+                {lightboxImage.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition"
+                aria-label="Close image preview"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.label}
+              className="max-h-[82vh] w-auto max-w-full rounded-2xl shadow-2xl object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
