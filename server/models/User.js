@@ -170,6 +170,14 @@ const userSchema = new mongoose.Schema({
     default: false,
     index: true,
   },
+  messagingBlockedUntil: {
+    type: Date,
+    default: null,
+  },
+  messageEmailNotifications: {
+    type: Boolean,
+    default: true,
+  },
 }, {
   timestamps: true,
 })

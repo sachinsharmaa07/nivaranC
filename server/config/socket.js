@@ -65,6 +65,12 @@ export const initSocket = (httpServer) => {
       console.log(`[Socket.io] Admin ${_id} joined room: ${muniAdminRoom}`)
     }
 
+    // If superadmin, join dedicated superadmins room
+    if (role === 'superadmin') {
+      socket.join('superadmins')
+      console.log(`[Socket.io] Superadmin ${_id} joined room: superadmins`)
+    }
+
     socket.on('disconnect', (reason) => {
       console.log(`[Socket.io] Client disconnected: ${socket.id} (${reason})`)
     })
