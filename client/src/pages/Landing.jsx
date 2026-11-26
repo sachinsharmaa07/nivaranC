@@ -987,6 +987,18 @@ export default function Landing() {
               ULB Portals
             </a>
             <Link
+              to="/about"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
+            >
+              About
+            </Link>
+            <Link
+              to="/contact"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
+            >
+              Contact
+            </Link>
+            <Link
               to="/transparency"
               className="rounded-full px-4 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 hover:text-amber-100 flex items-center gap-1.5"
             >
@@ -1088,6 +1100,20 @@ export default function Landing() {
               >
                 Municipal & Citizen Portals
               </a>
+              <Link
+                to="/about"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                About Nivaran
+              </Link>
+              <Link
+                to="/contact"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                Contact & Inquiries
+              </Link>
               <Link
                 to="/transparency"
                 onClick={() => setMenuOpen(false)}
@@ -1941,6 +1967,12 @@ export default function Landing() {
                 </Link>
               </>
             )}
+            <Link to="/about" className="transition hover:text-white">
+              About
+            </Link>
+            <Link to="/contact" className="transition hover:text-white">
+              Contact Us
+            </Link>
             <Link to="/transparency" className="transition hover:text-white">
               Public Ledger
             </Link>
