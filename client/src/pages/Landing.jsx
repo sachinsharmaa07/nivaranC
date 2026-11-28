@@ -1693,41 +1693,48 @@ export default function Landing() {
                   View Public Ledger →
                 </Link>
               </div>
-            </div>
 
-            <div className="rounded-3xl glass-elevated specular-rim p-6 shadow-2xl">
-              <p className="mb-4 text-[10px] font-bold uppercase tracking-[.22em] text-slate-300">
-                The Civic Journey
-              </p>
-
-              <div className="space-y-3">
-                {allChapters.map((chapter, index) => (
-                  <button
-                    key={chapter._id || chapter.id || `${chapter.label}-${index}`}
-                    type="button"
-                    onClick={() => setActiveChapter(index)}
-                    className={`group flex w-full items-center justify-between p-3.5 rounded-2xl text-left text-xs transition-all border ${activeChapter === index
-                      ? 'bg-orange-500/25 border-orange-400/50 text-white font-bold shadow-lg'
-                      : 'bg-white/[0.02] border-white/5 text-white/50 hover:bg-white/5 hover:text-white hover:border-white/20'
+              {/* Modern Carousel Controls */}
+              <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  {allChapters.map((chapter, index) => (
+                    <button
+                      key={chapter._id || chapter.id || `${chapter.label}-${index}`}
+                      type="button"
+                      onClick={() => setActiveChapter(index)}
+                      aria-label={`Go to ${chapter.label}`}
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        activeChapter === index
+                          ? 'w-8 bg-gradient-to-r from-[#E65100] to-amber-400 shadow-[0_0_12px_rgba(230,81,0,0.6)]'
+                          : 'w-2 bg-white/25 hover:bg-white/50'
                       }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-[10px] text-amber-400">
-                        0{index + 1}
-                      </span>
-                      <span>{chapter.label}</span>
-                    </div>
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full transition-all ${activeChapter === index ? 'bg-orange-400 scale-125' : 'bg-white/20 group-hover:bg-white/60'
-                        }`}
                     />
-                  </button>
-                ))}
-              </div>
+                  ))}
+                </div>
 
-              <div className="mt-5 pt-4 border-t border-white/10 text-[10px] text-slate-400 flex items-center justify-between">
-                <span>Select narrative chapter</span>
-                <span className="font-mono text-amber-400">{activeChapter + 1} / {allChapters.length}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-xs text-slate-400">
+                    <strong className="text-amber-300">{String(activeChapter + 1).padStart(2, '0')}</strong> / {String(allChapters.length).padStart(2, '0')}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveChapter((prev) => (prev - 1 + allChapters.length) % allChapters.length)}
+                      aria-label="Previous chapter"
+                      className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 backdrop-blur-md"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveChapter((prev) => (prev + 1) % allChapters.length)}
+                      aria-label="Next chapter"
+                      className="w-10 h-10 rounded-full bg-gradient-to-br from-[#E65100] to-[#FF7A00] hover:brightness-110 text-white flex items-center justify-center shadow-[0_6px_18px_rgba(230,81,0,0.35)] transition-all hover:scale-105 active:scale-95"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
