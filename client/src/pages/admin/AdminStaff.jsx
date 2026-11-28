@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
+import UserAvatar from '../../components/UserAvatar'
 
 function AdminStaff() {
   const navigate = useNavigate()
@@ -242,8 +243,13 @@ function AdminStaff() {
                       (activeTab === 'approved' ? approvedStaff : applications).map((app) => (
                         <tr key={app._id} className="hover:bg-gray-50">
                           <td className="py-3 px-4">
-                            <p className="font-bold text-gray-900">{app.name}</p>
-                            <p className="text-[11px] text-gray-400">{app.email}</p>
+                            <div className="flex items-center gap-2.5">
+                              <UserAvatar src={app.profilePhoto} name={app.name} size={32} />
+                              <div>
+                                <p className="font-bold text-gray-900">{app.name}</p>
+                                <p className="text-[11px] text-gray-400">{app.email}</p>
+                              </div>
+                            </div>
                           </td>
                           <td className="py-3 px-4 font-mono text-xs">{app.employeeId || 'N/A'}</td>
                           <td className="py-3 px-4">
@@ -338,13 +344,18 @@ function AdminStaff() {
         {activeTab === 'approved' && selectedStaff && (
           <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
             <div className="border-b border-gray-100 pb-3">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-gray-900 text-base">{selectedStaff.name}</h3>
-                <span className="text-xs bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-semibold">
-                  {selectedStaff.department?.name || 'Department'}
-                </span>
+              <div className="flex items-center gap-3">
+                <UserAvatar src={selectedStaff.profilePhoto} name={selectedStaff.name} size={44} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-gray-900 text-base truncate">{selectedStaff.name}</h3>
+                    <span className="text-xs bg-orange-100 text-orange-800 px-2 py-0.5 rounded font-semibold flex-shrink-0">
+                      {selectedStaff.department?.name || 'Department'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5 truncate">{selectedStaff.email}</p>
+                </div>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5">{selectedStaff.email}</p>
             </div>
 
             <div className="flex items-center justify-between">
