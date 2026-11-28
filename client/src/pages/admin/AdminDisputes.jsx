@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
+import UserAvatar from '../../components/UserAvatar'
 
 function AdminDisputes() {
   const navigate = useNavigate()
@@ -190,11 +191,16 @@ function AdminDisputes() {
 
                 {/* Assigned Staff & Details */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-100 text-xs text-gray-600">
-                  <div>
+                  <div className="flex items-center gap-2">
                     <span>Assigned Staff: </span>
-                    <span className="font-bold text-gray-900">
-                      {ticket.assignedTo ? ticket.assignedTo.name : 'Unassigned'}
-                    </span>
+                    {ticket.assignedTo ? (
+                      <span className="inline-flex items-center gap-1.5 font-bold text-gray-900">
+                        <UserAvatar src={ticket.assignedTo.profilePhoto} name={ticket.assignedTo.name} size={22} />
+                        {ticket.assignedTo.name}
+                      </span>
+                    ) : (
+                      <span className="font-bold text-gray-900">Unassigned</span>
+                    )}
                   </div>
 
                   {/* 3 Dispute Resolution Action Buttons */}
