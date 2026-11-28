@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import UserAvatar from '../../components/UserAvatar'
 
 const NAV_ITEMS = [
   { to: '/superadmin', icon: '🏠', label: 'Dashboard' },
@@ -10,7 +11,7 @@ const NAV_ITEMS = [
 ]
 
 function SuperAdminLayout({ children, title }) {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -57,8 +58,15 @@ function SuperAdminLayout({ children, title }) {
           })}
         </nav>
 
-        {/* Bottom: logout */}
-        <div className="px-3 pb-4">
+        {/* Bottom: profile + logout */}
+        <div className="px-3 pb-4 border-t border-white/10 pt-3 space-y-1">
+          <Link
+            to="/profile"
+            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm text-white/60 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <UserAvatar src={user?.profilePhoto} name={user?.name || 'SA'} size={28} />
+            <span className="truncate">{user?.name || 'Super Admin'}</span>
+          </Link>
           <button
             onClick={handleLogout}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-white/60 hover:bg-white/10 hover:text-white transition-colors"
@@ -75,9 +83,12 @@ function SuperAdminLayout({ children, title }) {
         {/* Top bar */}
         <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
           <h1 className="font-display text-xl font-bold text-sovereign-indigo">{title}</h1>
-          <span className="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full font-medium">
-            Super Admin
-          </span>
+          <div className="flex items-center gap-2">
+            <UserAvatar src={user?.profilePhoto} name={user?.name || 'SA'} size={30} />
+            <span className="text-xs text-gray-400 bg-gray-100 px-3 py-1 rounded-full font-medium">
+              Super Admin
+            </span>
+          </div>
         </header>
 
         {/* Page content */}
