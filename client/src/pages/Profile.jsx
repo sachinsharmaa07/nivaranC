@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
 import CitizenNavbar from '../components/CitizenNavbar'
 import AdminNavbar from '../components/AdminNavbar'
 import StaffNavbar from '../components/StaffNavbar'
+import UserAvatar from '../components/UserAvatar'
 import api from '../utils/api'
 
 function EyeIcon({ open }) {
@@ -78,6 +79,12 @@ export default function Profile() {
   const [pwSuccess, setPwSuccess] = useState('')
   const [pwError, setPwError] = useState('')
 
+  // Profile photo state
+  const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoError, setPhotoError] = useState('')
+  const [photoPreview, setPhotoPreview] = useState(null)
+  const fileInputRef = useRef(null)
+
   useEffect(() => {
     const fetchProfile = async () => {
       setFetchLoading(true)
@@ -88,6 +95,7 @@ export default function Profile() {
         setName(res.data.name || '')
         setPhone(res.data.phone || '')
         setHomeAddressText(res.data.homeAddress?.text || '')
+        setPhotoPreview(res.data.profilePhoto || null)
       } catch (err) {
         setFetchError(err.message || 'Failed to load profile')
       } finally {
@@ -181,8 +189,70 @@ export default function Profile() {
     }
   }
 
+  const handlePhotoFileChange = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setPhotoError('')
+
+    // Client-side validation
+    if (!['image/jpeg', 'image/jpg', 'image/png'].includes(file.type)) {
+      setPhotoError('Only JPEG and PNG images are allowed')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Image must be smaller than 5MB')
+      return
+    }
+
+    // Show local preview immediately
+    const localUrl = URL.createObjectURL(file)
+    setPhotoPreview(localUrl)
+
+    // Upload
+    setPhotoUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append('photo', file)
+      const res = await api.post('/api/users/me/photo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      const uploadedUrl = res.data.profilePhoto
+      setPhotoPreview(uploadedUrl)
+      setProfile((prev) => ({ ...prev, profilePhoto: uploadedUrl }))
+
+      // Persist to auth context so navbar also updates
+      if (updateUser) {
+        updateUser({ ...authUser, profilePhoto: uploadedUrl })
+      }
+    } catch (err) {
+      setPhotoError(err.message || 'Failed to upload photo')
+      setPhotoPreview(profile?.profilePhoto || null)
+    } finally {
+      setPhotoUploading(false)
+      // Reset input so same file can be reselected
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  const handlePhotoRemove = async () => {
+    setPhotoError('')
+    setPhotoUploading(true)
+    try {
+      await api.delete('/api/users/me/photo')
+      setPhotoPreview(null)
+      setProfile((prev) => ({ ...prev, profilePhoto: null }))
+      if (updateUser) {
+        updateUser({ ...authUser, profilePhoto: null })
+      }
+    } catch (err) {
+      setPhotoError(err.message || 'Failed to remove photo')
+    } finally {
+      setPhotoUploading(false)
+    }
+  }
+
   const role = authUser?.role || 'citizen'
-  const initials = (profile?.name || authUser?.name || 'U')[0].toUpperCase()
 
   if (fetchLoading) {
     return (
@@ -223,13 +293,69 @@ export default function Profile() {
 
             {/* Section A: Personal Information */}
             <div className="card-nivaran p-6">
-              <div className="flex items-center gap-4 mb-6">
-                <div className="w-14 h-14 rounded-full bg-sovereign-indigo flex items-center justify-center text-white text-2xl font-bold flex-shrink-0 select-none">
-                  {initials}
+              {/* Avatar + photo upload */}
+              <div className="flex items-start gap-5 mb-6">
+                <div className="relative group flex-shrink-0">
+                  <UserAvatar
+                    src={photoPreview}
+                    name={profile?.name || authUser?.name || ''}
+                    size={72}
+                  />
+                  {/* Overlay on hover */}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={photoUploading}
+                    className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center cursor-pointer"
+                    title="Change photo"
+                  >
+                    {photoUploading ? (
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                    )}
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png"
+                    className="hidden"
+                    onChange={handlePhotoFileChange}
+                  />
                 </div>
-                <div>
-                  <h2 className="font-display font-bold text-sovereign-indigo text-lg leading-tight">{profile?.name}</h2>
-                  <p className="text-gray-500 text-sm">{profile?.email}</p>
+
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-display font-bold text-sovereign-indigo text-lg leading-tight truncate">{profile?.name}</h2>
+                  <p className="text-gray-500 text-sm truncate">{profile?.email}</p>
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={photoUploading}
+                      className="text-xs text-sovereign-indigo hover:underline disabled:opacity-50"
+                    >
+                      {photoUploading ? 'Uploading…' : 'Change photo'}
+                    </button>
+                    {photoPreview && !photoUploading && (
+                      <>
+                        <span className="text-gray-300">·</span>
+                        <button
+                          type="button"
+                          onClick={handlePhotoRemove}
+                          className="text-xs text-terracotta-alert hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {photoError && (
+                    <p className="text-xs text-terracotta-alert mt-1">{photoError}</p>
+                  )}
+                  <p className="text-[11px] text-gray-400 mt-1">JPG or PNG · max 5 MB</p>
                 </div>
               </div>
 
@@ -355,7 +481,7 @@ export default function Profile() {
                       <EyeIcon open={showNew} />
                     </button>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">Minimum 8 characters required</p>
+                  <p className="text-xs text-gray-400 mt-1">Minimum 8 characters</p>
                 </div>
 
                 <div>
