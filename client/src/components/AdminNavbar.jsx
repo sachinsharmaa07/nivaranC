@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
+import UserAvatar from './UserAvatar'
 import { useState, useEffect } from 'react'
 import api from '../utils/api'
 
@@ -85,10 +86,13 @@ function AdminNavbar() {
           {/* Right */}
           <div className="flex items-center gap-3">
             <NotificationBell />
-            <div className="hidden sm:block text-right">
-              <p className="text-sm font-semibold text-white leading-tight">{user?.name || 'Admin'}</p>
-              <p className="text-xs text-white/50 capitalize">{user?.role || 'admin'}</p>
-            </div>
+            <NavLink to="/profile" className="flex items-center gap-2 group" title="My Profile">
+              <UserAvatar src={user?.profilePhoto} name={user?.name || 'Admin'} size={32} />
+              <div className="hidden sm:block text-right">
+                <p className="text-sm font-semibold text-white leading-tight">{user?.name || 'Admin'}</p>
+                <p className="text-xs text-white/50 capitalize">{user?.role || 'admin'}</p>
+              </div>
+            </NavLink>
             <button
               onClick={handleLogout}
               className="bg-terracotta-alert/80 hover:bg-terracotta-alert text-white text-xs font-semibold px-3 py-1.5 rounded transition"
