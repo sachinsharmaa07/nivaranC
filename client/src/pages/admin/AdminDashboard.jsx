@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
+import UserAvatar from '../../components/UserAvatar'
 import { useSocket } from '../../context/SocketContext'
 
 function AdminDashboard() {
@@ -420,9 +421,14 @@ function AdminDashboard() {
                     <div className="flex items-center gap-6 text-right flex-shrink-0">
                       <div>
                         <p className="text-xs text-gray-400">Assigned To</p>
-                        <p className="text-xs font-medium text-gray-700">
-                          {ticket.assignedTo ? ticket.assignedTo.name : '⚠️ Unassigned'}
-                        </p>
+                        {ticket.assignedTo ? (
+                          <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                            <UserAvatar src={ticket.assignedTo.profilePhoto} name={ticket.assignedTo.name} size={20} />
+                            <p className="text-xs font-medium text-gray-700">{ticket.assignedTo.name}</p>
+                          </div>
+                        ) : (
+                          <p className="text-xs font-medium text-gray-700">⚠️ Unassigned</p>
+                        )}
                       </div>
 
                       <div>
