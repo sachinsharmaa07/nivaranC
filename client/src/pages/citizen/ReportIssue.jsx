@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Circle, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import icon from 'leaflet/dist/images/marker-icon.png'
@@ -19,13 +19,39 @@ import {
 
 L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
 
-function LocationMarker({ position, setPosition }) {
+const MAX_FENCE_METERS = 75
+
+function clampTo75mFence(anchor, lat, lng) {
+  if (!anchor) return { lat, lng, clamped: false }
+  const R = 6371000
+  const toRad = (deg) => (deg * Math.PI) / 180
+  const dLat = toRad(lat - anchor.lat)
+  const dLng = toRad(lng - anchor.lng)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(anchor.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) ** 2
+  const dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+
+  if (dist <= MAX_FENCE_METERS) return { lat, lng, clamped: false }
+
+  const ratio = MAX_FENCE_METERS / dist
+  return {
+    lat: anchor.lat + (lat - anchor.lat) * ratio,
+    lng: anchor.lng + (lng - anchor.lng) * ratio,
+    clamped: true,
+  }
+}
+
+function LocationMarker({ position, onPinMove }) {
   useMapEvents({
-    click(e) { setPosition([e.latlng.lat, e.latlng.lng]) },
+    click(e) { onPinMove(e.latlng.lat, e.latlng.lng) },
   })
   return position === null ? null : (
     <Marker position={position} draggable eventHandlers={{
-      dragend(e) { setPosition([e.target._latlng.lat, e.target._latlng.lng]) },
+      dragend(e) {
+        const ll = e.target.getLatLng()
+        onPinMove(ll.lat, ll.lng)
+      },
     }} />
   )
 }
@@ -145,14 +171,24 @@ function ReportIssue() {
 
     setPhotoError('')
     const gps = await extractExifGps(file)
-    if (!gps) {
+    if (!gps || gps.error) {
       setPhoto(null)
       setPhotoPreview(null)
       setPhotoGps(null)
       if (fileRef.current) fileRef.current.value = ''
-      setPhotoError(
-        'This image is not geo-tagged. Please upload a geo-tagged photo taken with Location/GPS enabled.'
-      )
+      if (gps?.error === 'EXIF_TOO_OLD') {
+        setPhotoError(
+          'This photo is older than 48 hours. Please upload a fresh geo-tagged photo taken within the last 48 hours.'
+        )
+      } else if (gps?.error === 'EXIF_FUTURE') {
+        setPhotoError(
+          'This photo has an invalid future timestamp. Please check your device clock and upload a valid photo.'
+        )
+      } else {
+        setPhotoError(
+          'This image is not geo-tagged. Please upload a geo-tagged photo taken with Location/GPS enabled.'
+        )
+      }
       return
     }
 
@@ -162,6 +198,13 @@ function ReportIssue() {
     setPosition([gps.lat, gps.lng])
     setFormData((prev) => ({ ...prev, lat: gps.lat, lng: gps.lng }))
     reverseGeocode(gps.lat, gps.lng)
+  }
+
+  const handlePinMove = (rawLat, rawLng) => {
+    const { lat, lng } = clampTo75mFence(photoGps, rawLat, rawLng)
+    setPosition([lat, lng])
+    setFormData((prev) => ({ ...prev, lat, lng }))
+    reverseGeocode(lat, lng)
   }
 
   const handleSubmit = async (e, forceNew = false) => {
@@ -543,7 +586,14 @@ function ReportIssue() {
               <div className="h-72 rounded-2xl overflow-hidden" style={{ border: '1px solid rgba(0,0,0,0.08)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.05)' }}>
                 <MapContainer center={position || fallbackCenter} zoom={fallbackZoom} style={{ height: '100%', width: '100%' }}>
                   <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='© OpenStreetMap' />
-                  <LocationMarker position={position} setPosition={setPosition} />
+                  {photoGps && (
+                    <Circle
+                      center={[photoGps.lat, photoGps.lng]}
+                      radius={MAX_FENCE_METERS}
+                      pathOptions={{ color: '#E65100', fillColor: '#E65100', fillOpacity: 0.1, weight: 2, dashArray: '5, 5' }}
+                    />
+                  )}
+                  <LocationMarker position={position} onPinMove={handlePinMove} />
                 </MapContainer>
               </div>
 
