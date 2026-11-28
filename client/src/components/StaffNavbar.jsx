@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  HardHat, LogOut, Radio, UserCheck, ShieldAlert,
-  ChevronDown, Bell, CheckCircle2, AlertTriangle, Sparkles
+  HardHat, LogOut, Radio, ChevronDown, User
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
+import UserAvatar from './UserAvatar'
 
 export default function StaffNavbar({ activeCount = 0 }) {
   const { user, logout } = useAuth()
@@ -108,9 +108,12 @@ export default function StaffNavbar({ activeCount = 0 }) {
                   borderColor: profileOpen ? 'rgba(2, 132, 199, 0.3)' : 'rgba(11, 37, 69, 0.08)',
                 }}
               >
-                <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#0284C7] to-[#38BDF8] text-white flex items-center justify-center text-[10px] font-black">
-                  {user?.name?.[0]?.toUpperCase() || 'O'}
-                </div>
+                <UserAvatar
+                  src={user?.profilePhoto}
+                  name={user?.name || 'Officer'}
+                  size={26}
+                  className="flex-shrink-0"
+                />
                 <ChevronDown size={13} className={`text-gray-500 transition-transform duration-200 ${profileOpen ? 'rotate-180' : ''}`} />
               </button>
 
@@ -129,11 +132,28 @@ export default function StaffNavbar({ activeCount = 0 }) {
                       boxShadow: '0 20px 50px rgba(11, 37, 69, 0.15)',
                     }}
                   >
-                    <div className="px-3 py-2 border-b border-gray-100 mb-1">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Authenticated Staff</p>
-                      <p className="text-xs font-bold text-[#0B2545] truncate">{user?.name}</p>
-                      <p className="text-[10px] text-[#0284C7] font-mono font-semibold">{user?.employeeId || 'ID: Active Duty'}</p>
+                    <div className="px-3 py-2 border-b border-gray-100 mb-1 flex items-center gap-2.5">
+                      <UserAvatar
+                        src={user?.profilePhoto}
+                        name={user?.name || 'Officer'}
+                        size={34}
+                        className="flex-shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Authenticated Staff</p>
+                        <p className="text-xs font-bold text-[#0B2545] truncate">{user?.name}</p>
+                        <p className="text-[10px] text-[#0284C7] font-mono font-semibold">{user?.employeeId || 'ID: Active Duty'}</p>
+                      </div>
                     </div>
+
+                    <Link
+                      to="/profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold text-gray-700 rounded-xl hover:bg-gray-50 transition"
+                    >
+                      <User size={14} className="text-[#0B2545]" />
+                      <span>My Profile</span>
+                    </Link>
 
                     <Link
                       to="/staff"

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import NotificationBell from '../../components/NotificationBell'
+import UserAvatar from '../../components/UserAvatar'
 
 const NAV_GROUPS = [
   {
@@ -220,21 +221,23 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
         {/* User Profile */}
         <div className="p-3 border-t border-slate-100">
           <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between'} gap-3`}>
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="relative">
-                <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold font-mono text-white shadow-sm"
-                  style={{
-                    background: 'linear-gradient(135deg, #1C3557 0%, #B8860B 100%)'
-                  }}
-                >
-                  {user?.name?.charAt(0)?.toUpperCase() || 'S'}
-                </div>
+            <Link
+              to="/profile"
+              title="My Profile"
+              className="flex items-center gap-3 min-w-0 group rounded-xl p-1 -m-1 hover:bg-slate-50 transition-colors"
+            >
+              <div className="relative flex-shrink-0">
+                <UserAvatar
+                  src={user?.profilePhoto}
+                  name={user?.name || 'Super Admin'}
+                  size={40}
+                  className="shadow-sm"
+                />
                 <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white" />
               </div>
               {!sidebarCollapsed && (
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate leading-tight">
+                  <p className="text-xs font-bold text-slate-900 truncate leading-tight group-hover:text-[#1C3557]">
                     {user?.name || 'Super Admin'}
                   </p>
                   <p className="text-[10px] font-medium uppercase font-mono tracking-wider" style={{ color: '#B8860B' }}>
@@ -242,7 +245,7 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
                   </p>
                 </div>
               )}
-            </div>
+            </Link>
 
             {!sidebarCollapsed && (
               <button
@@ -333,11 +336,17 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
             </div>
 
             {/* Mobile User Tag */}
-            <div className="lg:hidden flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="w-7 h-7 rounded-lg bg-[#1C3557] text-white flex items-center justify-center text-xs font-bold font-mono">
-                {user?.name?.charAt(0) || 'S'}
-              </div>
-            </div>
+            <Link
+              to="/profile"
+              title="My Profile"
+              className="lg:hidden flex items-center gap-2 pl-2 border-l border-slate-200"
+            >
+              <UserAvatar
+                src={user?.profilePhoto}
+                name={user?.name || 'Super Admin'}
+                size={28}
+              />
+            </Link>
           </div>
         </header>
 
@@ -441,15 +450,24 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
 
               {/* Drawer Footer User Profile */}
               <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#1C3557] text-white flex items-center justify-center font-bold text-xs">
-                    {user?.name?.charAt(0) || 'S'}
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 group min-w-0"
+                >
+                  <UserAvatar
+                    src={user?.profilePhoto}
+                    name={user?.name || 'Super Admin'}
+                    size={32}
+                    className="flex-shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate group-hover:underline">
+                      {user?.name || 'Super Admin'}
+                    </p>
+                    <p className="text-[10px] text-[#B8860B] font-mono">APEX MASTER · MY PROFILE</p>
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">{user?.name || 'Super Admin'}</p>
-                    <p className="text-[10px] text-[#B8860B] font-mono">APEX MASTER</p>
-                  </div>
-                </div>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"

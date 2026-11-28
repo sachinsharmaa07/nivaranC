@@ -1,12 +1,13 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
+import UserAvatar from './UserAvatar'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Building2, BarChart3, Map, Ticket, AlertTriangle,
   Users2, Network, LogOut, ChevronDown, Radio,
-  Shield, ExternalLink, Menu, X, ChevronRight, Sparkles
+  Shield, ExternalLink, Menu, X, ChevronRight, Sparkles, User
 } from 'lucide-react'
 import api from '../utils/api'
 
@@ -243,12 +244,12 @@ export default function AdminNavbar() {
                     onClick={() => setProfileOpen(!profileOpen)}
                     className="flex items-center gap-1.5 sm:gap-2 pl-1 pr-1.5 sm:pr-2.5 py-1 rounded-full bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200/70 transition-all duration-150 active:scale-95"
                   >
-                    <div
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black text-white flex-shrink-0 shadow-sm"
-                      style={{ background: 'linear-gradient(135deg, #1C3557, #2D5078)' }}
-                    >
-                      {user?.name?.[0]?.toUpperCase() || 'A'}
-                    </div>
+                    <UserAvatar
+                      src={user?.profilePhoto}
+                      name={user?.name || 'Admin'}
+                      size={28}
+                      className="flex-shrink-0 shadow-sm"
+                    />
                     <div className="hidden sm:block text-left min-w-0 pr-0.5">
                       <p className="text-xs font-bold text-[#1C3557] leading-none truncate max-w-[80px]">
                         {user?.name?.split(' ')[0] || 'Admin'}
@@ -279,22 +280,38 @@ export default function AdminNavbar() {
                           boxShadow: '0 20px 45px -10px rgba(28, 53, 87, 0.22)',
                         }}
                       >
-                        <div className="p-3.5 border-b border-slate-100 bg-gradient-to-br from-[#1C3557]/05 to-transparent">
-                          <div className="flex items-center gap-1.5 mb-1 text-[10px] font-black uppercase tracking-wider text-[#B8860B]">
-                            <Sparkles size={10} />
-                            <span>Municipal Officer</span>
+                        <div className="p-3.5 border-b border-slate-100 bg-gradient-to-br from-[#1C3557]/05 to-transparent flex items-center gap-3">
+                          <UserAvatar
+                            src={user?.profilePhoto}
+                            name={user?.name || 'Admin'}
+                            size={38}
+                            className="flex-shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 mb-0.5 text-[10px] font-black uppercase tracking-wider text-[#B8860B]">
+                              <Sparkles size={10} />
+                              <span>Municipal Officer</span>
+                            </div>
+                            <p className="text-sm font-bold text-[#1C3557] truncate">{user?.name}</p>
+                            <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
                           </div>
-                          <p className="text-sm font-bold text-[#1C3557] truncate">{user?.name}</p>
-                          <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
                         </div>
 
                         <div className="p-1.5 space-y-0.5">
+                          <NavLink
+                            to="/profile"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold text-slate-700 rounded-xl hover:bg-[#1C3557]/08 hover:text-[#1C3557] transition"
+                          >
+                            <User size={14} className="text-[#1C3557]" />
+                            <span>My Profile</span>
+                            <ChevronRight size={11} className="ml-auto text-slate-300" />
+                          </NavLink>
                           <NavLink
                             to="/admin/map"
                             onClick={() => setProfileOpen(false)}
                             className="flex items-center gap-2.5 w-full px-3 py-2 text-xs font-semibold text-slate-700 rounded-xl hover:bg-[#1C3557]/08 hover:text-[#1C3557] transition"
                           >
-                            <Map size={14} className="text-[#1D6FA4]" />
                             <span>Live GIS Cockpit</span>
                             <ChevronRight size={11} className="ml-auto text-slate-300" />
                           </NavLink>
@@ -399,15 +416,23 @@ export default function AdminNavbar() {
                   className="p-4 sm:p-5 flex items-center justify-between"
                   style={{ background: 'linear-gradient(135deg, #1C3557 0%, #2D5078 100%)' }}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center text-sm font-black text-white border border-white/20 shadow-inner">
-                      {user?.name?.[0]?.toUpperCase() || 'A'}
-                    </div>
+                  <NavLink
+                    to="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 group"
+                  >
+                    <UserAvatar
+                      src={user?.profilePhoto}
+                      name={user?.name || 'Admin'}
+                      size={40}
+                    />
                     <div>
-                      <p className="text-sm font-bold text-white leading-tight">{user?.name}</p>
-                      <p className="text-[10px] text-white/70 font-medium">Municipal Administrator</p>
+                      <p className="text-sm font-bold text-white leading-tight group-hover:underline">
+                        {user?.name}
+                      </p>
+                      <p className="text-[10px] text-white/70 font-medium">Municipal Administrator · View Profile</p>
                     </div>
-                  </div>
+                  </NavLink>
 
                   <div className="flex items-center gap-2">
                     <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#06785B]/90 border border-white/20 text-[9px] font-black text-white font-mono">

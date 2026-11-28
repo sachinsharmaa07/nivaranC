@@ -14,6 +14,7 @@ import {
   ArrowRight, User, AlertOctagon, HelpCircle, FileText
 } from 'lucide-react'
 import api from '../../utils/api'
+import UserAvatar from '../../components/UserAvatar'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 import { getDeptColor } from '../../utils/deptColors'
@@ -576,6 +577,37 @@ export default function AdminTicketDetail() {
                 </div>
               )}
 
+              {/* Currently Assigned Officer */}
+              <div className="p-3 rounded-2xl bg-gray-50/80 border border-gray-100 text-xs">
+                <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-1.5">
+                  Currently Assigned
+                </span>
+                {report.assignedTo ? (
+                  <div className="flex items-center gap-2.5">
+                    <UserAvatar
+                      src={report.assignedTo.profilePhoto}
+                      name={report.assignedTo.name}
+                      size={32}
+                      className="flex-shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-bold text-[#1C3557] text-xs block truncate">
+                        {report.assignedTo.name}
+                      </span>
+                      {report.assignedTo.email && (
+                        <span className="text-gray-400 text-[11px] block truncate">
+                          {report.assignedTo.email}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <span className="font-bold text-amber-700 text-xs block">
+                    ⚠️ Unassigned
+                  </span>
+                )}
+              </div>
+
               {/* Staff Select Dropdown */}
               <div>
                 <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 block mb-1.5">
@@ -850,4 +882,3 @@ export default function AdminTicketDetail() {
     </div>
   )
 }
-

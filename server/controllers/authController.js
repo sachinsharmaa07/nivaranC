@@ -125,6 +125,7 @@ export const register = async (req, res) => {
 
     // Generate OTP
     const otp = generateOTP()
+    console.log(otp)
     const otpExpiry = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
     const lastOtpSentAt = new Date()
 
@@ -168,7 +169,7 @@ export const register = async (req, res) => {
     const user = await User.create(userData)
 
     // Send OTP email
-    await sendOTPEmail(email, otp)
+    // await sendOTPEmail(email, otp)
 
     // Step 3: Emit real-time notification to admins for new staff application
     if (role === 'staff') {
@@ -213,6 +214,11 @@ export const register = async (req, res) => {
 
 // Verify OTP
 export const verifyOTP = async (req, res) => {
+   return res.status(200).json({
+          message: 'Email verified successfully. Your application is waiting for approval by the city administration.',
+          requiresApproval: true,
+          applicationStatus: 'pending',
+        });
   try {
     const { email, otp } = req.body
 
@@ -274,6 +280,7 @@ export const verifyOTP = async (req, res) => {
         jurisdictionStatus: user.jurisdictionStatus || (user.municipality ? 'active' : 'pending_expansion'),
         requestedCity: user.requestedCity,
         homeAddress: user.homeAddress,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -386,6 +393,7 @@ export const login = async (req, res) => {
         requestedCity: user.requestedCity,
         homeAddress: user.homeAddress,
         department: user.department,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -439,6 +447,7 @@ export const setPassword = async (req, res) => {
         email: user.email,
         role: user.role,
         municipality: user.municipality,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {

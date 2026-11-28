@@ -234,12 +234,14 @@ export const submitReport = async (req, res) => {
         const file = await toFile(req.file.buffer, req.file.originalname, {
           type: req.file.mimetype,
         })
+        console.log("Problem hai");
         const uploadResponse = await imagekit.files.upload({
           file,
           fileName: `report-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
           useUniqueFileName: true,
           folder: '/nivaran/reports',
         })
+        console.log("Problem hai 2");
         if (uploadResponse && uploadResponse.url) {
           reportData.photoUrl = uploadResponse.url
         } else {
@@ -456,7 +458,7 @@ export const getMyReports = async (req, res) => {
         .populate('category', 'name severityWeight slaHours')
         .populate('department', 'name key')
         .populate('municipality', 'name state')
-        .populate('citizen', 'name email')
+        .populate('citizen', 'name email profilePhoto')
         .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
@@ -947,8 +949,8 @@ export const getAssignedReports = async (req, res) => {
       Report.find(queryFilter)
         .populate('category', 'name severityWeight')
         .populate('department', 'name')
-        .populate('citizen', 'name email')
-        .populate('assignedTo', 'name email')
+        .populate('citizen', 'name email profilePhoto')
+        .populate('assignedTo', 'name email profilePhoto')
         .sort({ priorityScore: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
@@ -996,8 +998,8 @@ export const getDepartmentReports = async (req, res) => {
       Report.find(queryFilter)
         .populate('category', 'name severityWeight')
         .populate('department', 'name')
-        .populate('citizen', 'name email')
-        .populate('assignedTo', 'name email')
+        .populate('citizen', 'name email profilePhoto')
+        .populate('assignedTo', 'name email profilePhoto')
         .sort({ priorityScore: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
@@ -1205,8 +1207,8 @@ export const getAllReports = async (req, res) => {
       Report.find(filter)
         .populate('category', 'name severityWeight slaHours departmentKey')
         .populate('department', 'name key agencyType agencyCode isExternal')
-        .populate('citizen', 'name email')
-        .populate('assignedTo', 'name email')
+        .populate('citizen', 'name email profilePhoto')
+        .populate('assignedTo', 'name email profilePhoto')
         .sort({ departmentUnresolved: -1, priorityScore: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
@@ -1326,7 +1328,7 @@ export const assignReport = async (req, res) => {
     const populated = await Report.findById(id)
       .populate('category', 'name severityWeight slaHours')
       .populate('department', 'name')
-      .populate('assignedTo', 'name email')
+      .populate('assignedTo', 'name email profilePhoto')
 
     const { notifyUser } = await import('../utils/notify.js')
     notifyUser(targetStaff._id, 'new_assignment', {
@@ -1362,8 +1364,8 @@ export const getDisputedReports = async (req, res) => {
       Report.find(queryFilter)
         .populate('category', 'name severityWeight slaHours')
         .populate('department', 'name')
-        .populate('citizen', 'name email')
-        .populate('assignedTo', 'name email')
+        .populate('citizen', 'name email profilePhoto')
+        .populate('assignedTo', 'name email profilePhoto')
         .sort({ updatedAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
@@ -1459,8 +1461,8 @@ export const resolveDispute = async (req, res) => {
     const updated = await Report.findById(id)
       .populate('category', 'name severityWeight slaHours')
       .populate('department', 'name')
-      .populate('citizen', 'name email')
-      .populate('assignedTo', 'name email')
+      .populate('citizen', 'name email profilePhoto')
+      .populate('assignedTo', 'name email profilePhoto')
       .populate('comments.author', 'name role')
 
     res.status(200).json({

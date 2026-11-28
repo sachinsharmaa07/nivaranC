@@ -12,6 +12,7 @@ import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 import PaginationControls from '../../components/PaginationControls'
 import { getDeptColor } from '../../utils/deptColors'
+import UserAvatar from '../../components/UserAvatar'
 
 export default function AdminTickets() {
   const navigate = useNavigate()
@@ -417,11 +418,10 @@ export default function AdminTickets() {
                         <td className="py-4 px-4">
                           {r.assignedTo ? (
                             <div className="flex items-center gap-1.5">
-                              <div className="w-5 h-5 rounded-full bg-[#1C3557]/10 text-[#1C3557] flex items-center justify-center text-[10px] font-black">
-                                {r.assignedTo.name?.[0]?.toUpperCase()}
-                              </div>
+                              <UserAvatar src={r.assignedTo.profilePhoto} name={r.assignedTo.name} size={22} className="flex-shrink-0" />
                               <span className="truncate max-w-[110px] text-gray-700 font-semibold">{r.assignedTo.name}</span>
-                            </div>
+                              </div>
+                            
                           ) : (
                             <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                               Unassigned

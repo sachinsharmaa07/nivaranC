@@ -12,6 +12,7 @@ import {
 import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
+import UserAvatar from '../../components/UserAvatar'
 import { useSocket } from '../../context/SocketContext'
 
 export default function AdminDashboard() {
@@ -703,10 +704,19 @@ export default function AdminDashboard() {
                     {/* Right: Operational Telemetry Columns */}
                     <div className="flex items-center gap-5 sm:gap-7 justify-between lg:justify-end text-left sm:text-right flex-shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                       <div>
-                        <p className="text-[10px] uppercase font-bold text-slate-400">Assigned Officer</p>
-                        <p className="text-xs font-bold text-slate-700 mt-0.5 truncate max-w-[130px]">
-                          {ticket.assignedTo ? ticket.assignedTo.name : '⚠️ Pending Assign'}
-                        </p>
+                       <p className="text-[10px] uppercase font-bold text-slate-400">Assigned Officer</p>
+                        {ticket.assignedTo ? (
+                          <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                            <UserAvatar src={ticket.assignedTo.profilePhoto} name={ticket.assignedTo.name} size={20} />
+                            <p className="text-xs font-bold text-slate-700 truncate max-w-[130px]">
+                              {ticket.assignedTo.name}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-xs font-bold text-slate-700 mt-0.5 truncate max-w-[130px]">
+                            ⚠️ Pending Assign
+                          </p>
+                        )}
                       </div>
 
                       <div>

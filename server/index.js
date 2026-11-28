@@ -17,6 +17,7 @@ import adminCategoryConfigRoutes from './routes/adminCategoryConfigRoutes.js'
 import adminDepartmentRoutes from './routes/adminDepartmentRoutes.js'
 import setupStatusRoutes from './routes/setupStatusRoutes.js'
 import cityRequestRoutes from './routes/cityRequestRoutes.js'
+import userRoutes from './routes/userRoutes.js'
 import { initSlaCron } from './services/slaCron.js'
 import { seedCivicDefaults } from './utils/seedCivicDefaults.js'
 import path from 'path'
@@ -104,6 +105,7 @@ app.use('/api/admin/category-settings', adminCategoryConfigRoutes)
 app.use('/api/admin/departments', adminDepartmentRoutes)
 app.use('/api/admin/setup-status', setupStatusRoutes)
 app.use('/api/city-requests', cityRequestRoutes)
+app.use('/api/users', userRoutes)
 
 // Health check route
 app.get('/api/health', (req, res) => {

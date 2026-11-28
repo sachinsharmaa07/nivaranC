@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
+import UserAvatar from './UserAvatar'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Home, FileText, FolderOpen, MapPin, LogOut,
@@ -130,12 +131,12 @@ function CitizenNavbar() {
                 className="flex items-center gap-2 p-1 sm:pr-2.5 rounded-full transition-all duration-200 hover:bg-slate-100 border border-transparent hover:border-slate-200"
                 aria-label="User Account Menu"
               >
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold flex-shrink-0 shadow-sm"
-                  style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' }}
-                >
-                  {initials}
-                </div>
+                <UserAvatar
+                  src={user?.profilePhoto}
+                  name={user?.name || 'Citizen'}
+                  size={28}
+                  className="flex-shrink-0 shadow-sm"
+                />
                 <span className="hidden sm:inline text-xs font-semibold text-slate-800 max-w-[80px] truncate">
                   {user?.name?.split(' ')[0] || 'Citizen'}
                 </span>
@@ -159,12 +160,12 @@ function CitizenNavbar() {
                     {/* Profile header */}
                     <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/80">
                       <div className="flex items-center gap-2.5">
-                        <div
-                          className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-xs shadow-sm"
-                          style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' }}
-                        >
-                          {initials}
-                        </div>
+                        <UserAvatar
+                          src={user?.profilePhoto}
+                          name={user?.name || 'Citizen'}
+                          size={36}
+                          className="flex-shrink-0 shadow-sm"
+                        />
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900 truncate">{user?.name || 'Citizen'}</p>
                           <p className="text-[10px] text-slate-500 truncate mt-0.5">{user?.email || ''}</p>
@@ -181,11 +182,11 @@ function CitizenNavbar() {
                     {/* Menu items */}
                     <div className="p-1.5 space-y-0.5">
                       <button
-                        onClick={() => { setUserMenuOpen(false); navigate('/citizen') }}
+                        onClick={() => { setUserMenuOpen(false); navigate('/profile') }}
                         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition-colors font-medium text-left"
                       >
                         <User size={13} className="text-slate-400" />
-                        Citizen Profile
+                        My Profile
                       </button>
                       <button
                         onClick={() => { setUserMenuOpen(false); navigate('/transparency') }}
@@ -216,6 +217,7 @@ function CitizenNavbar() {
                 )}
               </AnimatePresence>
             </div>
+
 
             {/* Mobile hamburger */}
             <button
