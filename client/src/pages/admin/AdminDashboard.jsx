@@ -60,7 +60,7 @@ export default function AdminDashboard() {
         api.get('/api/reports'),
         api.get('/api/reports/disputed'),
         api.get('/api/admin/setup-status'),
-        api.get('/api/admin/analytics/overview'),
+        api.get('/api/analytics/overview'),
       ])
 
       if (reportsRes.status === 'fulfilled') setReports(reportsRes.value.data.reports || [])
@@ -363,9 +363,8 @@ export default function AdminDashboard() {
           <motion.div
             whileHover={{ y: -3 }}
             onClick={() => navigate('/admin/tickets?escalated=true')}
-            className={`bg-white/80 backdrop-blur-xl rounded-2xl p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all ${
-              breachingOrNearSla.length > 0 ? 'border border-rose-300' : 'border border-slate-200/80'
-            }`}
+            className={`bg-white/80 backdrop-blur-xl rounded-2xl p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all ${breachingOrNearSla.length > 0 ? 'border border-rose-300' : 'border border-slate-200/80'
+              }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10.5px] font-bold uppercase tracking-wider text-rose-600">
@@ -413,9 +412,8 @@ export default function AdminDashboard() {
           <motion.div
             whileHover={{ y: -3 }}
             onClick={() => navigate('/admin/disputes')}
-            className={`bg-white/80 backdrop-blur-xl rounded-2xl p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all ${
-              activeDisputesCount > 0 ? 'border border-[#B8860B]/40' : 'border border-slate-200/80'
-            }`}
+            className={`bg-white/80 backdrop-blur-xl rounded-2xl p-5 shadow-sm relative overflow-hidden cursor-pointer transition-all ${activeDisputesCount > 0 ? 'border border-[#B8860B]/40' : 'border border-slate-200/80'
+              }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#B8860B]">
@@ -577,7 +575,7 @@ export default function AdminDashboard() {
 
         {/* ── 5. MAIN CRITICAL TRIAGE QUEUE ("Needs Attention" Feed) ── */}
         <div className="rounded-3xl bg-white/80 backdrop-blur-xl border border-slate-200/80 overflow-hidden shadow-sm">
-          
+
           {/* Header Bar */}
           <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
