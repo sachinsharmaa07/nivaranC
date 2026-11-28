@@ -2,6 +2,8 @@ import User from '../models/User.js'
 import Report from '../models/Report.js'
 import Department from '../models/Department.js'
 import AuditLog from '../models/AuditLog.js'
+import { presentReportForRole } from '../utils/presentReport.js'
+import { sendControllerError } from '../utils/redact.js'
 import { scopeFilter, findInScope } from '../utils/scope.js'
 import { notifyAdmins } from '../utils/notify.js'
 import {
@@ -32,6 +34,7 @@ export const getAllStaff = async (req, res) => {
           municipality: filter.municipality,
           assignedTo: staff._id,
           status: { $ne: 'resolved' },
+          'moderation.state': { $nin: ['flagged', 'rejected'] },
         })
 
         // Find all resolved reports for stats
@@ -39,6 +42,7 @@ export const getAllStaff = async (req, res) => {
           municipality: filter.municipality,
           assignedTo: staff._id,
           status: 'resolved',
+          'moderation.state': { $ne: 'rejected' },
         }).select('rating')
 
         const totalResolved = resolvedReports.length
@@ -75,8 +79,7 @@ export const getAllStaff = async (req, res) => {
 
     res.status(200).json({ staff: staffStats })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff members' })
+    return sendControllerError(res, error, 'Server error fetching staff members', 'getAllStaff error:')
   }
 }
 
@@ -101,6 +104,7 @@ export const getStaffTickets = async (req, res) => {
     const queryFilter = {
       municipality: filter.municipality,
       assignedTo: id,
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
     }
 
     const [tickets, total] = await Promise.all([
@@ -125,12 +129,11 @@ export const getStaffTickets = async (req, res) => {
         isVerified: staff.isVerified,
         createdAt: staff.createdAt,
       },
-      tickets,
+      tickets: tickets.map((t) => presentReportForRole(t, { role: 'admin', userId: req.user.userId })),
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff ticket history' })
+    return sendControllerError(res, error, 'Server error fetching staff ticket history', 'getStaffTickets error:')
   }
 }
 
@@ -183,8 +186,7 @@ export const getStaffApplications = async (req, res) => {
       totalPages: Math.ceil(total / limit),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff applications' })
+    return sendControllerError(res, error, 'Server error fetching staff applications', 'getStaffApplications error:')
   }
 }
 
@@ -262,8 +264,7 @@ export const approveStaffApplication = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error approving staff application' })
+    return sendControllerError(res, error, 'Server error approving staff application', 'approveStaffApplication error:')
   }
 }
 
@@ -329,8 +330,7 @@ export const rejectStaffApplication = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error rejecting staff application' })
+    return sendControllerError(res, error, 'Server error rejecting staff application', 'rejectStaffApplication error:')
   }
 }
 
@@ -411,8 +411,7 @@ export const revokeStaff = async (req, res) => {
       releasedTickets: releasedCount,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error revoking staff member' })
+    return sendControllerError(res, error, 'Server error revoking staff member', 'revokeStaff error:')
   }
 }
 
@@ -462,7 +461,6 @@ export const reconsiderStaffApplication = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error reconsidering staff application' })
+    return sendControllerError(res, error, 'Server error reconsidering staff application', 'reconsiderStaffApplication error:')
   }
 }

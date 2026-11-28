@@ -60,7 +60,7 @@ export default function AdminDashboard() {
         api.get('/api/reports'),
         api.get('/api/reports/disputed'),
         api.get('/api/admin/setup-status'),
-        api.get('/api/admin/analytics/overview'),
+        api.get('/api/analytics/overview'),
       ])
 
       if (reportsRes.status === 'fulfilled') setReports(reportsRes.value.data.reports || [])
@@ -77,8 +77,15 @@ export default function AdminDashboard() {
 
   const now = new Date()
 
+  // Phase 8a: Exclude rejected reports from dashboard counts; track flagged separately
+  const nonRejectedReports = useMemo(
+    () => reports.filter((r) => r.moderation?.state !== 'rejected'),
+    [reports]
+  )
+  const flaggedCount = analyticsOverview?.flaggedReports ?? reports.filter((r) => r.moderation?.state === 'flagged').length
+
   // Telemetry Calculations
-  const openTickets = useMemo(() => reports.filter((r) => r.status !== 'resolved'), [reports])
+  const openTickets = useMemo(() => nonRejectedReports.filter((r) => r.status !== 'resolved'), [nonRejectedReports])
 
   const breachingOrNearSla = useMemo(() => {
     return openTickets.filter((r) => {
@@ -92,10 +99,10 @@ export default function AdminDashboard() {
 
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
   const resolvedThisWeek = useMemo(() => {
-    return reports.filter(
+    return nonRejectedReports.filter(
       (r) => r.status === 'resolved' && new Date(r.updatedAt || r.createdAt) >= sevenDaysAgo
     )
-  }, [reports, sevenDaysAgo])
+  }, [nonRejectedReports, sevenDaysAgo])
 
   const activeDisputesCount = disputedReports.length
   const unassignedCount = useMemo(() => openTickets.filter(r => !r.assignedTo).length, [openTickets])
@@ -103,7 +110,7 @@ export default function AdminDashboard() {
   // Department distribution breakdown
   const departmentBreakdown = useMemo(() => {
     const map = {}
-    reports.forEach(r => {
+    nonRejectedReports.forEach(r => {
       const deptName = r.department?.name || 'General Administration'
       if (!map[deptName]) {
         map[deptName] = { name: deptName, total: 0, open: 0, resolved: 0, escalated: 0 }
@@ -114,19 +121,19 @@ export default function AdminDashboard() {
       if (r.isEscalated) map[deptName].escalated++
     })
     return Object.values(map).sort((a, b) => b.total - a.total).slice(0, 5)
-  }, [reports])
+  }, [nonRejectedReports])
 
   // SLA Resolution compliance rate
   const complianceRate = useMemo(() => {
-    const totalFinished = reports.filter(r => r.status === 'resolved').length
+    const totalFinished = nonRejectedReports.filter(r => r.status === 'resolved').length
     if (totalFinished === 0) return 100
-    const resolvedOnTime = reports.filter(r => r.status === 'resolved' && !r.isEscalated).length
+    const resolvedOnTime = nonRejectedReports.filter(r => r.status === 'resolved' && !r.isEscalated).length
     return Math.round((resolvedOnTime / totalFinished) * 100)
-  }, [reports])
+  }, [nonRejectedReports])
 
   // "Needs Attention" Critical Feed
   const criticalFeed = useMemo(() => {
-    let list = reports.filter((r) => r.isEscalated || r.status === 'disputed' || !r.assignedTo)
+    let list = nonRejectedReports.filter((r) => r.isEscalated || r.status === 'disputed' || !r.assignedTo)
     if (filterType === 'escalated') list = list.filter(r => r.isEscalated)
     if (filterType === 'disputed') list = list.filter(r => r.status === 'disputed')
     if (filterType === 'unassigned') list = list.filter(r => !r.assignedTo)
@@ -184,6 +191,14 @@ export default function AdminDashboard() {
               </button>
 
               <button
+                onClick={() => navigate('/admin/tickets?moderation=flagged')}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 backdrop-blur-md text-[#FFDF78] text-xs sm:text-sm font-bold border border-amber-400/30 transition hover:scale-105 active:scale-95"
+              >
+                <AlertTriangle size={15} />
+                <span>Flagged ({flaggedCount})</span>
+              </button>
+
+              <button
                 onClick={() => navigate('/admin/tickets')}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white text-xs sm:text-sm font-bold border border-white/15 transition hover:scale-105 active:scale-95"
               >
@@ -197,7 +212,7 @@ export default function AdminDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-white/10 text-xs">
             <div className="bg-white/5 backdrop-blur-md rounded-2xl p-3 border border-white/10">
               <span className="text-[10px] uppercase font-bold text-slate-400">Total Registered</span>
-              <p className="text-xl font-black text-white mt-0.5">{reports.length}</p>
+              <p className="text-xl font-black text-white mt-0.5">{nonRejectedReports.length}</p>
             </div>
             <div className="bg-white/5 backdrop-blur-md rounded-2xl p-3 border border-white/10">
               <span className="text-[10px] uppercase font-bold text-slate-400">Active Queue</span>

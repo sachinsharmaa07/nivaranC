@@ -22,6 +22,7 @@ import bcrypt from 'bcryptjs'
 import mongoose from 'mongoose'
 import connectDB from '../config/db.js'
 import User from '../models/User.js'
+import { acceptedConsentPayload } from '../constants/legal.js'
 
 // Load .env relative to the server/ directory
 const __filename = fileURLToPath(import.meta.url)
@@ -47,10 +48,14 @@ const run = async () => {
     existing.passwordHash = passwordHash
     existing.isVerified = true
     existing.isActive = true
+    const consentFields = acceptedConsentPayload(new Date())
+    existing.consent = consentFields.consent
+    existing.ageConfirmed = true
     existing.tokenVersion = (existing.tokenVersion ?? 0) + 1
     await existing.save()
     console.log(`Super Admin updated: ${EMAIL}`)
   } else {
+    const consentFields = acceptedConsentPayload(new Date())
     await User.create({
       name: NAME,
       email: EMAIL,
@@ -60,6 +65,8 @@ const run = async () => {
       isVerified: true,
       isActive: true,
       tokenVersion: 0,
+      consent: consentFields.consent,
+      ageConfirmed: true,
     })
     console.log(`Super Admin created: ${EMAIL}`)
   }

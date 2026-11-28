@@ -1,5 +1,6 @@
 import Department from '../models/Department.js'
 import { scopeFilter } from '../utils/scope.js'
+import { sendControllerError } from '../utils/redact.js'
 
 // GET /api/departments (any logged-in user: citizen, staff, admin)
 // Returns ONLY active departments with minimal fields: _id, name, key, sector, isExternal
@@ -13,7 +14,6 @@ export const getDepartments = async (req, res) => {
 
     res.status(200).json({ departments })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching departments' })
+    return sendControllerError(res, error, 'Server error fetching departments', 'getDepartments error:')
   }
 }

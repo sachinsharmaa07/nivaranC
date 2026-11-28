@@ -53,6 +53,19 @@ export default function AdminTicketDetail() {
   const [statusLoading, setStatusLoading] = useState(false)
   const [statusError, setStatusError] = useState('')
 
+  // Phase 8a: Moderation & reporter restriction modals
+  const [modModal, setModModal] = useState(null) // { action, title, tone }
+  const [modReason, setModReason] = useState('')
+  const [modLoading, setModLoading] = useState(false)
+  const [modError, setModError] = useState('')
+
+  const [restrictModalOpen, setRestrictModalOpen] = useState(false)
+  const [restrictAction, setRestrictAction] = useState('restrict')
+  const [restrictDays, setRestrictDays] = useState(7)
+  const [restrictReason, setRestrictReason] = useState('')
+  const [restrictLoading, setRestrictLoading] = useState(false)
+  const [restrictError, setRestrictError] = useState('')
+
   // Comment state
   const [commentText, setCommentText] = useState('')
   const [commentSubmitting, setCommentSubmitting] = useState(false)
@@ -207,6 +220,61 @@ export default function AdminTicketDetail() {
     }
   }
 
+  // Phase 8a: Handle Content Moderation Action
+  const handleModerate = async (e) => {
+    e.preventDefault()
+    if (!modModal) return
+    if (modReason.trim().length < 5) {
+      setModError('Reason must be at least 5 characters.')
+      return
+    }
+    setModLoading(true)
+    setModError('')
+    try {
+      await api.patch(`/api/admin/moderation/reports/${id}`, {
+        action: modModal.action,
+        reason: modReason.trim(),
+      })
+      setModModal(null)
+      setModReason('')
+      fetchTicketAndStaff()
+    } catch (err) {
+      setModError(err.response?.data?.message || 'Moderation update failed.')
+    } finally {
+      setModLoading(false)
+    }
+  }
+
+  // Phase 8a: Handle Citizen Restriction / Lift
+  const handleRestrictUser = async (e) => {
+    e.preventDefault()
+    const citizenId = report?.citizen?._id || report?.citizen
+    if (!citizenId) return
+    if (restrictReason.trim().length < 5) {
+      setRestrictError('Reason must be at least 5 characters.')
+      return
+    }
+    setRestrictLoading(true)
+    setRestrictError('')
+    try {
+      const payload = {
+        action: restrictAction,
+        reason: restrictReason.trim(),
+      }
+      if (restrictAction === 'restrict') {
+        payload.days = Number(restrictDays)
+      }
+      await api.patch(`/api/admin/moderation/users/${citizenId}/restriction`, payload)
+      setRestrictModalOpen(false)
+      setRestrictReason('')
+      fetchTicketAndStaff()
+    } catch (err) {
+      setRestrictError(err.response?.data?.message || 'Failed to update reporter restriction.')
+    } finally {
+      setRestrictLoading(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col font-body bg-[#EDF1F7]">
@@ -277,6 +345,16 @@ export default function AdminTicketDetail() {
               {report.ticketId}
             </span>
             <StatusBadge status={report.status} size="sm" />
+            {report.moderation?.state === 'flagged' && (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300">
+                Flagged For Review
+              </span>
+            )}
+            {report.moderation?.state === 'rejected' && (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-black uppercase tracking-wider bg-red-100 text-red-700 border border-red-300">
+                Rejected (Spam)
+              </span>
+            )}
             {report.isEscalated && (
               <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-black uppercase tracking-wider bg-red-100 text-red-700 border border-red-300 animate-pulse">
                 SLA Breached
@@ -331,6 +409,43 @@ export default function AdminTicketDetail() {
                 {report.description}
               </div>
 
+              {/* Phase 8a: Moderation Flags Banner */}
+              {(report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') && (
+                <div className={`mt-4 p-4 rounded-2xl border space-y-2 ${
+                  report.moderation.state === 'rejected'
+                    ? 'bg-red-50 border-red-200'
+                    : 'bg-amber-50 border-amber-200'
+                }`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${
+                      report.moderation.state === 'rejected' ? 'text-red-800' : 'text-amber-900'
+                    }`}>
+                      <ShieldAlert size={14} />
+                      {report.moderation.state === 'rejected'
+                        ? 'Marked as Spam / Rejected'
+                        : 'Held in Moderation Queue (Hidden from Public & Staff)'}
+                    </span>
+                  </div>
+                  {report.moderation.flags?.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {report.moderation.flags.map((flag) => (
+                        <span
+                          key={flag}
+                          className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/80 text-amber-900 border border-amber-300"
+                        >
+                          {flag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {report.moderation.reason && (
+                    <p className="text-xs text-gray-700">
+                      <strong>Moderator note:</strong> {report.moderation.reason}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Citizen Dispute Notice Banner */}
               {report.status === 'disputed' && (
                 <div className="mt-4 p-4 rounded-2xl bg-amber-50 border border-amber-200/80 space-y-2">
@@ -358,7 +473,12 @@ export default function AdminTicketDetail() {
                 <div className="rounded-2xl overflow-hidden border border-gray-200/80 p-3 bg-gray-50/50">
                   <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2">
                     <span>Citizen Upload</span>
-                    <span className="bg-gray-200 px-1.5 py-0.5 rounded text-gray-700 font-mono">Before</span>
+                    <div className="flex items-center gap-1">
+                      {report.moderation?.photoHidden && (
+                        <span className="bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-mono">Hidden</span>
+                      )}
+                      <span className="bg-gray-200 px-1.5 py-0.5 rounded text-gray-700 font-mono">Before</span>
+                    </div>
                   </div>
                   {report.photoUrl ? (
                     <img src={report.photoUrl} alt="Before" className="h-44 w-full object-cover rounded-xl shadow-sm" />
@@ -617,6 +737,142 @@ export default function AdminTicketDetail() {
               </div>
             </div>
 
+            {/* Phase 8a: Content Moderation & Reporter Restriction Card */}
+            <div
+              className="rounded-3xl p-5 sm:p-6 space-y-3"
+              style={{
+                background: 'rgba(255, 255, 255, 0.95)',
+                border: report.moderation?.state === 'flagged'
+                  ? '1.5px solid rgba(217, 119, 6, 0.4)'
+                  : '1px solid rgba(255, 255, 255, 0.95)',
+                boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert size={16} className="text-[#1C3557]" />
+                  <h3 className="font-display font-black text-sm text-[#1C3557]">
+                    Moderation &amp; Abuse Control
+                  </h3>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                  report.moderation?.state === 'rejected'
+                    ? 'bg-red-100 text-red-700'
+                    : report.moderation?.state === 'flagged'
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-emerald-100 text-emerald-700'
+                }`}>
+                  {report.moderation?.state || 'ok'}
+                </span>
+              </div>
+
+              {report.moderation?.flags?.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {report.moderation.flags.map((f) => (
+                    <span key={f} className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-amber-50 text-amber-900 border border-amber-200">
+                      {f}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                {report.moderation?.state !== 'ok' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModReason('')
+                      setModError('')
+                      setModModal({ action: 'clear', title: 'Clear Flag & Route Ticket' })
+                    }}
+                    className="w-full py-2.5 px-3.5 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 transition text-left flex items-center justify-between"
+                  >
+                    <span>Clear &amp; Approve Report</span>
+                    <ShieldCheck size={14} />
+                  </button>
+                )}
+
+                {report.moderation?.state !== 'rejected' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModReason('')
+                      setModError('')
+                      setModModal({ action: 'reject', title: 'Mark Report as Spam (+1 Strike)' })
+                    }}
+                    className="w-full py-2.5 px-3.5 rounded-xl font-bold text-xs text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 transition text-left flex items-center justify-between"
+                  >
+                    <span>Mark as Spam</span>
+                    <AlertOctagon size={14} />
+                  </button>
+                )}
+
+                {report.photoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isHidden = Boolean(report.moderation?.photoHidden)
+                      setModReason('')
+                      setModError('')
+                      setModModal({
+                        action: isHidden ? 'show_photo' : 'hide_photo',
+                        title: isHidden ? 'Show Citizen Photo' : 'Hide Citizen Photo',
+                      })
+                    }}
+                    className="w-full py-2.5 px-3.5 rounded-xl font-bold text-xs text-[#1C3557] bg-gray-50 border border-gray-200 hover:bg-gray-100 transition text-left flex items-center justify-between"
+                  >
+                    <span>{report.moderation?.photoHidden ? 'Show Photo' : 'Hide Photo'}</span>
+                    <FileText size={14} />
+                  </button>
+                )}
+              </div>
+
+              {report.citizen && (
+                <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
+                  <div className="flex items-center justify-between text-gray-600">
+                    <span className="font-semibold">Reporter strikes:</span>
+                    <span className="font-mono font-black text-[#1C3557]">
+                      {report.citizen.moderationStrikes || 0}
+                    </span>
+                  </div>
+                  {report.citizen.reportingRestrictedUntil && new Date(report.citizen.reportingRestrictedUntil) > new Date() && (
+                    <div className="p-2 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[11px] font-semibold">
+                      Restricted until {new Date(report.citizen.reportingRestrictedUntil).toLocaleDateString()}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRestrictAction('restrict')
+                        setRestrictDays(7)
+                        setRestrictReason('')
+                        setRestrictError('')
+                        setRestrictModalOpen(true)
+                      }}
+                      className="flex-1 py-2 px-3 rounded-xl font-bold text-xs text-amber-900 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition"
+                    >
+                      Restrict Reporter
+                    </button>
+                    {report.citizen.reportingRestrictedUntil && new Date(report.citizen.reportingRestrictedUntil) > new Date() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRestrictAction('lift')
+                          setRestrictReason('')
+                          setRestrictError('')
+                          setRestrictModalOpen(true)
+                        }}
+                        className="py-2 px-3 rounded-xl font-bold text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition"
+                      >
+                        Lift
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Department Actions: Reassign & External Agency Forward */}
             <div
               className="rounded-3xl p-5 sm:p-6 space-y-3"
@@ -840,6 +1096,110 @@ export default function AdminTicketDetail() {
                   <button type="button" onClick={() => setStatusModalOpen(false)} className="px-4 py-2 font-bold text-gray-500">Cancel</button>
                   <button type="submit" disabled={statusLoading} className="px-5 py-2 rounded-xl bg-[#1D6FA4] text-white font-bold">
                     {statusLoading ? 'Updating…' : 'Record Update'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── MODAL: Moderation Action ── */}
+      <AnimatePresence>
+        {modModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="rounded-3xl p-6 bg-white max-w-md w-full space-y-4 shadow-2xl border"
+            >
+              <div className="flex justify-between items-center pb-2 border-b">
+                <h3 className="font-display font-black text-base text-[#1C3557]">{modModal.title}</h3>
+                <button onClick={() => setModModal(null)} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+              </div>
+              {modError && <p className="text-xs text-red-600 font-bold">{modError}</p>}
+              <form onSubmit={handleModerate} className="space-y-3 text-xs">
+                <div>
+                  <label className="font-bold text-gray-700 block mb-1">Moderation Reason (min 5 chars) *</label>
+                  <textarea
+                    value={modReason}
+                    onChange={(e) => setModReason(e.target.value)}
+                    required
+                    rows={3}
+                    placeholder="Record reason for audit trail…"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 resize-none font-medium"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setModModal(null)} className="px-4 py-2 font-bold text-gray-500">Cancel</button>
+                  <button
+                    type="submit"
+                    disabled={modLoading}
+                    className={`px-5 py-2 rounded-xl text-white font-bold ${
+                      modModal.action === 'reject' ? 'bg-red-600' : 'bg-[#1C3557]'
+                    }`}
+                  >
+                    {modLoading ? 'Saving…' : 'Confirm'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── MODAL: Restrict / Lift Reporter ── */}
+      <AnimatePresence>
+        {restrictModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="rounded-3xl p-6 bg-white max-w-md w-full space-y-4 shadow-2xl border"
+            >
+              <div className="flex justify-between items-center pb-2 border-b">
+                <h3 className="font-display font-black text-base text-[#1C3557]">
+                  {restrictAction === 'lift' ? 'Lift Reporting Restriction' : 'Restrict Reporter'}
+                </h3>
+                <button onClick={() => setRestrictModalOpen(false)} className="text-gray-400 hover:text-gray-600"><X size={16} /></button>
+              </div>
+              {restrictError && <p className="text-xs text-red-600 font-bold">{restrictError}</p>}
+              <form onSubmit={handleRestrictUser} className="space-y-3 text-xs">
+                {restrictAction === 'restrict' && (
+                  <div>
+                    <label className="font-bold text-gray-700 block mb-1">Duration (days, 1–90) *</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={restrictDays}
+                      onChange={(e) => setRestrictDays(e.target.value)}
+                      required
+                      className="w-full p-2.5 rounded-xl border border-gray-200 font-semibold"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="font-bold text-gray-700 block mb-1">Reason (min 5 chars) *</label>
+                  <textarea
+                    value={restrictReason}
+                    onChange={(e) => setRestrictReason(e.target.value)}
+                    required
+                    rows={3}
+                    placeholder="Reason for restriction change…"
+                    className="w-full p-2.5 rounded-xl border border-gray-200 resize-none font-medium"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setRestrictModalOpen(false)} className="px-4 py-2 font-bold text-gray-500">Cancel</button>
+                  <button
+                    type="submit"
+                    disabled={restrictLoading}
+                    className="px-5 py-2 rounded-xl bg-amber-600 text-white font-bold"
+                  >
+                    {restrictLoading ? 'Saving…' : 'Confirm'}
                   </button>
                 </div>
               </form>

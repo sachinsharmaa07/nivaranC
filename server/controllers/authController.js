@@ -8,10 +8,15 @@ import AuditLog from '../models/AuditLog.js'
 import { sendOTPEmail, sendWelcomeEmail } from '../utils/sendEmail.js'
 import { notifyAdmins } from '../utils/notify.js'
 import { getCityStatus } from '../utils/cityStatus.js'
+import { validateText } from '../utils/sanitizeText.js'
+import { envInt } from '../middleware/rateLimits.js'
+import { emitLog, redactError, maskEmail } from '../utils/redact.js'
+import { acceptedConsentPayload, hasCurrentConsent } from '../constants/legal.js'
+import { disconnectUserSockets } from '../config/socket.js'
 
-// Generate 6-digit OTP
+// Generate 6-digit OTP using CSPRNG
 const generateOTP = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString()
+  return crypto.randomInt(100000, 1000000).toString()
 }
 
 // Generate JWT token with tokenVersion
@@ -31,11 +36,39 @@ const generateToken = (user) => {
 // Register (Citizen or Staff only - Step 3)
 export const register = async (req, res) => {
   try {
-    const { name, email, password, phone, state, city, municipality, homeAddress, role, department, employeeId, designation } = req.body
+    const {
+      name, email, password, phone, state, city, municipality, homeAddress,
+      role, department, employeeId, designation,
+      acceptTerms, acceptPrivacyTerms, ageConfirmed,
+    } = req.body
+
+    // Validate & sanitize name (max 80)
+    const { value: cleanName, error: nameErr } = validateText(name, 'name', { required: true, label: 'Name' })
+    if (nameErr) {
+      return res.status(400).json({ message: nameErr })
+    }
+
+    if (!email || typeof email !== 'string' || !email.trim()) {
+      return res.status(400).json({ message: 'Valid email is required' })
+    }
+    const cleanEmail = email.trim().toLowerCase()
+
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Password is required' })
+    }
 
     // Validate role - only citizen or staff allowed
     if (!role || !['citizen', 'staff'].includes(role)) {
       return res.status(400).json({ message: 'Invalid role. Only citizen or staff registration is allowed.' })
+    }
+
+    // Phase 8c: Both Privacy/Terms consent and 18+ age confirmation are required for citizen and staff
+    const acceptedTerms = acceptTerms === true || acceptPrivacyTerms === true
+    const confirmedAge = ageConfirmed === true
+    if (!acceptedTerms || !confirmedAge) {
+      return res.status(400).json({
+        message: 'You must agree to the Privacy Policy and Terms and confirm you are 18 years or older.',
+      })
     }
 
     // Validate municipality is required (mandatory for staff; optional for citizens who set jurisdiction in step 3 or request city)
@@ -71,19 +104,21 @@ export const register = async (req, res) => {
       }
 
       // employeeId is required for staff
-      if (!employeeId || !employeeId.trim()) {
+      const { value: cleanEmployeeId, error: empErr } = validateText(employeeId, 'name', { required: true, label: 'Employee ID' })
+      if (empErr) {
         return res.status(400).json({ message: 'Employee ID is required for staff registration' })
       }
 
       // designation is required for staff
-      if (!designation || !designation.trim()) {
-        return res.status(400).json({ message: 'Designation is required for staff registration' })
+      const { value: cleanDesignation, error: desigErr } = validateText(designation, 'name', { required: true, label: 'Designation' })
+      if (desigErr) {
+        return res.status(400).json({ message: desigErr })
       }
 
       // Check for duplicate employeeId in the same municipality
       const existingEmployeeId = await User.findOne({
         municipality: muniDoc._id,
-        employeeId: employeeId.trim(),
+        employeeId: cleanEmployeeId,
       })
       if (existingEmployeeId) {
         return res.status(409).json({ message: 'Employee ID already exists in this municipality' })
@@ -91,7 +126,7 @@ export const register = async (req, res) => {
     }
 
     // Validate phone format (Indian format: +91XXXXXXXXXX) if provided
-    if (phone && phone.trim() !== '') {
+    if (phone && typeof phone === 'string' && phone.trim() !== '') {
       const phoneRegex = /^\+91[0-9]{10}$/
       if (!phoneRegex.test(phone)) {
         return res.status(400).json({ message: 'Invalid phone format. Use +91XXXXXXXXXX' })
@@ -99,7 +134,7 @@ export const register = async (req, res) => {
     }
 
     // Check if user already exists
-    const existingUser = await User.findOne({ email })
+    const existingUser = await User.findOne({ email: cleanEmail })
     if (existingUser) {
       if (!existingUser.isVerified) {
         // User started registration but hasn't verified OTP yet — refresh OTP and let them proceed
@@ -107,11 +142,16 @@ export const register = async (req, res) => {
         existingUser.otp = otp
         existingUser.otpExpiry = new Date(Date.now() + 10 * 60 * 1000)
         existingUser.lastOtpSentAt = new Date()
-        existingUser.name = name
+        existingUser.otpAttempts = 0
+        existingUser.otpPurpose = 'register'
+        existingUser.name = cleanName
+        const consentFields = acceptedConsentPayload(new Date())
+        existingUser.consent = consentFields.consent
+        existingUser.ageConfirmed = true
         existingUser.passwordHash = await bcrypt.hash(password, 10)
-        if (phone && phone.trim() !== '') existingUser.phone = phone
+        if (phone && typeof phone === 'string' && phone.trim() !== '') existingUser.phone = phone
         await existingUser.save()
-        await sendOTPEmail(email, otp)
+        await sendOTPEmail(cleanEmail, otp)
         return res.status(200).json({
           message: 'Verification code resent. Please verify with OTP to complete registration.',
           unverified: true,
@@ -128,39 +168,52 @@ export const register = async (req, res) => {
     const otpExpiry = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
     const lastOtpSentAt = new Date()
 
+    const { value: cleanState } = validateText(state, 'name')
+    const { value: cleanCity } = validateText(city, 'name')
+
+    const consentFields = acceptedConsentPayload(new Date())
+
     // Create user - only include phone if provided
     const userData = {
-      name,
-      email,
+      name: cleanName,
+      email: cleanEmail,
       passwordHash,
       role,
       municipality: muniDoc ? muniDoc._id : null,
       jurisdictionStatus: muniDoc ? 'active' : 'pending_expansion',
-      state: muniDoc ? (muniDoc.state || state) : (state || ''),
-      city: muniDoc ? (muniDoc.name || city) : (city || ''),
+      state: muniDoc ? (muniDoc.state || cleanState) : (cleanState || ''),
+      city: muniDoc ? (muniDoc.name || cleanCity) : (cleanCity || ''),
       otp,
       otpExpiry,
       lastOtpSentAt,
+      otpAttempts: 0,
+      otpPurpose: 'register',
+      consent: consentFields.consent,
+      ageConfirmed: consentFields.ageConfirmed,
       isVerified: false,
     }
 
     if (homeAddress && typeof homeAddress === 'object') {
+      const { value: cleanAddrText, error: addrErr } = validateText(homeAddress.text, 'notes', { label: 'Home address' })
+      if (addrErr) return res.status(400).json({ message: addrErr })
       userData.homeAddress = {
-        text: homeAddress.text || '',
+        text: cleanAddrText || '',
         lat: typeof homeAddress.lat === 'number' ? homeAddress.lat : null,
         lng: typeof homeAddress.lng === 'number' ? homeAddress.lng : null,
       }
     }
 
-    if (phone && phone.trim() !== '') {
+    if (phone && typeof phone === 'string' && phone.trim() !== '') {
       userData.phone = phone
     }
 
     // Staff-specific fields
     if (role === 'staff') {
+      const { value: cleanEmpId } = validateText(employeeId, 'name')
+      const { value: cleanDesig } = validateText(designation, 'name')
       userData.department = department
-      userData.employeeId = employeeId.trim()
-      userData.designation = designation.trim()
+      userData.employeeId = cleanEmpId
+      userData.designation = cleanDesig
       userData.applicationStatus = 'pending'
       userData.appliedAt = new Date()
     }
@@ -168,7 +221,7 @@ export const register = async (req, res) => {
     const user = await User.create(userData)
 
     // Send OTP email
-    await sendOTPEmail(email, otp)
+    await sendOTPEmail(cleanEmail, otp)
 
     // Step 3: Emit real-time notification to admins for new staff application
     if (role === 'staff') {
@@ -203,7 +256,7 @@ export const register = async (req, res) => {
       role: user.role,
     })
   } catch (error) {
-    console.error('Register error:', error)
+    emitLog('error', 'Register error:', redactError(error))
     if (error.code === 11000) {
       return res.status(409).json({ message: 'Email or Employee ID already exists' })
     }
@@ -216,30 +269,78 @@ export const verifyOTP = async (req, res) => {
   try {
     const { email, otp } = req.body
 
-    const user = await User.findOne({ email }).populate('municipality')
+    if (!email || typeof email !== 'string' || !otp || typeof otp !== 'string') {
+      return res.status(400).json({ message: 'Email and OTP are required' })
+    }
+
+    const cleanEmail = email.trim().toLowerCase()
+    const user = await User.findOne({ email: cleanEmail }).populate('municipality')
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
 
+    const now = new Date()
+    const maxAttempts = envInt('LOCKOUT_MAX_ATTEMPTS', 5)
+    const lockoutMinutes = envInt('LOCKOUT_MINUTES', 15)
+
+    // Check active lockout
+    if (user.lockoutUntil && user.lockoutUntil > now) {
+      return res.status(423).json({
+        message: 'Account temporarily locked due to too many failed attempts. Please try again later.',
+        code: 'ACCOUNT_LOCKED',
+        lockedUntil: user.lockoutUntil,
+      })
+    }
+
+    // Clear expired lockout before evaluating new attempt
+    if (user.lockoutUntil && user.lockoutUntil <= now) {
+      user.lockoutUntil = null
+      user.otpAttempts = 0
+      user.failedLoginAttempts = 0
+    }
+
+    // Ensure OTP purpose belongs to registration flow
+    if (user.otpPurpose && user.otpPurpose !== 'register') {
+      return res.status(400).json({ message: 'Invalid OTP' })
+    }
+
     // Check if OTP matches
-    if (user.otp !== otp) {
+    if (!user.otp || user.otp !== otp.trim()) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1
+      if (user.otpAttempts >= maxAttempts) {
+        user.lockoutUntil = new Date(now.getTime() + lockoutMinutes * 60 * 1000)
+        await user.save()
+        emitLog('warn', '[Auth] Failed OTP attempt', { email: maskEmail(cleanEmail), ip: req.ip, reason: 'account_locked' })
+        return res.status(423).json({
+          message: `Too many invalid OTP attempts. Account locked for ${lockoutMinutes} minutes.`,
+          code: 'ACCOUNT_LOCKED',
+          lockedUntil: user.lockoutUntil,
+        })
+      }
+      await user.save()
+      emitLog('warn', '[Auth] Failed OTP attempt', { email: maskEmail(cleanEmail), ip: req.ip, reason: 'invalid_otp' })
       return res.status(400).json({ message: 'Invalid OTP' })
     }
 
     // Check if OTP expired
-    if (user.otpExpiry < new Date()) {
+    if (user.otpExpiry < now) {
       return res.status(400).json({ message: 'OTP has expired' })
     }
 
-    // Verify user
+    // Verify user & reset lockout counters
     user.isVerified = true
     user.otp = undefined
     user.otpExpiry = undefined
     user.lastOtpSentAt = undefined
+    user.otpAttempts = 0
+    user.otpPurpose = null
+    user.failedLoginAttempts = 0
+    user.lockoutUntil = null
+    user.lastFailedLoginAt = null
     await user.save()
 
     // Send welcome email
-    await sendWelcomeEmail(email, user.name)
+    await sendWelcomeEmail(cleanEmail, user.name)
 
     // Step 3: For staff, do NOT issue token if status is pending or rejected
     if (user.role === 'staff') {
@@ -274,10 +375,15 @@ export const verifyOTP = async (req, res) => {
         jurisdictionStatus: user.jurisdictionStatus || (user.municipality ? 'active' : 'pending_expansion'),
         requestedCity: user.requestedCity,
         homeAddress: user.homeAddress,
+        consent: user.consent || null,
+        ageConfirmed: Boolean(user.ageConfirmed),
+        consentRequired: !hasCurrentConsent(user),
+        moderationStrikes: user.moderationStrikes || 0,
+        reportingRestrictedUntil: user.reportingRestrictedUntil || null,
       },
     })
   } catch (error) {
-    console.error('Verify OTP error:', error)
+    emitLog('error', 'Verify OTP error:', redactError(error))
     res.status(500).json({ message: 'Server error during OTP verification' })
   }
 }
@@ -287,7 +393,12 @@ export const resendOTP = async (req, res) => {
   try {
     const { email } = req.body
 
-    const user = await User.findOne({ email })
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ message: 'Valid email is required' })
+    }
+
+    const cleanEmail = email.trim().toLowerCase()
+    const user = await User.findOne({ email: cleanEmail })
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
@@ -299,6 +410,8 @@ export const resendOTP = async (req, res) => {
         const remainingTime = Math.ceil(60 - timeSinceLastOtp)
         return res.status(429).json({
           message: `Please wait ${remainingTime} seconds before requesting another OTP`,
+          code: 'RATE_LIMITED',
+          retryAfterSeconds: remainingTime,
         })
       }
     }
@@ -311,14 +424,15 @@ export const resendOTP = async (req, res) => {
     user.otp = otp
     user.otpExpiry = otpExpiry
     user.lastOtpSentAt = lastOtpSentAt
+    user.otpAttempts = 0
     await user.save()
 
     // Send OTP email
-    await sendOTPEmail(email, otp)
+    await sendOTPEmail(cleanEmail, otp)
 
     res.status(200).json({ message: 'OTP sent successfully' })
   } catch (error) {
-    console.error('Resend OTP error:', error)
+    emitLog('error', 'Resend OTP error:', redactError(error))
     res.status(500).json({ message: 'Server error during OTP resend' })
   }
 }
@@ -328,9 +442,37 @@ export const login = async (req, res) => {
   try {
     const { email, password } = req.body
 
-    const user = await User.findOne({ email }).populate('municipality')
-    if (!user) {
+    // Guard against operator injection / non-string payloads
+    if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
+      return res.status(400).json({ message: 'Email and password must be valid strings' })
+    }
+
+    const cleanEmail = email.trim().toLowerCase()
+    const user = await User.findOne({ email: cleanEmail }).populate('municipality')
+    if (!user || user.deletedAt) {
       return res.status(401).json({ message: 'Invalid credentials' })
+    }
+
+    const now = new Date()
+    const maxAttempts = envInt('LOCKOUT_MAX_ATTEMPTS', 5)
+    const lockoutMinutes = envInt('LOCKOUT_MINUTES', 15)
+
+    // Phase 8a: Check per-account lockout BEFORE evaluating password
+    if (user.lockoutUntil && user.lockoutUntil > now) {
+      return res.status(423).json({
+        message: 'Account temporarily locked due to too many failed login attempts. Please try again later.',
+        code: 'ACCOUNT_LOCKED',
+        lockedUntil: user.lockoutUntil,
+      })
+    }
+
+    // Clear expired lockout before evaluating new attempt
+    let hadExpiredLockout = false
+    if (user.lockoutUntil && user.lockoutUntil <= now) {
+      user.lockoutUntil = null
+      user.failedLoginAttempts = 0
+      user.otpAttempts = 0
+      hadExpiredLockout = true
     }
 
     // Check if user is verified
@@ -367,7 +509,30 @@ export const login = async (req, res) => {
     // Check password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash)
     if (!isPasswordValid) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1
+      user.lastFailedLoginAt = now
+      if (user.failedLoginAttempts >= maxAttempts) {
+        user.lockoutUntil = new Date(now.getTime() + lockoutMinutes * 60 * 1000)
+        await user.save()
+        emitLog('warn', '[Auth] Failed login attempt', { email: maskEmail(cleanEmail), ip: req.ip, reason: 'account_locked' })
+        return res.status(423).json({
+          message: `Too many failed login attempts. Account locked for ${lockoutMinutes} minutes.`,
+          code: 'ACCOUNT_LOCKED',
+          lockedUntil: user.lockoutUntil,
+        })
+      }
+      await user.save()
+      emitLog('warn', '[Auth] Failed login attempt', { email: maskEmail(cleanEmail), ip: req.ip, reason: 'invalid_credentials' })
       return res.status(401).json({ message: 'Invalid credentials' })
+    }
+
+    // Reset lockout counters (or persist expired lockout clear) on successful login
+    if (hadExpiredLockout || user.failedLoginAttempts > 0 || user.lockoutUntil || user.otpAttempts > 0 || user.lastFailedLoginAt) {
+      user.failedLoginAttempts = 0
+      user.lockoutUntil = null
+      user.lastFailedLoginAt = null
+      user.otpAttempts = 0
+      await user.save()
     }
 
     // Generate JWT
@@ -386,11 +551,55 @@ export const login = async (req, res) => {
         requestedCity: user.requestedCity,
         homeAddress: user.homeAddress,
         department: user.department,
+        consent: user.consent || null,
+        ageConfirmed: Boolean(user.ageConfirmed),
+        consentRequired: !hasCurrentConsent(user),
+        moderationStrikes: user.moderationStrikes || 0,
+        reportingRestrictedUntil: user.reportingRestrictedUntil || null,
       },
     })
   } catch (error) {
-    console.error('Login error:', error)
+    emitLog('error', 'Login error:', redactError(error))
     res.status(500).json({ message: 'Server error during login' })
+  }
+}
+
+// Get current user's fresh status (restriction end date, strikes, jurisdiction)
+export const getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId)
+      .populate('municipality')
+      .select('-passwordHash -otp -otpExpiry -lastOtpSentAt -passwordSetToken -passwordSetTokenExpiry')
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+    const now = new Date()
+    const restrictedUntil = user.reportingRestrictedUntil && user.reportingRestrictedUntil > now
+      ? user.reportingRestrictedUntil
+      : null
+
+    res.status(200).json({
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone || '',
+        role: user.role,
+        municipality: user.municipality,
+        jurisdictionStatus: user.jurisdictionStatus || (user.municipality ? 'active' : 'pending_expansion'),
+        requestedCity: user.requestedCity,
+        homeAddress: user.homeAddress,
+        department: user.department,
+        consent: user.consent || null,
+        ageConfirmed: Boolean(user.ageConfirmed),
+        consentRequired: !hasCurrentConsent(user),
+        moderationStrikes: user.moderationStrikes || 0,
+        reportingRestrictedUntil: restrictedUntil,
+      },
+    })
+  } catch (error) {
+    emitLog('error', 'getMe error:', redactError(error))
+    res.status(500).json({ message: 'Server error loading profile' })
   }
 }
 
@@ -399,8 +608,8 @@ export const setPassword = async (req, res) => {
   try {
     const { token, password } = req.body
 
-    if (!token) return res.status(400).json({ message: 'token is required' })
-    if (!password || password.length < 8) {
+    if (!token || typeof token !== 'string') return res.status(400).json({ message: 'token is required' })
+    if (!password || typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ message: 'password must be at least 8 characters' })
     }
 
@@ -425,6 +634,10 @@ export const setPassword = async (req, res) => {
     user.passwordSetToken = null
     user.passwordSetTokenExpiry = null
     user.isVerified = true
+    user.failedLoginAttempts = 0
+    user.lockoutUntil = null
+    user.lastFailedLoginAt = null
+    user.otpAttempts = 0
     user.tokenVersion = (user.tokenVersion ?? 0) + 1
     await user.save()
 
@@ -439,10 +652,13 @@ export const setPassword = async (req, res) => {
         email: user.email,
         role: user.role,
         municipality: user.municipality,
+        consent: user.consent || null,
+        ageConfirmed: Boolean(user.ageConfirmed),
+        consentRequired: !hasCurrentConsent(user),
       },
     })
   } catch (error) {
-    console.error('setPassword error:', error)
+    emitLog('error', 'setPassword error:', redactError(error))
     res.status(500).json({ message: 'Server error during password setup' })
   }
 }
@@ -484,8 +700,10 @@ export const updateJurisdiction = async (req, res) => {
 
     // Citizen: home address
     if (user.role === 'citizen' && homeAddress && typeof homeAddress === 'object') {
+      const { value: cleanAddr, error: addrErr } = validateText(homeAddress.text, 'notes', { label: 'Home address' })
+      if (addrErr) return res.status(400).json({ message: addrErr })
       user.homeAddress = {
-        text: homeAddress.text || '',
+        text: cleanAddr || '',
         lat: typeof homeAddress.lat === 'number' ? homeAddress.lat : null,
         lng: typeof homeAddress.lng === 'number' ? homeAddress.lng : null,
       }
@@ -499,13 +717,19 @@ export const updateJurisdiction = async (req, res) => {
         if (deptDoc.isExternal) return res.status(400).json({ message: 'Cannot register for external department' })
         user.department = deptDoc._id
       }
-      if (employeeId && employeeId.trim()) {
+      if (employeeId && typeof employeeId === 'string' && employeeId.trim()) {
+        const { value: cleanEmpId, error: empErr } = validateText(employeeId, 'name', { label: 'Employee ID' })
+        if (empErr) return res.status(400).json({ message: empErr })
         // Check uniqueness
-        const dup = await User.findOne({ municipality: muniDoc._id, employeeId: employeeId.trim(), _id: { $ne: user._id } })
+        const dup = await User.findOne({ municipality: muniDoc._id, employeeId: cleanEmpId, _id: { $ne: user._id } })
         if (dup) return res.status(409).json({ message: 'Employee ID already exists in this municipality' })
-        user.employeeId = employeeId.trim()
+        user.employeeId = cleanEmpId
       }
-      if (designation && designation.trim()) user.designation = designation.trim()
+      if (designation && typeof designation === 'string' && designation.trim()) {
+        const { value: cleanDesig, error: desigErr } = validateText(designation, 'name', { label: 'Designation' })
+        if (desigErr) return res.status(400).json({ message: desigErr })
+        user.designation = cleanDesig
+      }
     }
 
     await user.save()
@@ -523,11 +747,34 @@ export const updateJurisdiction = async (req, res) => {
         department: user.department,
         employeeId: user.employeeId,
         designation: user.designation,
+        consent: user.consent || null,
+        ageConfirmed: Boolean(user.ageConfirmed),
+        consentRequired: !hasCurrentConsent(user),
       },
     })
   } catch (error) {
-    console.error('updateJurisdiction error:', error)
+    emitLog('error', 'updateJurisdiction error:', redactError(error))
     res.status(500).json({ message: 'Server error updating jurisdiction' })
+  }
+}
+
+/**
+ * Logout user: increments tokenVersion to invalidate existing JWTs and disconnects sockets.
+ * POST /api/auth/logout
+ */
+export const logout = async (req, res) => {
+  try {
+    const userId = req.user.userId || req.user._id
+    const user = await User.findById(userId)
+    if (user) {
+      user.tokenVersion = (user.tokenVersion ?? 0) + 1
+      await user.save()
+    }
+    disconnectUserSockets(userId)
+    return res.status(200).json({ message: 'Logged out successfully' })
+  } catch (error) {
+    emitLog('error', 'logout error:', redactError(error))
+    return res.status(500).json({ message: 'Server error during logout' })
   }
 }
 

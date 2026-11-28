@@ -161,6 +161,30 @@ export default function SuperAdminDashboard() {
           </div>
         )}
 
+        {overview?.setupStatus?.warnings?.length > 0 && (
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-start gap-2.5">
+              <AlertOctagon size={18} className="text-amber-700 flex-shrink-0 mt-0.5" />
+              <div className="text-xs leading-relaxed">
+                <p className="font-bold text-amber-950 uppercase tracking-wider">
+                  Platform Setup Warning
+                </p>
+                {overview.setupStatus.warnings.map((w) => (
+                  <p key={w.key} className="mt-0.5">
+                    <strong>{w.title}:</strong> {w.message}
+                  </p>
+                ))}
+              </div>
+            </div>
+            <Link
+              to="/grievance"
+              className="px-3.5 py-2 rounded-xl bg-amber-900 text-white text-xs font-bold hover:bg-amber-800 whitespace-nowrap self-start sm:self-auto"
+            >
+              Inspect Grievance Page
+            </Link>
+          </div>
+        )}
+
         {/* ── 2. EXECUTIVE TELEMETRY CARDS ── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <motion.div

@@ -4,15 +4,20 @@ import Department from '../models/Department.js'
 import User from '../models/User.js'
 import { checkForDuplicate } from '../algorithms/duplicateDetection.js'
 import { calculatePriorityScore, calculateDaysOpen } from '../algorithms/priorityScoring.js'
-import imagekit from '../config/imagekit.js'
-import { toFile } from '@imagekit/nodejs'
+import { uploadPhoto, getDeliveryUrl } from '../services/photoStorage.js'
+import { moderateImage } from '../services/imageModeration.js'
 import { scopeFilter, findInScope } from '../utils/scope.js'
+import { presentReportForRole, isReportPrimaryOwner } from '../utils/presentReport.js'
+import { emitLog, redactError, sendControllerError } from '../utils/redact.js'
 
 import Municipality from '../models/Municipality.js'
 import CategoryConfig from '../models/CategoryConfig.js'
 import { resolveDepartment } from '../services/resolveDepartment.js'
 import { getCityStatus } from '../utils/cityStatus.js'
 import { resolveCityFromPoint } from '../utils/resolveCityFromPoint.js'
+import { validateText } from '../utils/sanitizeText.js'
+import { checkText, normalizeDescription } from '../utils/contentChecks.js'
+import { envInt, rollbackReportLimitHit } from '../middleware/rateLimits.js'
 
 // Generate unique ticket ID
 const generateTicketId = () => {
@@ -23,23 +28,39 @@ const generateTicketId = () => {
 
 // Submit a new report (citizen only)
 export const submitReport = async (req, res) => {
+  const userId = req.user.userId
   try {
-    const { category, categoryId, description, lat, lng, isAnonymous, forceNew } = req.body
+    const { category, categoryId, title, description, lat, lng, isAnonymous, forceNew } = req.body
     const targetCategoryInput = category || categoryId
-    const userId = req.user.userId
     const userMunicipality = req.user.municipality
 
     if (!userMunicipality) {
+      await rollbackReportLimitHit(userId)
       return res.status(403).json({ message: 'User does not belong to any municipality' })
     }
 
-    if (!targetCategoryInput || !description || lat === undefined || lng === undefined) {
+    if (!targetCategoryInput || description === undefined || description === null || lat === undefined || lng === undefined) {
+      await rollbackReportLimitHit(userId)
       return res.status(400).json({ message: 'Category, description, and location are required' })
+    }
+
+    // Phase 8a: Sanitize & enforce max lengths on title and description
+    const { value: cleanTitle, error: titleErr } = validateText(title, 'title', { required: false, label: 'Title' })
+    if (titleErr) {
+      await rollbackReportLimitHit(userId)
+      return res.status(400).json({ message: titleErr })
+    }
+
+    const { value: cleanDescription, error: descErr } = validateText(description, 'description', { required: true, label: 'Description' })
+    if (descErr) {
+      await rollbackReportLimitHit(userId)
+      return res.status(400).json({ message: descErr })
     }
 
     const latNum = parseFloat(lat)
     const lngNum = parseFloat(lng)
     if (isNaN(latNum) || isNaN(lngNum) || latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
+      await rollbackReportLimitHit(userId)
       return res.status(400).json({ message: 'Valid geographic latitude and longitude coordinates are required' })
     }
 
@@ -51,12 +72,14 @@ export const submitReport = async (req, res) => {
     })
 
     if (!resolvedCity || (!resolvedCity.municipality && !resolvedCity.nearestNotLive)) {
+      await rollbackReportLimitHit(userId)
       return res.status(400).json({
         message: 'The selected pin location does not fall within any supported municipality boundary.',
       })
     }
 
     if (!resolvedCity.isLive || !resolvedCity.municipality) {
+      await rollbackReportLimitHit(userId)
       const cityName = resolvedCity.nearestNotLive?.name || 'This city'
       return res.status(403).json({
         message: `${cityName} is not live on Nivaran yet`,
@@ -80,6 +103,7 @@ export const submitReport = async (req, res) => {
       })
 
       if (crossCityCountLast24h >= dailyLimit) {
+        await rollbackReportLimitHit(userId)
         return res.status(429).json({
           message: `Daily cross-city report limit reached (${dailyLimit} reports per 24 hours). You can still report in your home municipality.`,
         })
@@ -92,60 +116,113 @@ export const submitReport = async (req, res) => {
     // Look up category
     const categoryDoc = await Category.findById(targetCategoryInput)
     if (!categoryDoc) {
+      await rollbackReportLimitHit(userId)
       return res.status(404).json({ message: 'Category not found' })
     }
 
-    // Resolve department and check city-level category configuration in target municipality
+    // Check city-level category config (disabled check still applies to all submissions)
     const resolution = await resolveDepartment({
       municipalityId: targetMunicipalityId,
       categoryId: categoryDoc._id,
     })
 
     if (resolution.disabled) {
+      await rollbackReportLimitHit(userId)
       return res.status(400).json({
         message: 'This category is currently not accepted in this municipality.',
       })
     }
 
-    let targetDept = resolution.department || null
-    let routedBy = resolution.routedBy || 'none'
-    let departmentUnresolved = Boolean(resolution.unresolved)
-    const routingHistory = []
+    // ── Phase 8a: Content & abuse checks (flag, never reject) ──────────────
+    const { flags } = checkText({ title: cleanTitle, description: cleanDescription })
 
-    if (targetDept) {
-      routingHistory.push({
-        at: new Date(),
-        action: 'auto',
-        fromDepartment: null,
-        toDepartment: targetDept._id,
-        byUser: null,
-        reason: `Auto-routed via ${routedBy}`,
-      })
+    // Repeated identical description by same user in last 24h
+    if (!flags.includes('repeated_text')) {
+      const normDesc = normalizeDescription(cleanDescription)
+      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      const recentOwn = await Report.find({
+        citizen: userId,
+        createdAt: { $gte: oneDayAgo },
+      }).select('description').lean()
+
+      if (recentOwn.some((r) => normalizeDescription(r.description) === normDesc)) {
+        flags.push('repeated_text')
+      }
     }
 
-    // Check for duplicate in target municipality
-    if (!forceNewBool) {
-      const duplicateReport = await checkForDuplicate({
-        category,
-        location: { lat: latNum, lng: lngNum },
+    // Spam burst: more than 3 reports in 10 minutes
+    const burstLimit = envInt('SPAM_BURST_MAX', 3)
+    if (burstLimit > 0 && !flags.includes('spam_burst')) {
+      const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000)
+      const recentCount = await Report.countDocuments({
+        citizen: userId,
+        createdAt: { $gte: tenMinAgo },
+      })
+      if (recentCount >= burstLimit) {
+        flags.push('spam_burst')
+      }
+    }
+
+    // Phase 8b: Image moderation hook (flags report for admin review if ok === false)
+    if (req.file) {
+      const imgMod = await moderateImage(req.file.buffer, {
+        category: categoryDoc.name,
         municipality: targetMunicipalityId,
       })
+      if (!imgMod.ok && !flags.includes('image_review')) {
+        flags.push('image_review')
+      }
+    }
 
-      if (duplicateReport) {
-        return res.status(200).json({
-          possibleDuplicate: true,
-          existingReport: {
-            id: duplicateReport._id,
-            ticketId: duplicateReport.ticketId,
-            category: categoryDoc.name,
-            description: duplicateReport.description,
-            photoUrl: duplicateReport.photoUrl,
-            location: duplicateReport.location,
-            status: duplicateReport.status,
-            createdAt: duplicateReport.createdAt,
-            reportCount: duplicateReport.reportCount,
-          },
+    const isFlagged = flags.length > 0
+
+    let targetDept = null
+    let routedBy = 'none'
+    let departmentUnresolved = false
+    const routingHistory = []
+
+    if (!isFlagged) {
+      targetDept = resolution.department || null
+      routedBy = resolution.routedBy || 'none'
+      departmentUnresolved = Boolean(resolution.unresolved)
+
+      if (targetDept) {
+        routingHistory.push({
+          at: new Date(),
+          action: 'auto',
+          fromDepartment: null,
+          toDepartment: targetDept._id,
+          byUser: null,
+          reason: `Auto-routed via ${routedBy}`,
         })
+      }
+
+      // Check for duplicate in target municipality (clean submissions only)
+      if (!forceNewBool) {
+        const duplicateReport = await checkForDuplicate({
+          category: categoryDoc._id,
+          location: { lat: latNum, lng: lngNum },
+          municipality: targetMunicipalityId,
+        })
+
+        if (duplicateReport) {
+          await rollbackReportLimitHit(userId)
+          const isDupOwner = isReportPrimaryOwner(duplicateReport, userId)
+          return res.status(200).json({
+            possibleDuplicate: true,
+            existingReport: {
+              id: duplicateReport._id,
+              ticketId: duplicateReport.ticketId,
+              category: categoryDoc.name,
+              description: duplicateReport.description,
+              photoUrl: (isDupOwner && !duplicateReport.moderation?.photoHidden) ? duplicateReport.photoUrl : null,
+              location: duplicateReport.location,
+              status: duplicateReport.status,
+              createdAt: duplicateReport.createdAt,
+              reportCount: duplicateReport.reportCount,
+            },
+          })
+        }
       }
     }
 
@@ -164,12 +241,13 @@ export const submitReport = async (req, res) => {
     }
 
     if (!isUnique) {
+      await rollbackReportLimitHit(userId)
       return res.status(500).json({ message: 'Failed to generate unique ticket ID' })
     }
 
-    // Auto-assign to staff member: ONLY if resolved department is municipal (isExternal: false) in target municipality
+    // Auto-assign to staff member ONLY if clean submission & municipal department
     let assignedStaffId = null
-    if (targetDept && !targetDept.isExternal) {
+    if (!isFlagged && targetDept && !targetDept.isExternal) {
       const departmentStaff = await User.find({
         role: 'staff',
         department: targetDept._id,
@@ -185,6 +263,7 @@ export const submitReport = async (req, res) => {
               municipality: targetMunicipalityId,
               assignedTo: staff._id,
               status: { $ne: 'resolved' },
+              'moderation.state': { $nin: ['flagged', 'rejected'] },
             })
             return { staff, count }
           })
@@ -208,7 +287,10 @@ export const submitReport = async (req, res) => {
       ? catConfig.slaHoursOverride
       : (categoryDoc.slaHours || 48)
 
-    const slaDeadline = new Date(Date.now() + effectiveSlaHours * 60 * 60 * 1000)
+    // Flagged reports do NOT start SLA timer until cleared by admin
+    const slaDeadline = isFlagged
+      ? null
+      : new Date(Date.now() + effectiveSlaHours * 60 * 60 * 1000)
 
     const reportData = {
       ticketId,
@@ -219,7 +301,8 @@ export const submitReport = async (req, res) => {
       departmentUnresolved,
       routedBy,
       routingHistory,
-      description,
+      title: cleanTitle,
+      description: cleanDescription,
       location: { lat: latNum, lng: lngNum },
       // GeoJSON Point for 2dsphere duplicate prefilter (GeoJSON order: [lng, lat])
       geoPoint: { type: 'Point', coordinates: [lngNum, latNum] },
@@ -227,27 +310,29 @@ export const submitReport = async (req, res) => {
       reportedBy: [userId],
       assignedTo: assignedStaffId,
       slaDeadline,
+      moderation: {
+        state: isFlagged ? 'flagged' : 'ok',
+        flags,
+        photoHidden: false,
+        strikeApplied: false,
+      },
     }
 
     if (req.file) {
       try {
-        const file = await toFile(req.file.buffer, req.file.originalname, {
-          type: req.file.mimetype,
+        const uploaded = await uploadPhoto(req.file.buffer, {
+          filename: `report-${Date.now()}-${req.file.originalname}`,
+          mimetype: req.file.mimetype,
+          folder: 'nivaran/reports',
         })
-        const uploadResponse = await imagekit.files.upload({
-          file,
-          fileName: `report-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
-          useUniqueFileName: true,
-          folder: '/nivaran/reports',
-        })
-        if (uploadResponse && uploadResponse.url) {
-          reportData.photoUrl = uploadResponse.url
+        if (uploaded && uploaded.url) {
+          reportData.photoUrl = uploaded.url
         } else {
-          throw new Error('Invalid response from ImageKit')
+          throw new Error('Invalid response from storage adapter')
         }
       } catch (uploadError) {
-        console.error('ImageKit upload error:', uploadError)
-        throw new Error('Failed to upload image to ImageKit')
+        emitLog('error', 'Report photo upload error:', redactError(uploadError))
+        throw new Error('Failed to upload report image')
       }
     }
 
@@ -262,21 +347,23 @@ export const submitReport = async (req, res) => {
     })
     await report.save()
 
-    // Notify admins of target municipality in real-time
-    try {
-      const { notifyAdmins } = await import('../utils/notify.js')
-      notifyAdmins(targetMunicipalityId, 'new_report', {
-        ticketId: report.ticketId,
-        category: categoryDoc.name,
-        department: targetDept ? targetDept.name : 'Unresolved Department',
-        location: report.location,
-        createdAt: report.createdAt,
-      })
-    } catch (notifErr) {
-      // Non-blocking notification
+    // Notify admins of target municipality in real-time (clean submissions only)
+    if (!isFlagged) {
+      try {
+        const { notifyAdmins } = await import('../utils/notify.js')
+        notifyAdmins(targetMunicipalityId, 'new_report', {
+          ticketId: report.ticketId,
+          category: categoryDoc.name,
+          department: targetDept ? targetDept.name : 'Unresolved Department',
+          location: report.location,
+          createdAt: report.createdAt,
+        })
+      } catch (notifErr) {
+        // Non-blocking notification
+      }
     }
 
-    res.status(201).json({
+    const responsePayload = {
       message: 'Report submitted successfully',
       ticketId: report.ticketId,
       report: {
@@ -295,10 +382,20 @@ export const submitReport = async (req, res) => {
         createdAt: report.createdAt,
         priorityScore: report.priorityScore,
       },
-    })
+    }
+
+    // Neutral moderation note to owner only when flagged (no internal flag details leaked)
+    if (isFlagged) {
+      responsePayload.moderation = {
+        state: 'flagged',
+        notice: 'Your report has been received and will be reviewed before it appears publicly.',
+      }
+    }
+
+    res.status(201).json(responsePayload)
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error during report submission' })
+    await rollbackReportLimitHit(userId)
+    return sendControllerError(res, error, 'Server error during report submission', 'submitReport error:')
   }
 }
 
@@ -309,6 +406,10 @@ export const upvoteReport = async (req, res) => {
     const userId = req.user.userId
 
     const report = await findInScope(Report, req, id, 'category')
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(404).json({ message: 'Report not found' })
+    }
 
     if (report.upvotes.map(String).includes(userId.toString())) {
       return res.status(400).json({ message: 'You have already upvoted this report' })
@@ -336,8 +437,7 @@ export const upvoteReport = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error upvoting report' })
+    return sendControllerError(res, error, 'Server error upvoting report', 'upvoteReport error:')
   }
 }
 
@@ -350,7 +450,7 @@ export const joinReport = async (req, res) => {
 
     // When joining from duplicate confirmation or map, require pin
     let report = await Report.findById(id).populate('category')
-    if (!report) {
+    if (!report || report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
       return res.status(404).json({ message: 'Report not found' })
     }
 
@@ -420,8 +520,7 @@ export const joinReport = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error joining report' })
+    return sendControllerError(res, error, 'Server error joining report', 'joinReport error:')
   }
 }
 
@@ -473,7 +572,17 @@ export const getMyReports = async (req, res) => {
         daysOpen,
         upvotes: r.upvotes?.length || 0,
       })
-      return r
+      const modState = r.moderation?.state || 'ok'
+      const photoHidden = Boolean(r.moderation?.photoHidden)
+      const presented = presentReportForRole(r, { role: req.user.role, userId })
+      presented.moderation = {
+        state: modState,
+        photoHidden,
+        notice: modState === 'flagged'
+          ? 'Your report has been received and will be reviewed before it appears publicly.'
+          : (modState === 'rejected' ? 'This report was not approved for public listing.' : null),
+      }
+      return presented
     })
 
     res.status(200).json({
@@ -481,8 +590,7 @@ export const getMyReports = async (req, res) => {
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching reports' })
+    return sendControllerError(res, error, 'Server error fetching reports', 'getMyReports error:')
   }
 }
 
@@ -524,6 +632,20 @@ export const getReportById = async (req, res) => {
         { path: 'assignedTo', select: 'name email department' },
         { path: 'comments.author', select: 'name role' },
       ])
+    }
+
+    const isOwner = req.user.role === 'citizen' && (
+      (report.citizen && report.citizen._id.toString() === req.user.userId.toString()) ||
+      report.reportedBy?.some((u) => u._id.toString() === req.user.userId.toString())
+    )
+
+    // Phase 8a: Flagged and rejected reports are visible ONLY to the owner and city admins
+    // Checked BEFORE staff department guard so unrouted flagged/rejected tickets return 404 (no existence leak)
+    const modState = report.moderation?.state || 'ok'
+    if (modState === 'flagged' || modState === 'rejected') {
+      if (req.user.role !== 'admin' && !isOwner) {
+        return res.status(404).json({ message: 'Report not found' })
+      }
     }
 
     // Staff guard: staff can only read tickets assigned to them or tickets in their own department
@@ -569,42 +691,27 @@ export const getReportById = async (req, res) => {
       reportObj.forwardedAt = report.forwarding.forwardedAt
     }
 
-    // Admins additionally get routedBy and routingHistory.
-    // Citizens and staff never get routedBy, routingHistory, locationMatch, reporterHomeMunicipality, notes or staff private data.
-    if (req.user.role !== 'admin') {
-      delete reportObj.routedBy
-      delete reportObj.routingHistory
-      delete reportObj.locationMatch
-      delete reportObj.reporterHomeMunicipality
-      if (req.user.role === 'citizen') {
-        if (reportObj.assignedTo) {
-          reportObj.assignedTo = {
-            _id: reportObj.assignedTo._id,
-            name: reportObj.assignedTo.name,
-          }
-        }
-        // Expose only forwardedAt and agencyReference on root; never expose forwarding.note or forwarding.forwardedBy
-        delete reportObj.forwarding
+    if (req.user.role === 'admin' && reportObj.citizen && typeof reportObj.citizen === 'object') {
+      // Attach reporter strike & restriction status for admin moderation card
+      const reporterDoc = await User.findById(reportObj.citizen._id || reportObj.citizen)
+        .select('moderationStrikes reportingRestrictedUntil')
+        .lean()
+      if (reporterDoc) {
+        reportObj.citizen.moderationStrikes = reporterDoc.moderationStrikes || 0
+        reportObj.citizen.reportingRestrictedUntil = reporterDoc.reportingRestrictedUntil || null
       }
     }
 
-    // If caller is another citizen and report is anonymous or not the reporter, sanitize reporter identity
-    const isOwner = req.user.role === 'citizen' && (
-      (report.citizen && report.citizen._id.toString() === req.user.userId.toString()) ||
-      report.reportedBy?.some((u) => u._id.toString() === req.user.userId.toString())
-    )
+    const presented = presentReportForRole(reportObj, {
+      role: req.user.role,
+      userId: req.user.userId,
+    })
 
-    if (req.user.role === 'citizen' && !isOwner) {
-      if (reportObj.isAnonymous) {
-        reportObj.citizen = null
-        reportObj.reportedBy = []
-      }
-    }
-
-    res.status(200).json({ report: reportObj })
+    res.status(200).json({ report: presented })
   } catch (error) {
     const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching report' })
+    const msg = process.env.NODE_ENV === 'production' && status >= 500 ? 'Server error fetching report' : (error.message || 'Server error fetching report')
+    res.status(status).json({ message: msg })
   }
 }
 
@@ -616,8 +723,9 @@ export const addComment = async (req, res) => {
     const userId = req.user.userId
     const userRole = req.user.role
 
-    if (!text || !text.trim()) {
-      return res.status(400).json({ message: 'Comment text is required' })
+    const { value: cleanText, error: textErr } = validateText(text, 'comment', { required: true, label: 'Comment' })
+    if (textErr) {
+      return res.status(400).json({ message: textErr })
     }
 
     let report
@@ -637,10 +745,22 @@ export const addComment = async (req, res) => {
       report = await findInScope(Report, req, id)
     }
 
+    // Flagged/rejected reports cannot be commented on by non-owner citizens or staff
+    const modState = report.moderation?.state || 'ok'
+    if (modState === 'flagged' || modState === 'rejected') {
+      const isOwner = userRole === 'citizen' && (
+        (report.citizen && report.citizen.toString() === userId.toString()) ||
+        report.reportedBy?.some((u) => u.toString() === userId.toString())
+      )
+      if (userRole !== 'admin' && !isOwner) {
+        return res.status(404).json({ message: 'Report not found' })
+      }
+    }
+
     const comment = {
       author: userId,
       authorRole: userRole,
-      text: text.trim(),
+      text: cleanText,
       createdAt: new Date(),
     }
 
@@ -660,7 +780,7 @@ export const addComment = async (req, res) => {
       comment: newComment,
       authorRole: userRole,
       authorName: req.user.name || 'User',
-      message: `New comment on ${report.ticketId} by ${req.user.name || userRole}: "${text.trim().substring(0, 60)}${text.trim().length > 60 ? '...' : ''}"`,
+      message: `New comment on ${report.ticketId} by ${req.user.name || userRole}: "${cleanText.substring(0, 60)}${cleanText.length > 60 ? '...' : ''}"`,
     }
 
     if (userRole === 'citizen') {
@@ -685,8 +805,7 @@ export const addComment = async (req, res) => {
       comment: newComment,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error adding comment' })
+    return sendControllerError(res, error, 'Server error adding comment', 'addComment error:')
   }
 }
 
@@ -725,7 +844,12 @@ export const rateReport = async (req, res) => {
       return res.status(400).json({ message: 'You have already rated this report' })
     }
 
-    report.rating = { score: scoreNum, feedback: feedback || '' }
+    const { value: cleanFeedback, error: fbErr } = validateText(feedback, 'notes', { required: false, label: 'Feedback' })
+    if (fbErr) {
+      return res.status(400).json({ message: fbErr })
+    }
+
+    report.rating = { score: scoreNum, feedback: cleanFeedback }
     await report.save()
 
     res.status(200).json({
@@ -733,8 +857,7 @@ export const rateReport = async (req, res) => {
       rating: report.rating,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error submitting rating' })
+    return sendControllerError(res, error, 'Server error submitting rating', 'submitRating error:')
   }
 }
 
@@ -745,8 +868,9 @@ export const disputeReport = async (req, res) => {
     const { reason } = req.body
     const userId = req.user.userId
 
-    if (!reason || !reason.trim()) {
-      return res.status(400).json({ message: 'Dispute reason is required' })
+    const { value: cleanReason, error: reasonErr } = validateText(reason, 'notes', { required: true, label: 'Dispute reason' })
+    if (reasonErr) {
+      return res.status(400).json({ message: reasonErr })
     }
 
     let report = await Report.findOne({
@@ -773,7 +897,7 @@ export const disputeReport = async (req, res) => {
     }
 
     report.isDisputed = true
-    report.disputeReason = reason.trim()
+    report.disputeReason = cleanReason
     report.status = 'disputed'
     await report.save()
 
@@ -783,8 +907,8 @@ export const disputeReport = async (req, res) => {
       ticketId: report.ticketId,
       category: (await Category.findById(report.category))?.name || 'Civic Issue',
       citizen: report.citizen,
-      disputeReason: reason.trim(),
-      message: `Citizen disputed resolution for ${report.ticketId}: "${reason.trim().substring(0, 60)}${reason.trim().length > 60 ? '...' : ''}"`,
+      disputeReason: cleanReason,
+      message: `Citizen disputed resolution for ${report.ticketId}: "${cleanReason.substring(0, 60)}${cleanReason.length > 60 ? '...' : ''}"`,
     }
     notifyAdmins(report.municipality, 'dispute_created', disputePayload)
 
@@ -794,8 +918,7 @@ export const disputeReport = async (req, res) => {
       isDisputed: report.isDisputed,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error submitting dispute' })
+    return sendControllerError(res, error, 'Server error submitting dispute', 'submitDispute error:')
   }
 }
 
@@ -823,9 +946,10 @@ export const getNearbyReports = async (req, res) => {
     const openReports = await Report.find({
       ...filter,
       status: { $in: ['reported', 'acknowledged', 'in_progress'] },
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
     })
       .populate('category', 'name severityWeight')
-      .select('-citizen -reportedBy -comments -rating -disputeReason')
+      .select('-reportedBy -comments -rating -disputeReason')
       .lean()
 
     const { haversineDistance } = await import('../algorithms/duplicateDetection.js')
@@ -853,12 +977,24 @@ export const getNearbyReports = async (req, res) => {
           upvotes: report.upvotes?.length || 0,
         })
 
+        // Phase 8b: Citizens see only their own report photos; other citizens get null
+        const isOwnReport = isReportPrimaryOwner(report, req.user.userId)
+        const isHidden = Boolean(report.moderation?.photoHidden)
+        let visiblePhoto = null
+        if (!isHidden) {
+          if (req.user.role === 'staff' || req.user.role === 'admin') {
+            visiblePhoto = getDeliveryUrl(report.photoUrl, { role: req.user.role })
+          } else if (isOwnReport) {
+            visiblePhoto = report.photoUrl || null
+          }
+        }
+
         return {
           id: report._id,
           ticketId: report.ticketId,
           category: report.category?.name,
           description: report.description,
-          photoUrl: report.photoUrl,
+          photoUrl: visiblePhoto,
           location: report.location,
           status: report.status,
           upvoteCount: report.upvotes?.length || 0,
@@ -874,8 +1010,7 @@ export const getNearbyReports = async (req, res) => {
       reports: nearbyReports,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching nearby reports' })
+    return sendControllerError(res, error, 'Server error fetching nearby reports', 'getNearbyReports error:')
   }
 }
 
@@ -886,7 +1021,10 @@ export const getMapReports = async (req, res) => {
     const filter = scopeFilter(req)
     const { minLat, minLng, maxLat, maxLng, status, department, category, limit } = req.query
 
-    const query = { ...filter }
+    const query = {
+      ...filter,
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
+    }
 
     // Bounding box filter if supplied
     if (minLat && minLng && maxLat && maxLng) {
@@ -901,7 +1039,7 @@ export const getMapReports = async (req, res) => {
       }
     }
 
-    if (status && status !== 'all') {
+    if (typeof status === 'string' && status && status !== 'all') {
       if (status === 'open') {
         query.status = { $ne: 'resolved' }
       } else {
@@ -909,8 +1047,8 @@ export const getMapReports = async (req, res) => {
       }
     }
 
-    if (department) query.department = department
-    if (category) query.category = category
+    if (typeof department === 'string' && department) query.department = department
+    if (typeof category === 'string' && category) query.category = category
 
     const cap = Math.min(Math.max(parseInt(limit, 10) || 300, 1), 500)
 
@@ -928,8 +1066,7 @@ export const getMapReports = async (req, res) => {
       reports,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching map reports' })
+    return sendControllerError(res, error, 'Server error fetching map reports', 'getMapReports error:')
   }
 }
 
@@ -942,7 +1079,11 @@ export const getAssignedReports = async (req, res) => {
     const { parsePagination, buildPagination } = await import('../utils/pagination.js')
     const { page, limit, skip } = parsePagination(req, { defaultLimit: 20, maxLimit: 100 })
 
-    const queryFilter = { ...filter, assignedTo: staffId }
+    const queryFilter = {
+      ...filter,
+      assignedTo: staffId,
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
+    }
     const [rawReports, total] = await Promise.all([
       Report.find(queryFilter)
         .populate('category', 'name severityWeight')
@@ -956,7 +1097,7 @@ export const getAssignedReports = async (req, res) => {
       Report.countDocuments(queryFilter),
     ])
 
-    const reportsWithPriority = rawReports.map((r) => {
+    const deptReportsWithPriority = rawReports.map((r) => {
       const daysOpen = calculateDaysOpen(r.createdAt)
       const severityWeight = r.category?.severityWeight || 1
       r.priorityScore = calculatePriorityScore({
@@ -965,16 +1106,15 @@ export const getAssignedReports = async (req, res) => {
         daysOpen,
         upvotes: r.upvotes?.length || 0,
       })
-      return r
+      return presentReportForRole(r, { role: 'staff', userId: req.user.userId })
     })
 
     res.status(200).json({
-      reports: reportsWithPriority,
+      reports: deptReportsWithPriority,
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching assigned reports' })
+    return sendControllerError(res, error, 'Server error fetching assigned reports', 'getAssignedReports error:')
   }
 }
 
@@ -991,7 +1131,11 @@ export const getDepartmentReports = async (req, res) => {
     const { parsePagination, buildPagination } = await import('../utils/pagination.js')
     const { page, limit, skip } = parsePagination(req, { defaultLimit: 20, maxLimit: 100 })
 
-    const queryFilter = { ...filter, department: staff.department }
+    const queryFilter = {
+      ...filter,
+      department: staff.department,
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
+    }
     const [rawReports, total] = await Promise.all([
       Report.find(queryFilter)
         .populate('category', 'name severityWeight')
@@ -1005,7 +1149,7 @@ export const getDepartmentReports = async (req, res) => {
       Report.countDocuments(queryFilter),
     ])
 
-    const reportsWithPriority = rawReports.map((r) => {
+    const deptReportsWithPriority = rawReports.map((r) => {
       const daysOpen = calculateDaysOpen(r.createdAt)
       const severityWeight = r.category?.severityWeight || 1
       r.priorityScore = calculatePriorityScore({
@@ -1014,16 +1158,15 @@ export const getDepartmentReports = async (req, res) => {
         daysOpen,
         upvotes: r.upvotes?.length || 0,
       })
-      return r
+      return presentReportForRole(r, { role: 'staff', userId: req.user.userId })
     })
 
     res.status(200).json({
-      reports: reportsWithPriority,
+      reports: deptReportsWithPriority,
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching department reports' })
+    return sendControllerError(res, error, 'Server error fetching department reports', 'getDepartmentReports error:')
   }
 }
 
@@ -1042,6 +1185,10 @@ export const updateStatus = async (req, res) => {
     }
 
     const report = await findInScope(Report, req, id, { path: 'category', select: 'severityWeight' })
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(404).json({ message: 'Report not found' })
+    }
 
     const staff = await findInScope(User, req, staffId)
     if (!staff || !staff.department || !report.department || staff.department.toString() !== report.department.toString()) {
@@ -1062,35 +1209,37 @@ export const updateStatus = async (req, res) => {
       })
     }
 
+    let cleanResolutionNote = ''
     if (status === 'resolved') {
-      if (!resolutionNote || !resolutionNote.trim()) {
-        return res.status(400).json({ message: 'A resolution note is required when marking a report as resolved' })
+      const { value, error: noteErr } = validateText(resolutionNote, 'notes', {
+        required: true,
+        label: 'Resolution note',
+      })
+      if (noteErr) {
+        return res.status(400).json({ message: 'A resolution note is required when marking a report as resolved (max 1000 chars)' })
       }
+      cleanResolutionNote = value
 
       if (!req.file) {
         return res.status(400).json({ message: 'An after-photo is required when marking a report as resolved' })
       }
 
       try {
-        const file = await toFile(req.file.buffer, req.file.originalname, {
-          type: req.file.mimetype,
+        const uploaded = await uploadPhoto(req.file.buffer, {
+          filename: `resolution-${Date.now()}-${req.file.originalname}`,
+          mimetype: req.file.mimetype,
+          folder: 'nivaran/resolutions',
         })
-        const uploadResponse = await imagekit.files.upload({
-          file,
-          fileName: `resolution-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
-          useUniqueFileName: true,
-          folder: '/nivaran/resolutions',
-        })
-        if (!uploadResponse || !uploadResponse.url) {
-          throw new Error('ImageKit upload did not return a URL')
+        if (!uploaded || !uploaded.url) {
+          throw new Error('Storage adapter did not return a URL')
         }
-        report.resolutionPhotoUrl = uploadResponse.url
+        report.resolutionPhotoUrl = uploaded.url
       } catch (uploadError) {
-        console.error('Resolution photo upload error:', uploadError)
+        emitLog('error', 'Resolution photo upload error:', redactError(uploadError))
         return res.status(500).json({ message: 'Failed to upload resolution photo' })
       }
 
-      report.resolutionNote = resolutionNote.trim()
+      report.resolutionNote = cleanResolutionNote
       report.resolvedAt = new Date()
     } else {
       report.resolvedAt = null
@@ -1142,14 +1291,14 @@ export const updateStatus = async (req, res) => {
             category: categoryName,
             resolutionNote: report.resolutionNote,
             reportId: report._id,
-          }).catch((err) => console.error('Error sending resolve email:', err.message))
+          }).catch((err) => emitLog('error', 'Error sending resolve email:', redactError(err)))
         } else {
           sendStatusUpdateEmail(reporter.email, {
             ticketId: report.ticketId,
             status: report.status,
             category: categoryName,
             resolutionNote: report.resolutionNote,
-          }).catch((err) => console.error('Error sending status email:', err.message))
+          }).catch((err) => emitLog('error', 'Error sending status email:', redactError(err)))
         }
       }
     }
@@ -1166,8 +1315,7 @@ export const updateStatus = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error updating report status' })
+    return sendControllerError(res, error, 'Server error updating report status', 'updateReportStatus error:')
   }
 }
 
@@ -1175,16 +1323,17 @@ export const updateStatus = async (req, res) => {
 // If departmentUnresolved is present, surfaces those first
 export const getAllReports = async (req, res) => {
   try {
-    const { status, department, category, escalated, unresolved } = req.query
+    const { status, department, category, escalated, unresolved, moderation, flagged } = req.query
     const filter = scopeFilter(req)
+    const baseScope = { ...filter }
 
-    if (status) {
+    if (typeof status === 'string' && status) {
       filter.status = status
     }
-    if (department) {
+    if (typeof department === 'string' && department) {
       filter.department = department
     }
-    if (category) {
+    if (typeof category === 'string' && category) {
       filter.category = category
     }
     if (escalated === 'true') {
@@ -1198,20 +1347,29 @@ export const getAllReports = async (req, res) => {
       filter.departmentUnresolved = false
     }
 
+    if (flagged === 'true' || moderation === 'flagged') {
+      filter['moderation.state'] = 'flagged'
+    } else if (moderation === 'rejected') {
+      filter['moderation.state'] = 'rejected'
+    } else if (moderation === 'ok') {
+      filter['moderation.state'] = { $nin: ['flagged', 'rejected'] }
+    }
+
     const { parsePagination, buildPagination } = await import('../utils/pagination.js')
     const { page, limit, skip } = parsePagination(req, { defaultLimit: 20, maxLimit: 100 })
 
-    const [rawReports, total] = await Promise.all([
+    const [rawReports, total, flaggedCount] = await Promise.all([
       Report.find(filter)
         .populate('category', 'name severityWeight slaHours departmentKey')
         .populate('department', 'name key agencyType agencyCode isExternal')
-        .populate('citizen', 'name email')
+        .populate('citizen', 'name email moderationStrikes reportingRestrictedUntil')
         .populate('assignedTo', 'name email')
         .sort({ departmentUnresolved: -1, priorityScore: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
       Report.countDocuments(filter),
+      Report.countDocuments({ ...baseScope, 'moderation.state': 'flagged' }),
     ])
 
     const enrichedReports = rawReports.map((r) => {
@@ -1238,16 +1396,16 @@ export const getAllReports = async (req, res) => {
       } else {
         r.handledBy = null
       }
-      return r
+      return presentReportForRole(r, { role: req.user.role, userId: req.user.userId })
     })
 
     res.status(200).json({
       reports: enrichedReports,
+      flaggedCount,
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching reports' })
+    return sendControllerError(res, error, 'Server error fetching reports', 'getMyReports error:')
   }
 }
 
@@ -1260,6 +1418,12 @@ export const assignReport = async (req, res) => {
     const filter = scopeFilter(req)
 
     const report = await findInScope(Report, req, id, 'category department')
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(409).json({
+        message: 'Report must clear moderation review before it can be assigned',
+      })
+    }
 
     if (report.department && report.department.isExternal) {
       const agencyName = report.department.name || report.department.agencyCode || 'external agency'
@@ -1342,11 +1506,10 @@ export const assignReport = async (req, res) => {
 
     res.status(200).json({
       message: `Ticket successfully assigned to ${targetStaff.name}`,
-      report: populated,
+      report: presentReportForRole(populated, { role: req.user.role, userId: req.user.userId }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error assigning report' })
+    return sendControllerError(res, error, 'Server error assigning report', 'assignReport error:')
   }
 }
 
@@ -1357,7 +1520,7 @@ export const getDisputedReports = async (req, res) => {
     const { parsePagination, buildPagination } = await import('../utils/pagination.js')
     const { page, limit, skip } = parsePagination(req, { defaultLimit: 20, maxLimit: 100 })
 
-    const queryFilter = { ...filter, status: 'disputed' }
+    const queryFilter = { ...filter, status: 'disputed', 'moderation.state': { $ne: 'rejected' } }
     const [disputedReports, total] = await Promise.all([
       Report.find(queryFilter)
         .populate('category', 'name severityWeight slaHours')
@@ -1372,12 +1535,11 @@ export const getDisputedReports = async (req, res) => {
     ])
 
     res.status(200).json({
-      reports: disputedReports,
+      reports: disputedReports.map((r) => presentReportForRole(r, { role: req.user.role, userId: req.user.userId })),
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching disputed reports' })
+    return sendControllerError(res, error, 'Server error fetching disputed reports', 'getDisputedReports error:')
   }
 }
 
@@ -1394,7 +1556,18 @@ export const resolveDispute = async (req, res) => {
       })
     }
 
+    const { value: cleanNote, error: noteErr } = validateText(note, 'notes', { required: false, label: 'Note' })
+    if (noteErr) {
+      return res.status(400).json({ message: noteErr })
+    }
+
     const report = await findInScope(Report, req, id, 'category department')
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(409).json({
+        message: 'Report must clear moderation review before dispute resolution',
+      })
+    }
 
     if (report.status !== 'disputed' && !report.isDisputed) {
       return res.status(400).json({ message: 'Report is not currently marked as disputed' })
@@ -1415,7 +1588,7 @@ export const resolveDispute = async (req, res) => {
       report.comments.push({
         author: adminUser.userId,
         authorRole: 'admin',
-        text: `[Admin Dispute Resolution: Reopened] ${note || 'Issue reopened for further work.'}`,
+        text: `[Admin Dispute Resolution: Reopened] ${cleanNote || 'Issue reopened for further work.'}`,
         createdAt: new Date(),
       })
     } else if (action === 'mark_resolved') {
@@ -1428,7 +1601,7 @@ export const resolveDispute = async (req, res) => {
       report.comments.push({
         author: adminUser.userId,
         authorRole: 'admin',
-        text: `[Admin Dispute Resolution: Confirmed Resolved] ${note || 'Admin reviewed dispute and confirmed resolution.'}`,
+        text: `[Admin Dispute Resolution: Confirmed Resolved] ${cleanNote || 'Admin reviewed dispute and confirmed resolution.'}`,
         createdAt: new Date(),
       })
     } else if (action === 'escalate_further') {
@@ -1438,7 +1611,7 @@ export const resolveDispute = async (req, res) => {
       report.comments.push({
         author: adminUser.userId,
         authorRole: 'admin',
-        text: `[Admin Dispute Resolution: Escalated Further] Flagged for executive/higher review. ${note || ''}`.trim(),
+        text: `[Admin Dispute Resolution: Escalated Further] Flagged for executive/higher review. ${cleanNote || ''}`.trim(),
         createdAt: new Date(),
       })
     }
@@ -1451,7 +1624,7 @@ export const resolveDispute = async (req, res) => {
       ticketId: report.ticketId,
       category: report.category?.name || 'Civic Issue',
       action,
-      note: (note || '').trim(),
+      note: cleanNote,
       message: `Admin ${action === 'reassign' ? 'reopened' : action === 'mark_resolved' ? 'confirmed resolution' : 'escalated'} your dispute for ${report.ticketId}`,
     }
     notifyUser(report.citizen, 'dispute_resolved', resolutionPayload)
@@ -1465,11 +1638,10 @@ export const resolveDispute = async (req, res) => {
 
     res.status(200).json({
       message: `Dispute action '${action}' processed successfully`,
-      report: updated,
+      report: presentReportForRole(updated, { role: req.user.role, userId: adminUser.userId }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error processing dispute resolution' })
+    return sendControllerError(res, error, 'Server error processing dispute resolution', 'resolveDispute error:')
   }
 }
 
@@ -1486,11 +1658,20 @@ export const reassignDepartment = async (req, res) => {
       return res.status(400).json({ message: 'Target departmentId is required' })
     }
 
-    if (!reason || typeof reason !== 'string' || reason.trim().length < 5) {
-      return res.status(400).json({ message: 'A valid reason with at least 5 characters is required' })
+    const { value: cleanReason, error: reasonErr } = validateText(reason, 'notes', {
+      required: true,
+      minLength: 5,
+      label: 'Reason',
+    })
+    if (reasonErr) {
+      return res.status(400).json({ message: 'A valid reason with at least 5 characters (max 1000) is required' })
     }
 
     const report = await findInScope(Report, req, id, 'department')
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(409).json({ message: 'Report must clear moderation review before department reassignment' })
+    }
 
     if (report.status === 'resolved' || report.status === 'closed') {
       return res.status(409).json({ message: `Cannot reassign a report with status '${report.status}'` })
@@ -1552,7 +1733,7 @@ export const reassignDepartment = async (req, res) => {
       fromDepartment: oldDeptId,
       toDepartment: targetDept._id,
       byUser: adminUser.userId,
-      reason: reason.trim(),
+      reason: cleanReason,
     })
 
     await report.save()
@@ -1572,7 +1753,7 @@ export const reassignDepartment = async (req, res) => {
         toDepartment: targetDept._id,
         toDepartmentName: targetDept.name,
         assignedTo: report.assignedTo,
-        reason: reason.trim(),
+        reason: cleanReason,
       },
     })
 
@@ -1586,11 +1767,12 @@ export const reassignDepartment = async (req, res) => {
 
     res.status(200).json({
       message: 'Report successfully reassigned to new department',
-      report,
+      report: presentReportForRole(report, { role: req.user.role, userId: adminUser.userId }),
     })
   } catch (error) {
     const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error reassigning department' })
+    const msg = process.env.NODE_ENV === 'production' && status >= 500 ? 'Server error reassigning department' : (error.message || 'Server error reassigning department')
+    res.status(status).json({ message: msg })
   }
 }
 
@@ -1605,15 +1787,29 @@ export const forwardReport = async (req, res) => {
       return res.status(400).json({ message: 'Target agency departmentId is required' })
     }
 
-    if (!note || typeof note !== 'string' || note.trim().length < 5) {
-      return res.status(400).json({ message: 'A forwarding note with at least 5 characters is required' })
+    const { value: cleanNote, error: noteErr } = validateText(note, 'notes', {
+      required: true,
+      minLength: 5,
+      label: 'Forwarding note',
+    })
+    if (noteErr) {
+      return res.status(400).json({ message: 'A forwarding note with at least 5 characters (max 1000) is required' })
     }
 
-    if (agencyReference && typeof agencyReference === 'string' && agencyReference.length > 100) {
+    const { value: cleanRef, error: refErr } = validateText(agencyReference, 'title', {
+      required: false,
+      maxLength: 100,
+      label: 'Agency reference',
+    })
+    if (refErr) {
       return res.status(400).json({ message: 'Agency reference cannot exceed 100 characters' })
     }
 
     const report = await findInScope(Report, req, id, 'department')
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(409).json({ message: 'Report must clear moderation review before forwarding' })
+    }
 
     if (report.status === 'resolved' || report.status === 'closed') {
       return res.status(409).json({ message: `Cannot forward a report with status '${report.status}'` })
@@ -1645,8 +1841,8 @@ export const forwardReport = async (req, res) => {
     report.forwarding = {
       forwardedAt: new Date(),
       forwardedBy: adminUser.userId,
-      agencyReference: agencyReference ? agencyReference.trim() : '',
-      note: note.trim(),
+      agencyReference: cleanRef,
+      note: cleanNote,
     }
 
     report.routingHistory.push({
@@ -1655,7 +1851,7 @@ export const forwardReport = async (req, res) => {
       fromDepartment: oldDeptId,
       toDepartment: targetAgency._id,
       byUser: adminUser.userId,
-      reason: note.trim(),
+      reason: cleanNote,
     })
 
     await report.save()
@@ -1675,7 +1871,7 @@ export const forwardReport = async (req, res) => {
         agencyName: targetAgency.name,
         agencyCode: targetAgency.agencyCode,
         agencyReference: report.forwarding.agencyReference,
-        note: note.trim(),
+        note: cleanNote,
       },
     })
 
@@ -1691,11 +1887,12 @@ export const forwardReport = async (req, res) => {
 
     res.status(200).json({
       message: 'Report successfully forwarded to external agency',
-      report,
+      report: presentReportForRole(report, { role: req.user.role, userId: adminUser.userId }),
     })
   } catch (error) {
     const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error forwarding report' })
+    const msg = process.env.NODE_ENV === 'production' && status >= 500 ? 'Server error forwarding report' : (error.message || 'Server error forwarding report')
+    res.status(status).json({ message: msg })
   }
 }
 
@@ -1713,11 +1910,20 @@ export const updateExternalStatus = async (req, res) => {
       })
     }
 
-    if (!note || typeof note !== 'string' || note.trim().length < 10) {
-      return res.status(400).json({ message: 'A note of at least 10 characters is required' })
+    const { value: cleanNote, error: noteErr } = validateText(note, 'notes', {
+      required: true,
+      minLength: 10,
+      label: 'Note',
+    })
+    if (noteErr) {
+      return res.status(400).json({ message: 'A note of at least 10 characters (max 1000) is required' })
     }
 
     const report = await findInScope(Report, req, id, 'department')
+
+    if (report.moderation?.state === 'flagged' || report.moderation?.state === 'rejected') {
+      return res.status(409).json({ message: 'Report must clear moderation review before updating status' })
+    }
 
     if (report.status === 'resolved' || report.status === 'closed') {
       return res.status(409).json({ message: `Cannot update external status for report with status '${report.status}'` })
@@ -1735,7 +1941,7 @@ export const updateExternalStatus = async (req, res) => {
     report.comments.push({
       author: adminUser.userId,
       authorRole: 'admin',
-      text: `[External Agency Status Update: ${status}] ${note.trim()}`,
+      text: `[External Agency Status Update: ${status}] ${cleanNote}`,
       createdAt: new Date(),
     })
 
@@ -1769,11 +1975,12 @@ export const updateExternalStatus = async (req, res) => {
 
     res.status(200).json({
       message: `External ticket status updated to '${status}' successfully`,
-      report,
+      report: presentReportForRole(report, { role: req.user.role, userId: adminUser.userId }),
     })
   } catch (error) {
     const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error updating external report status' })
+    const msg = process.env.NODE_ENV === 'production' && status >= 500 ? 'Server error updating external report status' : (error.message || 'Server error updating external report status')
+    res.status(status).json({ message: msg })
   }
 }
 

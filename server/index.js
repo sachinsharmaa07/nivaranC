@@ -17,6 +17,9 @@ import adminCategoryConfigRoutes from './routes/adminCategoryConfigRoutes.js'
 import adminDepartmentRoutes from './routes/adminDepartmentRoutes.js'
 import setupStatusRoutes from './routes/setupStatusRoutes.js'
 import cityRequestRoutes from './routes/cityRequestRoutes.js'
+import adminModerationRoutes from './routes/adminModerationRoutes.js'
+import legalRoutes from './routes/legalRoutes.js'
+import meRoutes from './routes/meRoutes.js'
 import { initSlaCron } from './services/slaCron.js'
 import { seedCivicDefaults } from './utils/seedCivicDefaults.js'
 import path from 'path'
@@ -30,13 +33,20 @@ const __dirname = dirname(__filename)
 
 import helmet from 'helmet'
 import compression from 'compression'
+import mongoSanitize from 'express-mongo-sanitize'
+import hpp from 'hpp'
 import mongoose from 'mongoose'
-import { authLimiter, generalLimiter } from './middleware/rateLimiters.js'
+import { globalLimiter } from './middleware/rateLimits.js'
+import { createRequestLogger, emitLog, redactError } from './utils/redact.js'
 
 const app = express()
 
-// Trust first proxy (Render / Cloudflare / reverse proxy)
-app.set('trust proxy', 1)
+// Trust proxy behind reverse proxy (AWS Nginx): 1 in production, off in dev, overridable by TRUST_PROXY
+const _tpRaw = process.env.TRUST_PROXY
+const _trustProxy = _tpRaw !== undefined && _tpRaw !== ''
+  ? (_tpRaw === '0' || _tpRaw === 'false' ? false : (_tpRaw === 'true' ? 1 : (parseInt(_tpRaw, 10) || 1)))
+  : (process.env.NODE_ENV === 'production' ? 1 : false)
+app.set('trust proxy', _trustProxy)
 
 // HTTP compression
 app.use(compression())
@@ -72,12 +82,27 @@ app.use(
   })
 )
 
-// JSON parser with 10mb body limit (bounded against denial-of-service)
+// JSON & URL-encoded body parsers with 10mb body limit (bounded against denial-of-service)
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 
-// General rate limiter across all /api endpoints
-app.use('/api', generalLimiter)
+// Phase 8a: Request hardening (must run AFTER body parsers so req.body and req.query are sanitized)
+app.use(mongoSanitize())
+app.use(hpp())
+
+// Phase 8b: Redacted HTTP request logger (never logs body, Authorization, OTP, password, token, or raw email)
+app.use(createRequestLogger())
+
+// Health check route (never rate-limited)
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok' })
+})
+
+// Static assets (never rate-limited)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
+
+// General rate limiter across remaining /api endpoints
+app.use('/api', globalLimiter)
 
 // Cache-Control headers for static & public catalog/transparency endpoints only (max-age=60, stale-while-revalidate=120)
 app.use(['/api/public', '/api/municipalities'], (req, res, next) => {
@@ -86,9 +111,6 @@ app.use(['/api/public', '/api/municipalities'], (req, res, next) => {
   }
   next()
 })
-
-// Serve static files from uploads directory
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 
 // Routes
 app.use('/api/auth', authRoutes)
@@ -103,18 +125,35 @@ app.use('/api/superadmin', superadminRoutes)
 app.use('/api/admin/category-settings', adminCategoryConfigRoutes)
 app.use('/api/admin/departments', adminDepartmentRoutes)
 app.use('/api/admin/setup-status', setupStatusRoutes)
+app.use('/api/admin/moderation', adminModerationRoutes)
 app.use('/api/city-requests', cityRequestRoutes)
-
-// Health check route
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok' })
-})
+app.use('/api/legal', legalRoutes)
+app.use('/api/me', meRoutes)
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error(err.stack || err.message)
-  const status = err.statusCode || 500
-  res.status(status).json({ message: err.message || 'Something went wrong!' })
+  const safeErr = redactError(err)
+  emitLog('error', `[HTTP Error] ${req.method} ${req.originalUrl}`, safeErr)
+
+  let status = err.statusCode || 500
+  let message = err.message || 'Something went wrong!'
+
+  if (err.name === 'MulterError') {
+    status = 400
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      message = 'Uploaded file is too large. Maximum size is 5 MB.'
+    } else if (err.code === 'LIMIT_FILE_COUNT') {
+      message = 'Too many files uploaded. Maximum 1 file is allowed.'
+    } else {
+      message = err.message || 'Invalid file upload'
+    }
+  }
+
+  if (process.env.NODE_ENV === 'production' && status >= 500) {
+    message = 'Internal server error'
+  }
+
+  res.status(status).json({ message })
 })
 
 const PORT = process.env.PORT || 5000

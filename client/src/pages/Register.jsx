@@ -143,6 +143,8 @@ export default function Register() {
     designation: '',
     consentSms: true,
     declareJurisdiction: true,
+    acceptTerms: false,
+    ageConfirmed: false,
   })
 
   // OTP state (for Citizen step 2 inline)
@@ -232,6 +234,8 @@ export default function Register() {
     if (!rawPhone) return setError('Mobile phone number is mandatory.')
     if (!/^[0-9]{10}$/.test(rawPhone)) return setError('Please enter a valid 10-digit Indian mobile number.')
     if (formData.password.length < 6) return setError('Password must be at least 6 characters.')
+    if (!formData.acceptTerms) return setError('You must agree to the Privacy Policy and Terms of Use.')
+    if (!formData.ageConfirmed) return setError('You must confirm that you are 18 years or older.')
 
     if (role === 'staff') {
       // Staff moves to step 2 (Muni & Dept) inside form
@@ -249,6 +253,8 @@ export default function Register() {
         password: formData.password,
         phone: formattedPhone,
         role: 'citizen',
+        acceptTerms: formData.acceptTerms,
+        ageConfirmed: formData.ageConfirmed,
       })
       // Success: move to Step 2 (OTP)
       setStep(2)
@@ -425,6 +431,8 @@ export default function Register() {
         department: formData.department,
         employeeId: formData.employeeId.trim(),
         designation: formData.designation.trim() || 'Staff Officer',
+        acceptTerms: formData.acceptTerms,
+        ageConfirmed: formData.ageConfirmed,
       }
 
       await api.post('/api/auth/register', payload)
@@ -691,6 +699,47 @@ export default function Register() {
                       </div>
                     )}
                   </Field>
+
+                  {/* Phase 8c: Mandatory Privacy/Terms consent & 18+ age confirmation */}
+                  <div className="space-y-2 pt-1">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="acceptTerms"
+                        checked={formData.acceptTerms}
+                        onChange={handleChange}
+                        required
+                        className="mt-0.5 rounded flex-shrink-0"
+                        style={{ accentColor: '#E65100' }}
+                      />
+                      <span className="text-[11px] text-slate-600 leading-relaxed">
+                        I agree to the{' '}
+                        <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#E65100] underline">
+                          Privacy Policy
+                        </Link>{' '}
+                        and{' '}
+                        <Link to="/terms" target="_blank" rel="noopener noreferrer" className="font-bold text-[#E65100] underline">
+                          Terms of Use
+                        </Link>
+                        .
+                      </span>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="ageConfirmed"
+                        checked={formData.ageConfirmed}
+                        onChange={handleChange}
+                        required
+                        className="mt-0.5 rounded flex-shrink-0"
+                        style={{ accentColor: '#E65100' }}
+                      />
+                      <span className="text-[11px] text-slate-600 leading-relaxed">
+                        I am <strong>18 years or older</strong>.
+                      </span>
+                    </label>
+                  </div>
 
                   <button type="submit" disabled={loading}
                     className="w-full py-3.5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] mt-2 disabled:opacity-60"
@@ -980,13 +1029,22 @@ export default function Register() {
                 </form>
               )}
 
-              {/* Footer Login Link */}
-              <p className="text-center text-xs text-gray-400 mt-5 pt-4 border-t border-slate-100">
-                Already registered with Nivaran?{' '}
-                <Link to="/login" className="font-black text-[#E65100] hover:underline">
-                  Sign in here →
-                </Link>
-              </p>
+              {/* Footer Login & Legal Links */}
+              <div className="text-center text-xs text-gray-400 mt-5 pt-4 border-t border-slate-100 space-y-2">
+                <p>
+                  Already registered with Nivaran?{' '}
+                  <Link to="/login" className="font-black text-[#E65100] hover:underline">
+                    Sign in here →
+                  </Link>
+                </p>
+                <p className="text-[11px] flex items-center justify-center gap-3 flex-wrap">
+                  <Link to="/privacy" className="hover:text-slate-600 underline">Privacy Policy</Link>
+                  <span>·</span>
+                  <Link to="/terms" className="hover:text-slate-600 underline">Terms of Use</Link>
+                  <span>·</span>
+                  <Link to="/grievance" className="hover:text-slate-600 underline">Grievance Officer</Link>
+                </p>
+              </div>
             </div>
           </div>
         </motion.div>

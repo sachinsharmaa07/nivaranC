@@ -30,6 +30,9 @@ const suites = [
   { name: 'test:cities', file: 'tests/cities.test.js' },
   { name: 'test:crosscity', file: 'tests/crossCityReport.test.js' },
   { name: 'test:scale', file: 'tests/scale.test.js' },
+  { name: 'test:abuse', file: 'tests/abuse.test.js' },
+  { name: 'test:photos', file: 'tests/photos.test.js' },
+  { name: 'test:privacy', file: 'tests/privacy.test.js' },
 ]
 
 function runStep(suite) {

@@ -53,6 +53,13 @@ let passed = 0
 let failed = 0
 
 const test = async (num, name, fn) => {
+  const prevGap = process.env.REPORT_MIN_GAP_SECONDS
+  const prevDaily = process.env.REPORT_DAILY_LIMIT
+  const prevBurst = process.env.SPAM_BURST_MAX
+  process.env.REPORT_MIN_GAP_SECONDS = '0'
+  process.env.REPORT_DAILY_LIMIT = '100'
+  process.env.SPAM_BURST_MAX = '100'
+
   try {
     await fn()
     passed++
@@ -129,6 +136,13 @@ async function runTests() {
 
   await connectTestDB()
   await startServer()
+
+  const prevGap = process.env.REPORT_MIN_GAP_SECONDS
+  const prevDaily = process.env.REPORT_DAILY_LIMIT
+  const prevBurst = process.env.SPAM_BURST_MAX
+  process.env.REPORT_MIN_GAP_SECONDS = '0'
+  process.env.REPORT_DAILY_LIMIT = '100'
+  process.env.SPAM_BURST_MAX = '100'
 
   try {
     // ── Setup & Fetch Seed Municipalities ────────────────────────────────────
@@ -638,6 +652,9 @@ async function runTests() {
       if ('routedBy' in rObj) throw new Error('routedBy exposed to citizen')
     })
   } finally {
+    if (prevGap === undefined) delete process.env.REPORT_MIN_GAP_SECONDS; else process.env.REPORT_MIN_GAP_SECONDS = prevGap
+    if (prevDaily === undefined) delete process.env.REPORT_DAILY_LIMIT; else process.env.REPORT_DAILY_LIMIT = prevDaily
+    if (prevBurst === undefined) delete process.env.SPAM_BURST_MAX; else process.env.SPAM_BURST_MAX = prevBurst
     console.log('\n🧹 Cleaning up test fixtures…')
     await stopServer()
     await disconnectTestDB()

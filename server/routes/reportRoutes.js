@@ -21,9 +21,11 @@ import {
   forwardReport,
   updateExternalStatus,
 } from '../controllers/reportController.js'
-import { auth } from '../middleware/auth.js'
+import { auth, restrictionCheck } from '../middleware/auth.js'
 import { roleCheck } from '../middleware/roleCheck.js'
 import upload from '../middleware/upload.js'
+import { verifyUploadedImage } from '../utils/imageSafety.js'
+import { reportCreateLimiter, commentCreateLimiter, uploadLimiter } from '../middleware/rateLimits.js'
 
 const router = express.Router()
 
@@ -58,18 +60,22 @@ router.post(
   '/',
   auth,
   roleCheck('citizen'),
+  restrictionCheck,
   upload.single('photo'),
+  verifyUploadedImage,
+  reportCreateLimiter,
+  uploadLimiter,
   submitReport
 )
 
 // Join an existing report as duplicate (citizen only)
-router.post('/:id/join', auth, roleCheck('citizen'), joinReport)
+router.post('/:id/join', auth, roleCheck('citizen'), restrictionCheck, joinReport)
 
 // Upvote a report (citizen only)
 router.post('/:id/upvote', auth, roleCheck('citizen'), upvoteReport)
 
 // Add a comment (any logged-in role)
-router.post('/:id/comments', auth, addComment)
+router.post('/:id/comments', auth, restrictionCheck, commentCreateLimiter, addComment)
 
 // Rate a resolved report (citizen only)
 router.post('/:id/rate', auth, roleCheck('citizen'), rateReport)
@@ -98,7 +104,10 @@ router.patch(
   '/:id/status',
   auth,
   roleCheck('staff'),
+  restrictionCheck,
   upload.single('resolutionPhoto'),
+  verifyUploadedImage,
+  uploadLimiter,
   updateStatus
 )
 

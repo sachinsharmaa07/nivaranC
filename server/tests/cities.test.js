@@ -23,7 +23,7 @@
  * 10. All earlier suites still pass.
  */
 
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent, testConsentRegisterFields } from './helpers/testDb.js'
 import http from 'http'
 import express from 'express'
 import cors from 'cors'
@@ -367,6 +367,7 @@ async function run() {
         password: 'Password123!',
         role: 'citizen',
         municipality: amritsar._id,
+        ...testConsentRegisterFields(),
       })
       if (resRegNotLive.status !== 403) {
         throw new Error(`Expected 403 for registration in not-live city, got ${resRegNotLive.status}: ${JSON.stringify(resRegNotLive.body)}`)
@@ -386,6 +387,7 @@ async function run() {
         department: amritsarDept._id,
         employeeId: `EMP-NOTLIVE-${RUN_ID}`,
         designation: 'Officer',
+        ...testConsentRegisterFields(),
       })
       if (resStaffNotLive.status !== 403) {
         throw new Error(`Expected 403 for staff registration in not-live city, got ${resStaffNotLive.status}`)
@@ -398,6 +400,7 @@ async function run() {
         password: 'Password123!',
         role: 'citizen',
         municipality: jalandhar._id,
+        ...testConsentRegisterFields(),
       })
       if (resRegLive.status !== 201) {
         throw new Error(`Expected 201 for registration in live city, got ${resRegLive.status}: ${JSON.stringify(resRegLive.body)}`)
@@ -406,7 +409,7 @@ async function run() {
       createdUserIds.push(registeredUser._id)
 
       // 4. Report creation: User belonging to not-live city -> 403
-      const userOfNotLive = await User.create({
+      const userOfNotLive = await User.create(withConsent({
         name: 'Old User In Inactive City',
         email: `olduser_${RUN_ID}@test.com`,
         role: 'citizen',
@@ -414,7 +417,7 @@ async function run() {
         isActive: true,
         isVerified: true,
         passwordHash: await bcrypt.hash('Password123!', 10),
-      })
+      }))
       createdUserIds.push(userOfNotLive._id)
       const tokenNotLive = generateTestToken(userOfNotLive)
 
@@ -436,14 +439,14 @@ async function run() {
     // -------------------------------------------------------------------------
     await test(5, 'Bring a catalog city live: activate -> invite admin -> set password -> isLive is true', async () => {
       // Create a superadmin token
-      const superAdminUser = await User.create({
+      const superAdminUser = await User.create(withConsent({
         name: 'Platform SuperAdmin',
         email: `sa_${RUN_ID}@nivaran.gov`,
         role: 'superadmin',
         isActive: true,
         isVerified: true,
         passwordHash: await bcrypt.hash('Password123!', 10),
-      })
+      }))
       createdUserIds.push(superAdminUser._id)
       const saToken = generateTestToken(superAdminUser)
 
@@ -589,20 +592,20 @@ async function run() {
     // Test 7: Super Admin city-request management & role guards
     // -------------------------------------------------------------------------
     await test(7, 'Super Admin city-requests: list, update status, audit log; 401/403 guards', async () => {
-      const saUser = await User.create({
+      const saUser = await User.create(withConsent({
         name: 'Waitlist SA',
         email: `sa_waitlist_${RUN_ID}@nivaran.gov`,
         role: 'superadmin',
         isActive: true,
         isVerified: true,
         passwordHash: await bcrypt.hash('Password123!', 10),
-      })
+      }))
       createdUserIds.push(saUser._id)
       const saToken = generateTestToken(saUser)
 
       const jalandharMuni = await Municipality.findOne({ name: 'Jalandhar' })
 
-      const cityAdminUser = await User.create({
+      const cityAdminUser = await User.create(withConsent({
         name: 'City Admin',
         email: `ca_waitlist_${RUN_ID}@nivaran.gov`,
         role: 'admin',
@@ -610,7 +613,7 @@ async function run() {
         isActive: true,
         isVerified: true,
         passwordHash: await bcrypt.hash('Password123!', 10),
-      })
+      }))
       createdUserIds.push(cityAdminUser._id)
       const caToken = generateTestToken(cityAdminUser)
 
@@ -748,14 +751,14 @@ async function run() {
     // Test 10: All earlier features / endpoints stability verification
     // -------------------------------------------------------------------------
     await test(10, 'Platform integrity: superadmin overview and audit logs reflect state cleanly', async () => {
-      const saUser = await User.create({
+      const saUser = await User.create(withConsent({
         name: 'Integrity SA',
         email: `sa_int_${RUN_ID}@nivaran.gov`,
         role: 'superadmin',
         isActive: true,
         isVerified: true,
         passwordHash: await bcrypt.hash('Password123!', 10),
-      })
+      }))
       createdUserIds.push(saUser._id)
       const saToken = generateTestToken(saUser)
 

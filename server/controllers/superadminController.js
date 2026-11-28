@@ -31,8 +31,9 @@ import AuditLog from '../models/AuditLog.js'
 import Report from '../models/Report.js'
 import CityRequest from '../models/CityRequest.js'
 import CivicUpdate from '../models/CivicUpdate.js'
-import imagekit from '../config/imagekit.js'
-import { toFile } from '@imagekit/nodejs'
+import { uploadPhoto } from '../services/photoStorage.js'
+import { maskEmail, emitLog, redactError, sendControllerError } from '../utils/redact.js'
+import { getGrievanceOfficerConfig } from '../constants/legal.js'
 import { createDefaultDepartments, seedAgenciesForCity } from '../utils/departments.js'
 import { getCityStatus, getBulkCityStatus } from '../utils/cityStatus.js'
 import {
@@ -59,7 +60,7 @@ const audit = async (actor, action, opts = {}) => {
       ip: opts.ip || null,
     })
   } catch (err) {
-    console.error('[AuditLog] Failed to write audit entry:', err.message)
+    emitLog('error', '[AuditLog] Failed to write audit entry:', redactError(err))
   }
 }
 
@@ -602,12 +603,52 @@ export const listAuditLog = async (req, res) => {
     ])
 
     res.json({
-      data: logs,
+      data: logs.map((l) => ({
+        ...l,
+        actorEmail: l.actorEmail ? maskEmail(l.actorEmail) : l.actorEmail,
+        targetUser: l.targetUser && typeof l.targetUser === 'object'
+          ? {
+              _id: l.targetUser._id,
+              name: l.targetUser.name,
+              ...(l.targetUser.email ? { email: maskEmail(l.targetUser.email) } : {}),
+            }
+          : l.targetUser,
+      })),
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
     })
   } catch (err) {
     console.error('listAuditLog error:', err)
     res.status(500).json({ message: 'Server error listing audit log' })
+  }
+}
+
+/** Build platform-wide setup checklist for Super Admin (e.g. grievance officer readiness) */
+export function buildSuperAdminSetupStatus() {
+  const officer = getGrievanceOfficerConfig()
+  const warnings = []
+
+  if (!officer.configured) {
+    warnings.push({
+      key: 'grievance_officer',
+      level: 'warning',
+      title: 'Grievance Officer not configured',
+      message: 'Set GRIEVANCE_OFFICER_NAME, GRIEVANCE_OFFICER_EMAIL, and GRIEVANCE_OFFICER_ADDRESS so the public /grievance page does not display "Not configured".',
+      link: '/grievance',
+    })
+  }
+
+  return {
+    grievanceOfficerConfigured: officer.configured,
+    warnings,
+    ready: warnings.length === 0,
+  }
+}
+
+export const getSuperAdminSetupStatus = async (req, res) => {
+  try {
+    return res.status(200).json(buildSuperAdminSetupStatus())
+  } catch (err) {
+    return sendControllerError(res, err, 'Server error retrieving platform setup status', 'getSuperAdminSetupStatus error:')
   }
 }
 
@@ -731,6 +772,7 @@ export const getOverview = async (req, res) => {
         reportsByStatus,
       },
       perCity: perCityTable,
+      setupStatus: buildSuperAdminSetupStatus(),
     })
   } catch (err) {
     console.error('getOverview error:', err)
@@ -1108,11 +1150,11 @@ export const getCityRequesters = async (req, res) => {
 
     const requesters = (cityRequest.requesters || []).map((r) => {
       const u = r.user || {}
+      const rawEmail = u.email || r.userEmail || ''
       return {
         id: u._id || r._id,
         name: u.name || r.userName || 'Anonymous Citizen',
-        email: u.email || r.userEmail || (r.emailHash ? `[Hashed: ${r.emailHash.substring(0, 10)}...]` : 'N/A'),
-        phone: u.phone || r.userPhone || 'N/A',
+        email: rawEmail ? maskEmail(rawEmail) : (r.emailHash ? `[Hashed: ${r.emailHash.substring(0, 10)}...]` : 'N/A'),
         isVerified: u.isVerified !== undefined ? u.isVerified : Boolean(r.user),
         requestedAt: r.at || cityRequest.createdAt,
       }
@@ -1160,21 +1202,19 @@ export const createCivicUpdate = async (req, res) => {
     // Handle uploaded file if present
     if (req.file) {
       try {
-        const file = await toFile(req.file.buffer, req.file.originalname, {
-          type: req.file.mimetype,
+        const uploaded = await uploadPhoto(req.file.buffer, {
+          filename: `atelier-${Date.now()}-${req.file.originalname}`,
+          mimetype: req.file.mimetype,
+          folder: 'nivaran/updates',
         })
-        const uploadResponse = await imagekit.files.upload({
-          file,
-          fileName: `atelier-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
-          useUniqueFileName: true,
-          folder: '/nivaran/updates',
-        })
-        if (uploadResponse && uploadResponse.url) {
-          finalImageUrl = uploadResponse.url
+        if (uploaded && uploaded.url) {
+          finalImageUrl = uploaded.url
         }
       } catch (uploadError) {
-        console.error('ImageKit upload error in createCivicUpdate:', uploadError)
-        return res.status(500).json({ message: `ImageKit upload failed: ${uploadError.message || 'Unknown error'}` })
+        emitLog('error', 'Storage upload error in createCivicUpdate:', redactError(uploadError))
+        return res.status(500).json({
+          message: process.env.NODE_ENV === 'production' ? 'Failed to upload image' : 'Image upload failed',
+        })
       }
     }
 
@@ -1205,8 +1245,7 @@ export const createCivicUpdate = async (req, res) => {
       data: newUpdate,
     })
   } catch (err) {
-    console.error('createCivicUpdate error:', err)
-    res.status(500).json({ message: err.message || 'Server error creating civic update' })
+    return sendControllerError(res, err, 'Server error creating civic update', 'createCivicUpdate error:')
   }
 }
 
@@ -1228,21 +1267,19 @@ export const updateCivicUpdate = async (req, res) => {
 
     if (req.file) {
       try {
-        const file = await toFile(req.file.buffer, req.file.originalname, {
-          type: req.file.mimetype,
+        const uploaded = await uploadPhoto(req.file.buffer, {
+          filename: `atelier-${Date.now()}-${req.file.originalname}`,
+          mimetype: req.file.mimetype,
+          folder: 'nivaran/updates',
         })
-        const uploadResponse = await imagekit.files.upload({
-          file,
-          fileName: `atelier-${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
-          useUniqueFileName: true,
-          folder: '/nivaran/updates',
-        })
-        if (uploadResponse && uploadResponse.url) {
-          finalImageUrl = uploadResponse.url
+        if (uploaded && uploaded.url) {
+          finalImageUrl = uploaded.url
         }
       } catch (uploadError) {
-        console.error('ImageKit upload error in updateCivicUpdate:', uploadError)
-        return res.status(500).json({ message: `ImageKit upload failed: ${uploadError.message || 'Unknown error'}` })
+        emitLog('error', 'Storage upload error in updateCivicUpdate:', redactError(uploadError))
+        return res.status(500).json({
+          message: process.env.NODE_ENV === 'production' ? 'Failed to upload image' : 'Image upload failed',
+        })
       }
     }
 

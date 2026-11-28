@@ -22,7 +22,7 @@
  *     - Category write endpoints (POST /api/categories, PATCH /api/categories/:id) return 403 to city admin.
  */
 
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent } from './helpers/testDb.js'
 import http from 'http'
 import express from 'express'
 import cors from 'cors'
@@ -166,7 +166,7 @@ const run = async () => {
   const passwordHash = await bcrypt.hash('Test@123', 10)
 
   // 1. Jalandhar Admin
-  const jalAdmin = await User.create({
+  const jalAdmin = await User.create(withConsent({
     name: 'Jal Admin',
     email: `deptadmin_test_jal_admin_${TEST_TIMESTAMP}@nivaran.gov`,
     passwordHash,
@@ -174,7 +174,7 @@ const run = async () => {
     municipality: jalMuni._id,
     isVerified: true,
     isActive: true,
-  })
+  }))
   createdUserIds.push(jalAdmin._id)
   jalAdminToken = jwt.sign(
     { userId: jalAdmin._id, role: 'admin', municipality: jalMuni._id, tokenVersion: 0 },
@@ -182,7 +182,7 @@ const run = async () => {
   )
 
   // 2. Phagwara Admin
-  const phagAdmin = await User.create({
+  const phagAdmin = await User.create(withConsent({
     name: 'Phag Admin',
     email: `deptadmin_test_phag_admin_${TEST_TIMESTAMP}@nivaran.gov`,
     passwordHash,
@@ -190,7 +190,7 @@ const run = async () => {
     municipality: phagMuni._id,
     isVerified: true,
     isActive: true,
-  })
+  }))
   createdUserIds.push(phagAdmin._id)
   phagAdminToken = jwt.sign(
     { userId: phagAdmin._id, role: 'admin', municipality: phagMuni._id, tokenVersion: 0 },
@@ -198,7 +198,7 @@ const run = async () => {
   )
 
   // 3. Citizen
-  const citizen = await User.create({
+  const citizen = await User.create(withConsent({
     name: 'Citizen Test',
     email: `deptadmin_test_cit_${TEST_TIMESTAMP}@example.com`,
     passwordHash,
@@ -206,7 +206,7 @@ const run = async () => {
     municipality: jalMuni._id,
     isVerified: true,
     isActive: true,
-  })
+  }))
   createdUserIds.push(citizen._id)
   citizenToken = jwt.sign(
     { userId: citizen._id, role: 'citizen', municipality: jalMuni._id, tokenVersion: 0 },
@@ -215,7 +215,7 @@ const run = async () => {
 
   // 4. Staff
   const roadsDept = await Department.findOne({ municipality: jalMuni._id, key: 'roads' })
-  const staff = await User.create({
+  const staff = await User.create(withConsent({
     name: 'Staff Test',
     email: `deptadmin_test_staff_${TEST_TIMESTAMP}@nivaran.gov`,
     passwordHash,
@@ -225,7 +225,7 @@ const run = async () => {
     isVerified: true,
     isActive: true,
     applicationStatus: 'approved',
-  })
+  }))
   createdUserIds.push(staff._id)
   staffToken = jwt.sign(
     { userId: staff._id, role: 'staff', municipality: jalMuni._id, department: roadsDept._id, tokenVersion: 0 },
@@ -233,14 +233,14 @@ const run = async () => {
   )
 
   // 5. Super Admin
-  const superadmin = await User.create({
+  const superadmin = await User.create(withConsent({
     name: 'Super Admin Test',
     email: `deptadmin_test_super_${TEST_TIMESTAMP}@nivaran.gov`,
     passwordHash,
     role: 'superadmin',
     isVerified: true,
     isActive: true,
-  })
+  }))
   createdUserIds.push(superadmin._id)
   superadminToken = jwt.sign(
     { userId: superadmin._id, role: 'superadmin', tokenVersion: 0 },

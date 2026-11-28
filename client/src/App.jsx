@@ -17,6 +17,9 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 const VerifyOTP = lazy(() => import('./pages/VerifyOTP'))
 const SetPassword = lazy(() => import('./pages/SetPassword'))
 const PublicTransparency = lazy(() => import('./pages/PublicTransparency'))
+const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy'))
+const TermsOfUse = lazy(() => import('./pages/legal/TermsOfUse'))
+const GrievanceRedressal = lazy(() => import('./pages/legal/GrievanceRedressal'))
 
 // Citizen Pages
 const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'))
@@ -25,6 +28,7 @@ const ReportIssue = lazy(() => import('./pages/citizen/ReportIssue'))
 const MyReports = lazy(() => import('./pages/citizen/MyReports'))
 const ReportDetail = lazy(() => import('./pages/citizen/ReportDetail'))
 const NearbyIssues = lazy(() => import('./pages/citizen/NearbyIssues'))
+const MyData = lazy(() => import('./pages/citizen/MyData'))
 
 // Staff Pages
 const StaffDashboard = lazy(() => import('./pages/staff/StaffDashboard'))
@@ -71,6 +75,9 @@ function App() {
             <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/transparency" element={<PublicTransparency />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfUse />} />
+            <Route path="/grievance" element={<GrievanceRedressal />} />
             <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
             <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
             <Route path="/verify-otp" element={<GuestRoute><VerifyOTP /></GuestRoute>} />
@@ -124,6 +131,14 @@ function App() {
                   <NearbyIssues />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/citizen/data"
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <MyData />
+                </ProtectedRoute>
+              }
             />
             <Route 
               path="/staff" 

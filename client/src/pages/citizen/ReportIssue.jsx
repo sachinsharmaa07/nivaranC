@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -45,7 +45,7 @@ const STEPS = [
 ]
 
 function ReportIssue() {
-  const { user } = useAuth()
+  const { user, updateUser } = useAuth()
   const navigate = useNavigate()
 
   const [currentStep, setCurrentStep] = useState(1)
@@ -57,6 +57,7 @@ function ReportIssue() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [restrictedUntil, setRestrictedUntil] = useState(user?.reportingRestrictedUntil || null)
   const [position, setPosition] = useState(null)
   const [possibleDuplicate, setPossibleDuplicate] = useState(null)
   const [showDuplicateConfirm, setShowDuplicateConfirm] = useState(false)
@@ -68,7 +69,20 @@ function ReportIssue() {
   const fallbackCenter = muniCentroid ? [muniCentroid.lat, muniCentroid.lng] : [20.5937, 78.9629]
   const fallbackZoom = user?.municipality?.defaultZoom || 13
 
-  useEffect(() => { getUserLocation() }, [])
+  useEffect(() => {
+    getUserLocation()
+    api.get('/api/auth/me')
+      .then((res) => {
+        if (res.data?.user) {
+          setRestrictedUntil(res.data.user.reportingRestrictedUntil || null)
+          updateUser({
+            reportingRestrictedUntil: res.data.user.reportingRestrictedUntil || null,
+            moderationStrikes: res.data.user.moderationStrikes || 0,
+          })
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (position) {
@@ -148,10 +162,17 @@ function ReportIssue() {
         setShowDuplicateConfirm(true)
         setSubmitting(false); return
       }
-      setSuccess(`Your report has been filed as ${response.data.ticketId}`)
+      if (response.data.moderation?.state === 'flagged') {
+        setSuccess(`${response.data.ticketId}: ${response.data.moderation.notice || 'Your report has been received and will be reviewed before it appears publicly.'}`)
+      } else {
+        setSuccess(`Your report has been filed as ${response.data.ticketId}`)
+      }
       confetti({ particleCount: 80, spread: 65, origin: { y: 0.6 }, colors: ['#E65100', '#00875A', '#FFB300', '#0B2545', '#FFFFFF'] })
-      setTimeout(() => navigate('/citizen/reports'), 2200)
+      setTimeout(() => navigate('/citizen/reports'), 2400)
     } catch (err) {
+      if (err.response?.data?.code === 'REPORTING_RESTRICTED' && err.response?.data?.until) {
+        setRestrictedUntil(err.response.data.until)
+      }
       setError(err.response?.data?.message || 'Failed to submit report')
     } finally { setSubmitting(false) }
   }
@@ -170,6 +191,7 @@ function ReportIssue() {
     } finally { setSubmitting(false) }
   }
 
+  const isReportingRestricted = Boolean(restrictedUntil && new Date(restrictedUntil) > new Date())
   const selectedCategory = categories.find(c => c._id === formData.category)
   const canProceedStep1 = formData.category && formData.description.trim().length >= 10
   const canProceedStep2 = true // photo optional
@@ -202,6 +224,19 @@ function ReportIssue() {
           <h1 className="font-display text-3xl font-bold text-[#0B2545]">Report a Civic Issue</h1>
           <p className="text-sm text-gray-400 mt-1">Pin the location, attach a photo, and our team will address it.</p>
         </motion.div>
+
+        {isReportingRestricted && (
+          <div className="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-3">
+            <AlertTriangle size={18} className="text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Reporting temporarily restricted</p>
+              <p className="text-xs mt-1">
+                Your account is temporarily restricted from submitting reports or comments until{' '}
+                <strong>{new Date(restrictedUntil).toLocaleString()}</strong>. You can still view your existing reports.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Step progress bar */}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.08 }} className="mb-8">
@@ -413,6 +448,19 @@ function ReportIssue() {
                 </button>
               )}
 
+              {/* Phase 8b: Visible, non-blocking photo privacy notice */}
+              <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 leading-relaxed">
+                <Shield size={15} className="text-amber-700 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p>
+                    Photos are visible to the city&apos;s staff. Avoid showing faces, vehicle number plates and house numbers.{' '}
+                    <Link to="/privacy" className="font-semibold underline text-amber-950 hover:text-[#E65100]">
+                      Privacy Policy
+                    </Link>
+                  </p>
+                </div>
+              </div>
+
               <div className="flex gap-3">
                 <button type="button" onClick={() => setCurrentStep(1)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-600 border border-black/10 bg-white/60 hover:bg-white/90 transition-all">← Back</button>
                 <button type="button" onClick={() => setCurrentStep(3)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01]" style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.25)' }}>
@@ -554,7 +602,7 @@ function ReportIssue() {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={submitting}
+                  disabled={submitting || isReportingRestricted}
                   className="flex-1 py-3.5 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                   style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 8px 24px rgba(230,81,0,0.3)' }}
                 >

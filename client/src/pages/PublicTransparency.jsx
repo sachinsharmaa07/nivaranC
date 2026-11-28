@@ -900,6 +900,15 @@ export default function PublicTransparency() {
             <Link to="/transparency" className="text-[#C25E00] hover:text-[#A34F00] transition">
               Public Ledger
             </Link>
+            <Link to="/privacy" className="hover:text-[#1F2937] transition">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-[#1F2937] transition">
+              Terms
+            </Link>
+            <Link to="/grievance" className="hover:text-[#1F2937] transition">
+              Grievance Officer
+            </Link>
             <Link to="/login" className="hover:text-[#1F2937] transition">
               Sign In
             </Link>

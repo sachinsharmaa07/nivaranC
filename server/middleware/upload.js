@@ -6,17 +6,18 @@ const upload = multer({
   storage: storage,
   limits: {
     fileSize: 5 * 1024 * 1024, // 5MB limit
+    files: 1,
   },
   fileFilter: (req, file, cb) => {
-    console.log('File filter called for:', file.originalname, file.mimetype)
-    const allowedTypes = /jpeg|jpg|png/
-    const extname = allowedTypes.test(file.mimetype)
-    
-    if (extname) {
+    const allowedTypes = /^image\/(jpeg|jpg|png|webp)$/i
+    const isAllowed = allowedTypes.test(file.mimetype || '')
+
+    if (isAllowed) {
       return cb(null, true)
-    } else {
-      cb(new Error('Only JPEG, JPG, and PNG images are allowed'))
     }
+    const err = new Error('Only JPEG, JPG, PNG, and WebP images are allowed')
+    err.statusCode = 400
+    return cb(err)
   },
 })
 

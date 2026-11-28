@@ -35,7 +35,7 @@
  * Cleans up all test fixtures in a finally block.
  */
 
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent } from './helpers/testDb.js'
 import http from 'http'
 import express from 'express'
 import cors from 'cors'
@@ -64,6 +64,13 @@ let passed = 0
 let failed = 0
 
 const test = async (num, name, fn) => {
+  const prevGap = process.env.REPORT_MIN_GAP_SECONDS
+  const prevDaily = process.env.REPORT_DAILY_LIMIT
+  const prevBurst = process.env.SPAM_BURST_MAX
+  process.env.REPORT_MIN_GAP_SECONDS = '0'
+  process.env.REPORT_DAILY_LIMIT = '100'
+  process.env.SPAM_BURST_MAX = '100'
+
   try {
     await fn()
     passed++
@@ -105,6 +112,13 @@ const request = async (port, method, path, token, body = null) => {
 
   const res = await fetch(`http://127.0.0.1:${port}${path}`, options)
   let data = null
+  const prevGap = process.env.REPORT_MIN_GAP_SECONDS
+  const prevDaily = process.env.REPORT_DAILY_LIMIT
+  const prevBurst = process.env.SPAM_BURST_MAX
+  process.env.REPORT_MIN_GAP_SECONDS = '0'
+  process.env.REPORT_DAILY_LIMIT = '100'
+  process.env.SPAM_BURST_MAX = '100'
+
   try {
     data = await res.json()
   } catch (e) {
@@ -141,6 +155,13 @@ async function run() {
   const createdReportIds = []
   const createdConfigIds = []
   const createdDeptIds = []
+
+  const prevGap = process.env.REPORT_MIN_GAP_SECONDS
+  const prevDaily = process.env.REPORT_DAILY_LIMIT
+  const prevBurst = process.env.SPAM_BURST_MAX
+  process.env.REPORT_MIN_GAP_SECONDS = '0'
+  process.env.REPORT_DAILY_LIMIT = '100'
+  process.env.SPAM_BURST_MAX = '100'
 
   try {
     await new Promise((resolve) => {
@@ -193,7 +214,7 @@ async function run() {
     const passwordHash = await bcrypt.hash('TestPass123!', 10)
 
     // Jalandhar Admin
-    const jalAdmin = await User.create({
+    const jalAdmin = await User.create(withConsent({
       name: `JalAdmin_${RUN_ID}`,
       email: `jaladmin_${RUN_ID}@example.com`,
       passwordHash,
@@ -201,12 +222,12 @@ async function run() {
       municipality: jalMuni._id,
       isVerified: true,
       applicationStatus: 'approved',
-    })
+    }))
     createdUserIds.push(jalAdmin._id)
     const jalAdminToken = signToken(jalAdmin)
 
     // Phagwara Admin
-    const phagAdmin = await User.create({
+    const phagAdmin = await User.create(withConsent({
       name: `PhagAdmin_${RUN_ID}`,
       email: `phagadmin_${RUN_ID}@example.com`,
       passwordHash,
@@ -214,48 +235,48 @@ async function run() {
       municipality: phagMuni._id,
       isVerified: true,
       applicationStatus: 'approved',
-    })
+    }))
     createdUserIds.push(phagAdmin._id)
     const phagAdminToken = signToken(phagAdmin)
 
     // Super Admin
-    const superAdmin = await User.create({
+    const superAdmin = await User.create(withConsent({
       name: `SuperAdmin_${RUN_ID}`,
       email: `superadmin_${RUN_ID}@example.com`,
       passwordHash,
       role: 'superadmin',
       municipality: null,
       isVerified: true,
-    })
+    }))
     createdUserIds.push(superAdmin._id)
     const superAdminToken = signToken(superAdmin)
 
     // Jalandhar Citizen
-    const jalCitizen = await User.create({
+    const jalCitizen = await User.create(withConsent({
       name: `JalCitizen_${RUN_ID}`,
       email: `jalcit_${RUN_ID}@example.com`,
       passwordHash,
       role: 'citizen',
       municipality: jalMuni._id,
       isVerified: true,
-    })
+    }))
     createdUserIds.push(jalCitizen._id)
     const jalCitizenToken = signToken(jalCitizen)
 
     // Phagwara Citizen
-    const phagCitizen = await User.create({
+    const phagCitizen = await User.create(withConsent({
       name: `PhagCitizen_${RUN_ID}`,
       email: `phagcit_${RUN_ID}@example.com`,
       passwordHash,
       role: 'citizen',
       municipality: phagMuni._id,
       isVerified: true,
-    })
+    }))
     createdUserIds.push(phagCitizen._id)
     const phagCitizenToken = signToken(phagCitizen)
 
     // Jalandhar Approved Staff for ROADS
-    const jalRoadsStaff = await User.create({
+    const jalRoadsStaff = await User.create(withConsent({
       name: `JalRoadsStaff_${RUN_ID}`,
       email: `jalroadsstaff_${RUN_ID}@example.com`,
       passwordHash,
@@ -264,12 +285,12 @@ async function run() {
       municipality: jalMuni._id,
       isVerified: true,
       applicationStatus: 'approved',
-    })
+    }))
     createdUserIds.push(jalRoadsStaff._id)
     const jalRoadsStaffToken = signToken(jalRoadsStaff)
 
     // Jalandhar Approved Staff for WATER
-    const jalWaterStaff = await User.create({
+    const jalWaterStaff = await User.create(withConsent({
       name: `JalWaterStaff_${RUN_ID}`,
       email: `jalwaterstaff_${RUN_ID}@example.com`,
       passwordHash,
@@ -278,7 +299,7 @@ async function run() {
       municipality: jalMuni._id,
       isVerified: true,
       applicationStatus: 'approved',
-    })
+    }))
     createdUserIds.push(jalWaterStaff._id)
     const jalWaterStaffToken = signToken(jalWaterStaff)
 
@@ -472,14 +493,14 @@ async function run() {
       createdReportIds.push(origRepId)
 
       // Another citizen in Jalandhar joins report
-      const jalCitizen2 = await User.create({
+      const jalCitizen2 = await User.create(withConsent({
         name: `JalCit2_${RUN_ID}`,
         email: `jalcit2_${RUN_ID}@example.com`,
         passwordHash,
         role: 'citizen',
         municipality: jalMuni._id,
         isVerified: true,
-      })
+      }))
       createdUserIds.push(jalCitizen2._id)
       const jalCitizen2Token = signToken(jalCitizen2)
 
@@ -878,6 +899,9 @@ async function run() {
   } catch (err) {
     console.error('Fatal test error:', err)
   } finally {
+    if (prevGap === undefined) delete process.env.REPORT_MIN_GAP_SECONDS; else process.env.REPORT_MIN_GAP_SECONDS = prevGap
+    if (prevDaily === undefined) delete process.env.REPORT_DAILY_LIMIT; else process.env.REPORT_DAILY_LIMIT = prevDaily
+    if (prevBurst === undefined) delete process.env.SPAM_BURST_MAX; else process.env.SPAM_BURST_MAX = prevBurst
     console.log('\n🧹 Cleaning up test fixtures...')
     if (createdReportIds.length) await Report.deleteMany({ _id: { $in: createdReportIds } })
     if (createdConfigIds.length) await CategoryConfig.deleteMany({ _id: { $in: createdConfigIds } })
