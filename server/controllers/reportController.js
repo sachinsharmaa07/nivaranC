@@ -1054,7 +1054,7 @@ export const getDepartmentReports = async (req, res) => {
 export const updateStatus = async (req, res) => {
   try {
     const { id } = req.params
-    const { status, resolutionNote } = req.body
+    const { status, resolutionNote, resolutionLat, resolutionLng } = req.body
     const staffId = req.user.userId
 
     const ALLOWED_STATUSES = ['in_progress', 'resolved']
@@ -1114,6 +1114,11 @@ export const updateStatus = async (req, res) => {
 
       report.resolutionNote = resolutionNote.trim()
       report.resolvedAt = new Date()
+      const rLat = parseFloat(req.body.resolutionLat)
+      const rLng = parseFloat(req.body.resolutionLng)
+      if (!isNaN(rLat) && !isNaN(rLng)) {
+        report.resolutionLocation = { lat: rLat, lng: rLng }
+      }
     } else {
       report.resolvedAt = null
     }
