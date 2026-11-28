@@ -1,14 +1,50 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Building2, MapPin, Search, Filter, Plus, Edit3, Power,
   Shield, Users, CheckCircle2, AlertOctagon, X, ChevronRight,
-  ExternalLink, Compass, Radio, Check, Globe2
+  ExternalLink, Compass, Radio, Check, Globe2, Target
 } from 'lucide-react'
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import icon from 'leaflet/dist/images/marker-icon.png'
+import iconShadow from 'leaflet/dist/images/marker-shadow.png'
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
 import PaginationControls from '../../components/PaginationControls'
+
+L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
+
+// Listens for map clicks and draggable marker — updates parent coordinates
+function MapPinPicker({ lat, lng, onChange }) {
+  const validLat = parseFloat(lat)
+  const validLng = parseFloat(lng)
+  const hasPin = !isNaN(validLat) && !isNaN(validLng)
+
+  const map = useMapEvents({
+    click(e) {
+      onChange(e.latlng.lat, e.latlng.lng)
+      map.panTo(e.latlng, { animate: true })
+    },
+  })
+
+  if (!hasPin) return null
+
+  return (
+    <Marker
+      position={[validLat, validLng]}
+      draggable
+      eventHandlers={{
+        dragend(e) {
+          const { lat: newLat, lng: newLng } = e.target.getLatLng()
+          onChange(newLat, newLng)
+        },
+      }}
+    />
+  )
+}
 
 const TYPES = ['corporation', 'council', 'nagar_panchayat']
 const TYPE_LABELS = {
@@ -379,7 +415,7 @@ export default function SuperAdminMunicipalities() {
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-10"
+                className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-10 max-h-[92vh] overflow-y-auto"
               >
                 <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-[#1C3557]/05 to-transparent">
                   <div className="flex items-center gap-2.5">
@@ -510,6 +546,64 @@ export default function SuperAdminMunicipalities() {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none"
                       />
                     </div>
+                  </div>
+
+                  {/* ── Interactive Centroid Map Picker ── */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                        <Target size={12} />
+                        Pin City Centroid on Map
+                      </label>
+                      <span className="text-[10px] text-slate-400 font-medium">
+                        Click to place · drag pin to adjust
+                      </span>
+                    </div>
+
+                    <div
+                      className="rounded-2xl overflow-hidden border-2 border-dashed border-[#1C3557]/25 hover:border-[#1C3557]/50 transition-colors"
+                      style={{ height: '240px' }}
+                    >
+                      {(() => {
+                        const lat = parseFloat(form.centroidLat)
+                        const lng = parseFloat(form.centroidLng)
+                        const hasPin = !isNaN(lat) && !isNaN(lng)
+                        const center = hasPin ? [lat, lng] : [20.5937, 78.9629] // India default
+                        const zoom = hasPin ? 13 : 5
+
+                        return (
+                          <MapContainer
+                            center={center}
+                            zoom={zoom}
+                            style={{ height: '100%', width: '100%' }}
+                            zoomControl={true}
+                          >
+                            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                            <MapPinPicker
+                              lat={form.centroidLat}
+                              lng={form.centroidLng}
+                              onChange={(newLat, newLng) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  centroidLat: newLat.toFixed(6),
+                                  centroidLng: newLng.toFixed(6),
+                                }))
+                              }
+                            />
+                          </MapContainer>
+                        )
+                      })()}
+                    </div>
+
+                    {form.centroidLat && form.centroidLng && (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#1C3557]/08 text-[#1C3557] border border-[#1C3557]/20">
+                          <Compass size={10} />
+                          {parseFloat(form.centroidLat).toFixed(5)}, {parseFloat(form.centroidLng).toFixed(5)}
+                        </span>
+                        <span className="text-[10px] text-slate-400">centroid confirmed</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
