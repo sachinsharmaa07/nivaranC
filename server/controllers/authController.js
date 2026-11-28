@@ -109,6 +109,7 @@ export const register = async (req, res) => {
 
     // Generate OTP
     const otp = generateOTP()
+    console.log(otp)
     const otpExpiry = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
     const lastOtpSentAt = new Date()
 
@@ -260,6 +261,7 @@ export const verifyOTP = async (req, res) => {
         role: user.role,
         municipality: user.municipality,
         homeAddress: user.homeAddress,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -370,6 +372,7 @@ export const login = async (req, res) => {
         municipality: user.municipality,
         homeAddress: user.homeAddress,
         department: user.department,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -423,6 +426,7 @@ export const setPassword = async (req, res) => {
         email: user.email,
         role: user.role,
         municipality: user.municipality,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
