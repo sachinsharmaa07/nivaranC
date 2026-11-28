@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
+import UserAvatar from '../../components/UserAvatar'
 
 function SuperAdminAdmins() {
   const [admins, setAdmins] = useState([])
@@ -193,8 +194,13 @@ function SuperAdminAdmins() {
                 {admins.map((admin) => (
                   <tr key={admin._id} className="hover:bg-gray-50/50">
                     <td className="px-5 py-3.5">
-                      <div className="font-semibold text-gray-900">{admin.name}</div>
-                      <div className="text-xs text-gray-400">{admin.email} {admin.phone ? `· ${admin.phone}` : ''}</div>
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar src={admin.profilePhoto} name={admin.name} size={34} />
+                        <div>
+                          <div className="font-semibold text-gray-900">{admin.name}</div>
+                          <div className="text-xs text-gray-400">{admin.email} {admin.phone ? `· ${admin.phone}` : ''}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-5 py-3.5 font-medium text-gray-800">
                       {admin.municipality?.name ? (
