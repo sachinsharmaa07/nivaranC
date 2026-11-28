@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
+import UserAvatar from '../../components/UserAvatar'
 
 const TYPE_LABELS = {
   corporation: 'Municipal Corporation',
@@ -364,8 +365,13 @@ function CityDetail() {
                     {admins.map((admin) => (
                       <tr key={admin._id} className="hover:bg-gray-50/50">
                         <td className="px-5 py-3.5">
-                          <div className="font-medium text-gray-900">{admin.name}</div>
-                          <div className="text-xs text-gray-400">{admin.email} {admin.phone ? `· ${admin.phone}` : ''}</div>
+                          <div className="flex items-center gap-2.5">
+                            <UserAvatar src={admin.profilePhoto} name={admin.name} size={34} />
+                            <div>
+                              <div className="font-medium text-gray-900">{admin.name}</div>
+                              <div className="text-xs text-gray-400">{admin.email} {admin.phone ? `· ${admin.phone}` : ''}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="px-5 py-3.5 text-gray-600">
                           {admin.designation || <span className="text-gray-300 italic">None</span>}
