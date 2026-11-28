@@ -1057,7 +1057,7 @@ export const updateStatus = async (req, res) => {
     const { status, resolutionNote, resolutionLat, resolutionLng } = req.body
     const staffId = req.user.userId
 
-    const ALLOWED_STATUSES = ['in_progress', 'resolved']
+    const ALLOWED_STATUSES = ['acknowledged', 'in_progress', 'resolved']
     if (!ALLOWED_STATUSES.includes(status)) {
       return res.status(400).json({
         message: `Invalid status. Staff can only set: ${ALLOWED_STATUSES.join(', ')}`,
@@ -1074,6 +1074,7 @@ export const updateStatus = async (req, res) => {
     }
 
     const TRANSITIONS = {
+      reported: ['acknowledged'],
       acknowledged: ['in_progress'],
       in_progress: ['resolved'],
     }
