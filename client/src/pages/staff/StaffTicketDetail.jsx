@@ -26,12 +26,25 @@ function roleBadgeClass(role) {
   return 'bg-gray-100 text-gray-700 border border-gray-200'
 }
 
+// ── Haversine distance (metres) between two lat/lng points ───────
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000
+  const toRad = d => (d * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 // ── Interactive Glassmorphic Resolution Form ───────────────────
-function ResolveForm({ reportId, onSuccess, onCancel }) {
+function ResolveForm({ reportId, reportLocation, onSuccess, onCancel }) {
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
   const [photoGps, setPhotoGps] = useState(null)
+  const [gpsDistance, setGpsDistance] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -40,16 +53,37 @@ function ResolveForm({ reportId, onSuccess, onCancel }) {
     if (!file) return
 
     setError('')
-    const gps = await extractExifGps(file)
-    if (!gps) {
+    setGpsDistance(null)
+    const gps = await extractExifGps(file, { maxAgeHours: 12 })
+    if (!gps || gps.error) {
       setPhoto(null)
       setPhotoPreview(null)
       setPhotoGps(null)
       e.target.value = ''
       setError(
-        'This image is not geo-tagged. Please upload a geo-tagged JPEG photo taken with Location/GPS enabled.'
+        gps?.error === 'EXIF_TOO_OLD'
+          ? 'This photo is older than 12 hours. Upload a fresh geo-tagged photo taken at the site.'
+          : gps?.error === 'EXIF_FUTURE'
+          ? 'This photo has an invalid future timestamp. Please use your device camera now.'
+          : 'This image has no GPS data. Please upload a geo-tagged JPEG taken with location services enabled.'
       )
       return
+    }
+
+    // 75-metre proximity check against reported location
+    if (reportLocation?.lat != null && reportLocation?.lng != null) {
+      const dist = haversineMeters(gps.lat, gps.lng, reportLocation.lat, reportLocation.lng)
+      if (dist > 75) {
+        setPhoto(null)
+        setPhotoPreview(null)
+        setPhotoGps(null)
+        e.target.value = ''
+        setError(
+          `Photo taken ${Math.round(dist)} m from the reported location. Must be within 75 m of the site.`
+        )
+        return
+      }
+      setGpsDistance(dist)
     }
 
     setPhoto(file)
@@ -72,6 +106,8 @@ function ResolveForm({ reportId, onSuccess, onCancel }) {
     formData.append('status', 'resolved')
     formData.append('resolutionNote', note.trim())
     formData.append('resolutionPhoto', photo)
+    formData.append('resolutionLat', photoGps.lat)
+    formData.append('resolutionLng', photoGps.lng)
 
     setSubmitting(true)
     setError('')
@@ -130,6 +166,22 @@ function ResolveForm({ reportId, onSuccess, onCancel }) {
           <label className="text-[11px] font-black uppercase tracking-wider text-[#0B2545]/70 block mb-1.5">
             After-Work Proof Photo <span className="text-red-500">*</span>
           </label>
+
+          {/* GPS & Timestamp Verification Badges */}
+          {photoGps && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-green-50 text-green-700 border border-green-200">
+                <CheckCircle2 size={12} />
+                {gpsDistance !== null
+                  ? `GPS: ${Math.round(gpsDistance)} m from site`
+                  : 'GPS: location captured'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-green-50 text-green-700 border border-green-200">
+                <Clock size={12} />
+                {`Photo taken ${new Date(photoGps.timestamp).toLocaleString()} · within 12 h ✓`}
+              </span>
+            </div>
+          )}
 
           <label
             htmlFor="resolve-photo-input"
@@ -661,6 +713,7 @@ export default function StaffTicketDetail() {
             {isInProgress && showResolveForm && (
               <ResolveForm
                 reportId={id}
+                reportLocation={report?.location}
                 onSuccess={() => {
                   setShowResolveForm(false)
                   fetchReport()
