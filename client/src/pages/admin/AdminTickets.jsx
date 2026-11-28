@@ -4,6 +4,7 @@ import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 import PaginationControls from '../../components/PaginationControls'
+import UserAvatar from '../../components/UserAvatar'
 
 function AdminTickets() {
   const navigate = useNavigate()
@@ -364,7 +365,10 @@ function AdminTickets() {
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {r.assignedTo ? (
-                            <span className="font-medium text-sovereign-indigo">{r.assignedTo.name}</span>
+                            <div className="flex items-center gap-2">
+                              <UserAvatar src={r.assignedTo.profilePhoto} name={r.assignedTo.name} size={24} />
+                              <span className="font-medium text-sovereign-indigo">{r.assignedTo.name}</span>
+                            </div>
                           ) : (
                             <span className="text-terracotta-alert font-semibold text-xs">⚠️ Unassigned</span>
                           )}
