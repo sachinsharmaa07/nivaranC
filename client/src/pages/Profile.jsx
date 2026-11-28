@@ -296,12 +296,12 @@ export default function Profile() {
               {/* Avatar + photo upload */}
               <div className="flex items-start gap-5 mb-6">
                 <div className="relative group flex-shrink-0">
-                  <UserAvatar
-                    src={photoPreview}
-                    name={profile?.name || authUser?.name || ''}
+                    <UserAvatar
+                    src={photoPreview || profile?.profilePhoto || authUser?.profilePhoto}
+                    name={profile?.name || authUser?.name || 'User'}
                     size={72}
                   />
-                  {/* Overlay on hover */}
+                      {/* Overlay on hover */}
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
