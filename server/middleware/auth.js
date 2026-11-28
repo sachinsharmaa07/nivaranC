@@ -39,6 +39,10 @@ export const auth = async (req, res, next) => {
       role: user.role,
       municipality: user.municipality || null,
       department: user.department || null,
+      applicationStatus: user.applicationStatus || null,
+      isActive: user.isActive,
+      messagingBlockedUntil: user.messagingBlockedUntil || null,
+      messageEmailNotifications: user.messageEmailNotifications ?? true,
     }
 
     next()

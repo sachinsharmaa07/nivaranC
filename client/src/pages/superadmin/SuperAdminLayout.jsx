@@ -24,11 +24,16 @@ import {
   Compass,
   FileCheck2,
   ChevronLeft,
-  Newspaper
+  Newspaper,
+  MessageSquare
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+<<<<<<< HEAD
 import NotificationBell from '../../components/NotificationBell'
 import UserAvatar from '../../components/UserAvatar'
+=======
+import UnreadBadge from '../../components/messaging/UnreadBadge'
+>>>>>>> 96214cbd6639592fe081c10b37ab06dc2336a618
 
 const NAV_GROUPS = [
   {
@@ -44,6 +49,7 @@ const NAV_GROUPS = [
     items: [
       { to: '/superadmin/city-requests', icon: Globe2, label: 'Expansion Waitlist', desc: 'Citizen demand & rollout' },
       { to: '/superadmin/civic-updates', icon: Newspaper, label: 'Civic Atelier & Updates', desc: 'Landing carousel bulletins' },
+      { to: '/superadmin/contacts', icon: MessageSquare, label: 'Citizen Inquiries', desc: 'Inbound queries & replies' },
     ]
   },
   {
@@ -201,8 +207,9 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
                         {/* Text labels (hidden when collapsed) */}
                         {!sidebarCollapsed && (
                           <div className="min-w-0 flex-1">
-                            <div className={`font-semibold text-xs ${active ? 'text-white' : 'text-slate-800'}`}>
-                              {label}
+                            <div className={`font-semibold text-xs flex items-center justify-between ${active ? 'text-white' : 'text-slate-800'}`}>
+                              <span>{label}</span>
+                              {to === '/superadmin/messages' && <UnreadBadge theme="superadmin" />}
                             </div>
                             <div className={`text-[10px] truncate ${active ? 'text-white/70' : 'text-slate-400'}`}>
                               {desc}
@@ -328,11 +335,6 @@ export default function SuperAdminLayout({ children, title, subtitle }) {
             <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span>National Grid Synced</span>
-            </div>
-
-            {/* Notification Bell */}
-            <div className="p-1 rounded-xl hover:bg-slate-100 transition-colors">
-              <NotificationBell />
             </div>
 
             {/* Mobile User Tag */}

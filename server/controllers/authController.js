@@ -333,11 +333,23 @@ export const resendOTP = async (req, res) => {
 // Login
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body
+    const { email, password, portalRole } = req.body
 
     const user = await User.findOne({ email }).populate('municipality')
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' })
+    }
+
+    // Enforce Citizen vs Municipal Staff portal toggle when provided
+    if (portalRole === 'citizen' && user.role !== 'citizen') {
+      return res.status(403).json({
+        message: 'This is a municipal account. Please switch to the Municipal Staff tab to sign in.',
+      })
+    }
+    if (portalRole === 'staff' && user.role === 'citizen') {
+      return res.status(403).json({
+        message: 'This is a citizen account. Please switch to the Citizen tab to sign in.',
+      })
     }
 
     // Check if user is verified

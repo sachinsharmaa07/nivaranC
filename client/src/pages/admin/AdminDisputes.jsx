@@ -76,7 +76,7 @@ export default function AdminDisputes() {
         staffId: actionType === 'reassign' ? selectedStaffId : undefined,
       }
 
-      await api.patch(`/api/reports/${selectedTicket._id}/dispute`, payload)
+      await api.patch(`/api/reports/${selectedTicket._id}/resolve-dispute`, payload)
       setFeedback({ msg: 'Arbitration ruling recorded successfully!', error: '' })
       await fetchDisputesAndStaff(true)
       setTimeout(() => setSelectedTicket(null), 1000)

@@ -17,8 +17,14 @@ import adminCategoryConfigRoutes from './routes/adminCategoryConfigRoutes.js'
 import adminDepartmentRoutes from './routes/adminDepartmentRoutes.js'
 import setupStatusRoutes from './routes/setupStatusRoutes.js'
 import cityRequestRoutes from './routes/cityRequestRoutes.js'
+<<<<<<< HEAD
 import userRoutes from './routes/userRoutes.js'
+=======
+import contactRoutes from './routes/contactRoutes.js'
+import messageRoutes from './routes/messageRoutes.js'
+>>>>>>> 96214cbd6639592fe081c10b37ab06dc2336a618
 import { initSlaCron } from './services/slaCron.js'
+import { initMessageEmailCron } from './services/messageEmailJob.js'
 import { seedCivicDefaults } from './utils/seedCivicDefaults.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -50,6 +56,9 @@ connectDB()
 
 // Initialize SLA Escalation Cron (Phase 7)
 initSlaCron()
+
+// Initialize Message Unread Email Cron
+initMessageEmailCron()
 
 // Seed default Civic Atelier chapters into DB (idempotent)
 seedCivicDefaults()
@@ -105,7 +114,12 @@ app.use('/api/admin/category-settings', adminCategoryConfigRoutes)
 app.use('/api/admin/departments', adminDepartmentRoutes)
 app.use('/api/admin/setup-status', setupStatusRoutes)
 app.use('/api/city-requests', cityRequestRoutes)
+<<<<<<< HEAD
 app.use('/api/users', userRoutes)
+=======
+app.use('/api/contact', contactRoutes)
+app.use('/api/messages', messageRoutes)
+>>>>>>> 96214cbd6639592fe081c10b37ab06dc2336a618
 
 // Health check route
 app.get('/api/health', (req, res) => {

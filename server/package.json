@@ -19,6 +19,7 @@
     "test:deptadmin": "node tests/deptadmin.test.js",
     "test:cities": "node tests/cities.test.js",
     "test:crosscity": "node tests/crossCityReport.test.js",
+    "test:messaging": "node tests/messaging.test.js",
     "test:scale": "node tests/scale.test.js",
     "test:all": "node scripts/runAllTests.js",
     "explain:queries": "node scripts/explainQueries.js",

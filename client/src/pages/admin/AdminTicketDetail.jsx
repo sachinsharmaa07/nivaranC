@@ -445,6 +445,74 @@ export default function AdminTicketDetail() {
               </div>
             </div>
 
+            {/* Location Verification Card — reported vs resolved */}
+            <div
+              className="rounded-3xl overflow-hidden shadow-sm"
+              style={{
+                background: 'rgba(255, 255, 255, 0.95)',
+                border: '1px solid rgba(255, 255, 255, 0.95)',
+              }}
+            >
+              <div className="p-4 sm:px-6 flex items-center gap-2 border-b border-gray-100">
+                <MapPin size={16} className="text-[#1C3557]" />
+                <span className="font-display font-black text-sm text-[#1C3557]">
+                  Location Verification
+                </span>
+              </div>
+              <div className="p-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Reported coordinates */}
+                <div className="rounded-2xl p-4 bg-blue-50/60 border border-blue-100">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-blue-500 mb-2">
+                    📍 Reported Location
+                  </p>
+                  <p className="font-mono text-xs text-[#0B2545] font-bold">
+                    {report.location.lat.toFixed(6)}, {report.location.lng.toFixed(6)}
+                  </p>
+                  {report.location?.addressText && (
+                    <p className="text-[11px] text-gray-500 mt-1">{report.location.addressText}</p>
+                  )}
+                </div>
+
+                {/* Resolved coordinates */}
+                {report.resolutionLocation?.lat != null ? (() => {
+                  const R = 6371000
+                  const toRad = d => (d * Math.PI) / 180
+                  const dLat = toRad(report.resolutionLocation.lat - report.location.lat)
+                  const dLng = toRad(report.resolutionLocation.lng - report.location.lng)
+                  const a =
+                    Math.sin(dLat / 2) ** 2 +
+                    Math.cos(toRad(report.location.lat)) *
+                      Math.cos(toRad(report.resolutionLocation.lat)) *
+                      Math.sin(dLng / 2) ** 2
+                  const dist = Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)))
+                  const withinFence = dist <= 75
+                  return (
+                    <div className={`rounded-2xl p-4 border ${withinFence ? 'bg-green-50/60 border-green-100' : 'bg-amber-50/60 border-amber-200'}`}>
+                      <p className={`text-[10px] font-black uppercase tracking-wider mb-2 ${withinFence ? 'text-green-600' : 'text-amber-600'}`}>
+                        {withinFence ? '✅' : '⚠️'} Resolved Location
+                      </p>
+                      <p className="font-mono text-xs text-[#0B2545] font-bold">
+                        {report.resolutionLocation.lat.toFixed(6)}, {report.resolutionLocation.lng.toFixed(6)}
+                      </p>
+                      <span
+                        className={`inline-block mt-2 text-[10px] font-black px-2 py-0.5 rounded-full ${
+                          withinFence
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-amber-100 text-amber-700'
+                        }`}
+                      >
+                        {dist} m from reported site
+                      </span>
+                    </div>
+                  )
+                })() : (
+                  <div className="rounded-2xl p-4 bg-gray-50 border border-gray-100 flex items-center justify-center">
+                    <p className="text-[11px] text-gray-400 italic">No resolved coordinates yet</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Multi-Agency Citizen Comment Stream */}
             <div
               className="rounded-3xl p-6"
@@ -692,6 +760,31 @@ export default function AdminTicketDetail() {
                   <RefreshCw size={13} className="text-[#1D6FA4]" />
                 </button>
               )}
+
+              {/* Message Citizen Direct Channel */}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    // Look up or navigate to message thread linked to this report
+                    const res = await api.get(`/api/messages?type=citizen_admin`);
+                    const conv = res.data?.conversations?.find(
+                      (c) => c.report && (c.report._id === report._id || c.report === report._id)
+                    );
+                    if (conv) {
+                      navigate(`/admin/messages?tab=citizens&id=${conv._id}`);
+                    } else {
+                      navigate(`/admin/messages?tab=citizens`);
+                    }
+                  } catch (err) {
+                    navigate(`/admin/messages?tab=citizens`);
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-2xl font-bold text-xs text-amber-900 bg-amber-50/80 border border-amber-200 hover:bg-amber-100/80 transition text-left flex items-center justify-between"
+              >
+                <span>Message Reporter Directly</span>
+                <MessageSquare size={13} className="text-amber-600" />
+              </button>
             </div>
 
           </div>

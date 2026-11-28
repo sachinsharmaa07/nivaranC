@@ -379,3 +379,53 @@ export const sendStaffRevokedEmail = async (to, { name, municipalityName, reason
   }
 }
 
+/**
+ * Send official reply email to citizen who submitted a contact inquiry
+ */
+export const sendContactReplyEmail = async (to, { recipientName, subject: originalSubject, replyMessage, repliedByName }) => {
+  const subject = `Response to your inquiry: ${originalSubject}`
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 620px; margin: 0 auto; padding: 24px; color: #1e293b; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;">
+      <div style="border-bottom: 2px solid #E65100; padding-bottom: 16px; margin-bottom: 20px;">
+        <h1 style="color: #0f172a; margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">
+          Nivaran <span style="color: #E65100;">·</span> Citizen Liaison
+        </h1>
+        <p style="margin: 4px 0 0 0; color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">
+          Government of Punjab Civic Redressal & Public Transparency
+        </p>
+      </div>
+
+      <p style="font-size: 15px; line-height: 1.6; margin-bottom: 12px;">
+        Dear <strong>${recipientName || 'Citizen'}</strong>,
+      </p>
+
+      <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 16px;">
+        Thank you for contacting the Nivaran Apex Administration regarding: <em>"${originalSubject}"</em>.
+      </p>
+
+      <div style="background-color: #f8fafc; border-left: 4px solid #E65100; padding: 16px 18px; margin: 20px 0; border-radius: 4px 12px 12px 4px;">
+        <p style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #E65100; margin: 0 0 8px 0;">
+          Official Response from ${repliedByName || 'Super Administration'}:
+        </p>
+        <div style="font-size: 14px; line-height: 1.7; color: #1e293b; white-space: pre-wrap;">${replyMessage}</div>
+      </div>
+
+      <p style="font-size: 13px; color: #64748b; line-height: 1.5; margin-top: 24px;">
+        For further questions or statutory redressal assistance under the Punjab Right to Service Act 2011, you may reply to this correspondence or log into the Nivaran portal.
+      </p>
+
+      <div style="margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #94a3b8; text-align: center;">
+        <p style="margin: 0;">Nivaran Civic Redressal Platform · Secure Digital Governance</p>
+        <p style="margin: 4px 0 0 0;">This communication is officially recorded in the Nivaran Super Administration registry.</p>
+      </div>
+    </div>
+  `
+
+  try {
+    await sendEmail(to, subject, html)
+  } catch (err) {
+    console.error(`Failed to send contact reply email to ${to}:`, err.message)
+  }
+}
+
+

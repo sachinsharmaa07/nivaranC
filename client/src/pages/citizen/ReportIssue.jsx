@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Circle, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import icon from 'leaflet/dist/images/marker-icon.png'
 import iconShadow from 'leaflet/dist/images/marker-shadow.png'
 import api from '../../utils/api'
+import { extractExifGps } from '../../utils/exifGps'
 import CitizenNavbar from '../../components/CitizenNavbar'
 import { useAuth } from '../../context/AuthContext'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -18,13 +19,39 @@ import {
 
 L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
 
-function LocationMarker({ position, setPosition }) {
+const MAX_FENCE_METERS = 75
+
+function clampTo75mFence(anchor, lat, lng) {
+  if (!anchor) return { lat, lng, clamped: false }
+  const R = 6371000
+  const toRad = (deg) => (deg * Math.PI) / 180
+  const dLat = toRad(lat - anchor.lat)
+  const dLng = toRad(lng - anchor.lng)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(anchor.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) ** 2
+  const dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+
+  if (dist <= MAX_FENCE_METERS) return { lat, lng, clamped: false }
+
+  const ratio = MAX_FENCE_METERS / dist
+  return {
+    lat: anchor.lat + (lat - anchor.lat) * ratio,
+    lng: anchor.lng + (lng - anchor.lng) * ratio,
+    clamped: true,
+  }
+}
+
+function LocationMarker({ position, onPinMove }) {
   useMapEvents({
-    click(e) { setPosition([e.latlng.lat, e.latlng.lng]) },
+    click(e) { onPinMove(e.latlng.lat, e.latlng.lng) },
   })
   return position === null ? null : (
     <Marker position={position} draggable eventHandlers={{
-      dragend(e) { setPosition([e.target._latlng.lat, e.target._latlng.lng]) },
+      dragend(e) {
+        const ll = e.target.getLatLng()
+        onPinMove(ll.lat, ll.lng)
+      },
     }} />
   )
 }
@@ -49,9 +76,11 @@ function ReportIssue() {
   const navigate = useNavigate()
 
   const [currentStep, setCurrentStep] = useState(1)
-  const [formData, setFormData] = useState({ category: '', description: '', lat: null, lng: null, isAnonymous: false })
+  const [formData, setFormData] = useState({ category: '', description: '', lat: null, lng: null, addressText: '', isAnonymous: false })
   const [photo, setPhoto] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(null)
+  const [photoGps, setPhotoGps] = useState(null)
+  const [photoError, setPhotoError] = useState('')
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -121,16 +150,68 @@ function ReportIssue() {
     }
   }
 
-  const handlePhotoChange = (e) => {
+  const reverseGeocode = async (lat, lng) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+      )
+      if (!res.ok) return
+      const data = await res.json()
+      if (data?.display_name) {
+        setFormData((prev) => ({ ...prev, addressText: data.display_name }))
+      }
+    } catch {
+      // silent fallback — user can type address manually
+    }
+  }
+
+  const handlePhotoChange = async (e) => {
     const file = e.target.files[0]
-    if (file) { setPhoto(file); setPhotoPreview(URL.createObjectURL(file)) }
+    if (!file) return
+
+    setPhotoError('')
+    const gps = await extractExifGps(file)
+    if (!gps || gps.error) {
+      setPhoto(null)
+      setPhotoPreview(null)
+      setPhotoGps(null)
+      if (fileRef.current) fileRef.current.value = ''
+      if (gps?.error === 'EXIF_TOO_OLD') {
+        setPhotoError(
+          'This photo is older than 48 hours. Please upload a fresh geo-tagged photo taken within the last 48 hours.'
+        )
+      } else if (gps?.error === 'EXIF_FUTURE') {
+        setPhotoError(
+          'This photo has an invalid future timestamp. Please check your device clock and upload a valid photo.'
+        )
+      } else {
+        setPhotoError(
+          'This image is not geo-tagged. Please upload a geo-tagged photo taken with Location/GPS enabled.'
+        )
+      }
+      return
+    }
+
+    setPhoto(file)
+    setPhotoPreview(URL.createObjectURL(file))
+    setPhotoGps(gps)
+    setPosition([gps.lat, gps.lng])
+    setFormData((prev) => ({ ...prev, lat: gps.lat, lng: gps.lng }))
+    reverseGeocode(gps.lat, gps.lng)
+  }
+
+  const handlePinMove = (rawLat, rawLng) => {
+    const { lat, lng } = clampTo75mFence(photoGps, rawLat, rawLng)
+    setPosition([lat, lng])
+    setFormData((prev) => ({ ...prev, lat, lng }))
+    reverseGeocode(lat, lng)
   }
 
   const handleSubmit = async (e, forceNew = false) => {
     e?.preventDefault()
     setError(''); setSuccess(''); setSubmitting(true)
-    if (!formData.category || !formData.description || !formData.lat || !formData.lng) {
-      setError('Please fill all required fields and select a location on the map.')
+    if (!formData.category || !formData.description || !formData.lat || !formData.lng || !photo || !photoGps) {
+      setError('Please fill all required fields, upload a geo-tagged photo, and select a location on the map.')
       setSubmitting(false); return
     }
     try {
@@ -139,6 +220,7 @@ function ReportIssue() {
       fd.append('description', formData.description)
       fd.append('lat', formData.lat)
       fd.append('lng', formData.lng)
+      if (formData.addressText?.trim()) fd.append('addressText', formData.addressText.trim())
       fd.append('isAnonymous', formData.isAnonymous)
       fd.append('forceNew', forceNew)
       if (photo) fd.append('photo', photo)
@@ -172,7 +254,7 @@ function ReportIssue() {
 
   const selectedCategory = categories.find(c => c._id === formData.category)
   const canProceedStep1 = formData.category && formData.description.trim().length >= 10
-  const canProceedStep2 = true // photo optional
+  const canProceedStep2 = Boolean(photo && photoGps) // geo-tagged photo mandatory
   const canProceedStep3 = formData.lat && formData.lng
 
   const bgStyle = {
@@ -379,7 +461,19 @@ function ReportIssue() {
           {currentStep === 2 && (
             <motion.div key="step2" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }}
               className="rounded-3xl p-6 space-y-5" style={glassCard}>
-              <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Step 2 of 4 · Photo Evidence</p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-widest text-gray-400">Step 2 of 4 · Geo-Tagged Photo (Required)</p>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-[#E65100]">
+                  Mandatory
+                </span>
+              </div>
+
+              {photoError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                  <span>{photoError}</span>
+                </div>
+              )}
 
               <label
                 htmlFor="photo"
@@ -398,25 +492,46 @@ function ReportIssue() {
                     <div className="w-16 h-16 rounded-2xl mb-4 flex items-center justify-center transition-transform duration-300 group-hover:scale-110" style={{ background: 'linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(255,122,0,0.07) 100%)', border: '1px solid rgba(230,81,0,0.15)' }}>
                       <Camera size={28} className="text-[#E65100] opacity-80" />
                     </div>
-                    <p className="text-sm font-semibold text-[#0B2545] mb-1">Click to upload a photo</p>
-                    <p className="text-xs text-gray-400">JPG, PNG, WebP — up to 5 MB</p>
-                    <p className="text-[10px] text-[#E65100] mt-2 font-medium">ਫ਼ੋਟੋ ਦਰਜ ਕਰੋ · Visual evidence speeds up resolution</p>
+                    <p className="text-sm font-semibold text-[#0B2545] mb-1">Upload a geo-tagged photo *</p>
+                    <p className="text-xs text-gray-400">JPEG with GPS location metadata — up to 5 MB</p>
+                    <p className="text-[10px] text-[#E65100] mt-2 font-medium">ਫ਼ੋਟੋ ਦਰਜ ਕਰੋ · Geo-tagged visual evidence is required</p>
                   </>
                 )}
-                <input id="photo" ref={fileRef} type="file" onChange={handlePhotoChange} accept="image/*" className="sr-only" />
+                <input id="photo" ref={fileRef} type="file" onChange={handlePhotoChange} accept="image/jpeg,image/jpg" className="sr-only" />
               </label>
 
-              {photoPreview && (
-                <button type="button" onClick={() => { setPhoto(null); setPhotoPreview(null) }}
-                  className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-700 font-medium transition-colors">
-                  <X size={12} />Remove photo
-                </button>
+              {photoPreview && photoGps && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <CheckCircle size={14} className="text-[#00875A]" />
+                    Geo-tag verified ({photoGps.lat.toFixed(5)}, {photoGps.lng.toFixed(5)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhoto(null)
+                      setPhotoPreview(null)
+                      setPhotoGps(null)
+                      setPhotoError('')
+                      if (fileRef.current) fileRef.current.value = ''
+                    }}
+                    className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-medium transition-colors"
+                  >
+                    <X size={12} />Remove
+                  </button>
+                </div>
               )}
 
               <div className="flex gap-3">
                 <button type="button" onClick={() => setCurrentStep(1)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-gray-600 border border-black/10 bg-white/60 hover:bg-white/90 transition-all">← Back</button>
-                <button type="button" onClick={() => setCurrentStep(3)} className="flex-1 py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01]" style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.25)' }}>
-                  {photoPreview ? 'Next: Set Location' : 'Skip, Set Location'} <ChevronRight size={16} />
+                <button
+                  type="button"
+                  disabled={!canProceedStep2}
+                  onClick={() => setCurrentStep(3)}
+                  className="flex-1 py-3 rounded-xl text-sm font-semibold text-white flex items-center justify-center gap-2 transition-all hover:scale-[1.01] disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.25)' }}
+                >
+                  Next: Set Location <ChevronRight size={16} />
                 </button>
               </div>
             </motion.div>
@@ -448,11 +563,37 @@ function ReportIssue() {
                 <RefreshCw size={12} />Re-detect my GPS location
               </button>
 
+              {/* Location in words (auto-filled from photo GPS, editable) */}
+              <div>
+                <label htmlFor="addressText" className="block text-xs font-semibold text-[#0B2545] mb-1.5">
+                  Location in Words (Address / Landmark)
+                </label>
+                <input
+                  id="addressText"
+                  type="text"
+                  value={formData.addressText}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, addressText: e.target.value }))}
+                  placeholder="e.g., Model Town, Jalandhar, Punjab"
+                  maxLength={240}
+                  className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white/80 border border-black/10 text-[#0B2545] placeholder-gray-400 focus:outline-none focus:border-[#E65100] focus:ring-2 focus:ring-[#E65100]/15 transition"
+                />
+                <p className="text-[10px] text-gray-400 mt-1">
+                  Auto-filled from your photo&apos;s GPS metadata. Used to route to the matching city (falls back to pin coordinates if unlisted).
+                </p>
+              </div>
+
               {/* Map */}
               <div className="h-72 rounded-2xl overflow-hidden" style={{ border: '1px solid rgba(0,0,0,0.08)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.05)' }}>
                 <MapContainer center={position || fallbackCenter} zoom={fallbackZoom} style={{ height: '100%', width: '100%' }}>
                   <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='© OpenStreetMap' />
-                  <LocationMarker position={position} setPosition={setPosition} />
+                  {photoGps && (
+                    <Circle
+                      center={[photoGps.lat, photoGps.lng]}
+                      radius={MAX_FENCE_METERS}
+                      pathOptions={{ color: '#E65100', fillColor: '#E65100', fillOpacity: 0.1, weight: 2, dashArray: '5, 5' }}
+                    />
+                  )}
+                  <LocationMarker position={position} onPinMove={handlePinMove} />
                 </MapContainer>
               </div>
 

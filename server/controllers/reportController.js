@@ -24,7 +24,7 @@ const generateTicketId = () => {
 // Submit a new report (citizen only)
 export const submitReport = async (req, res) => {
   try {
-    const { category, categoryId, description, lat, lng, isAnonymous, forceNew } = req.body
+    const { category, categoryId, description, lat, lng, addressText, isAnonymous, forceNew } = req.body
     const targetCategoryInput = category || categoryId
     const userId = req.user.userId
     const userMunicipality = req.user.municipality
@@ -43,27 +43,38 @@ export const submitReport = async (req, res) => {
       return res.status(400).json({ message: 'Valid geographic latitude and longitude coordinates are required' })
     }
 
-    // Derive target municipality from the pin coordinates (server authoritative)
-    const resolvedCity = await resolveCityFromPoint({
-      lat: latNum,
-      lng: lngNum,
-      homeMunicipalityId: userMunicipality,
-    })
-
-    if (!resolvedCity || (!resolvedCity.municipality && !resolvedCity.nearestNotLive)) {
-      return res.status(400).json({
-        message: 'The selected pin location does not fall within any supported municipality boundary.',
-      })
+    // Derive target municipality: match city name in addressText first, then fall back to pin coordinates
+    let targetMunicipalityDoc = null
+    if (addressText && String(addressText).trim()) {
+      const cleanAddr = String(addressText).trim().toLowerCase()
+      const liveMunis = await Municipality.find({ isLive: true }).lean()
+      targetMunicipalityDoc =
+        liveMunis.find((m) => m.name && cleanAddr.includes(m.name.toLowerCase())) || null
     }
 
-    if (!resolvedCity.isLive || !resolvedCity.municipality) {
-      const cityName = resolvedCity.nearestNotLive?.name || 'This city'
-      return res.status(403).json({
-        message: `${cityName} is not live on Nivaran yet`,
+    if (!targetMunicipalityDoc) {
+      const resolvedCity = await resolveCityFromPoint({
+        lat: latNum,
+        lng: lngNum,
+        homeMunicipalityId: userMunicipality,
       })
+
+      if (!resolvedCity || (!resolvedCity.municipality && !resolvedCity.nearestNotLive)) {
+        return res.status(400).json({
+          message: 'The selected pin location does not fall within any supported municipality boundary.',
+        })
+      }
+
+      if (!resolvedCity.isLive || !resolvedCity.municipality) {
+        const cityName = resolvedCity.nearestNotLive?.name || 'This city'
+        return res.status(403).json({
+          message: `${cityName} is not live on Nivaran yet`,
+        })
+      }
+
+      targetMunicipalityDoc = resolvedCity.municipality
     }
 
-    const targetMunicipalityDoc = resolvedCity.municipality
     const targetMunicipalityId = targetMunicipalityDoc._id
 
     // Check cross-city daily submission limit (anti-abuse)
@@ -127,7 +138,13 @@ export const submitReport = async (req, res) => {
     if (!forceNewBool) {
       const duplicateReport = await checkForDuplicate({
         category,
-        location: { lat: latNum, lng: lngNum },
+        location: {
+        lat: latNum,
+        lng: lngNum,
+        ...(addressText && String(addressText).trim()
+          ? { addressText: String(addressText).trim().slice(0, 240) }
+          : {}),
+      },
         municipality: targetMunicipalityId,
       })
 
@@ -220,7 +237,13 @@ export const submitReport = async (req, res) => {
       routedBy,
       routingHistory,
       description,
-      location: { lat: latNum, lng: lngNum },
+      location: {
+        lat: latNum,
+        lng: lngNum,
+        ...(addressText && String(addressText).trim()
+          ? { addressText: String(addressText).trim().slice(0, 240) }
+          : {}),
+      },
       // GeoJSON Point for 2dsphere duplicate prefilter (GeoJSON order: [lng, lat])
       geoPoint: { type: 'Point', coordinates: [lngNum, latNum] },
       isAnonymous: isAnonymousBool,
@@ -944,7 +967,7 @@ export const getAssignedReports = async (req, res) => {
     const { parsePagination, buildPagination } = await import('../utils/pagination.js')
     const { page, limit, skip } = parsePagination(req, { defaultLimit: 20, maxLimit: 100 })
 
-    const queryFilter = { ...filter, assignedTo: staffId }
+    const queryFilter = { ...filter, assignedTo: staffId, status: { $ne: 'reported' } }
     const [rawReports, total] = await Promise.all([
       Report.find(queryFilter)
         .populate('category', 'name severityWeight')
@@ -1033,7 +1056,7 @@ export const getDepartmentReports = async (req, res) => {
 export const updateStatus = async (req, res) => {
   try {
     const { id } = req.params
-    const { status, resolutionNote } = req.body
+    const { status, resolutionNote, resolutionLat, resolutionLng } = req.body
     const staffId = req.user.userId
 
     const ALLOWED_STATUSES = ['acknowledged', 'in_progress', 'resolved']
@@ -1094,6 +1117,11 @@ export const updateStatus = async (req, res) => {
 
       report.resolutionNote = resolutionNote.trim()
       report.resolvedAt = new Date()
+      const rLat = parseFloat(req.body.resolutionLat)
+      const rLng = parseFloat(req.body.resolutionLng)
+      if (!isNaN(rLat) && !isNaN(rLng)) {
+        report.resolutionLocation = { lat: rLat, lng: rLng }
+      }
     } else {
       report.resolvedAt = null
     }
