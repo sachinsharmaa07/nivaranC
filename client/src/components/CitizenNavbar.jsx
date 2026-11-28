@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
+import UserAvatar from './UserAvatar'
 
 const NAV_ITEMS = [
   { label: 'होम', labelEn: 'Home', path: '/citizen', end: true },
@@ -62,12 +63,15 @@ function CitizenNavbar() {
           {/* Right side */}
           <div className="flex items-center gap-2">
             <NotificationBell />
-            <div className="hidden sm:block text-right">
-              <p className="text-xs font-semibold text-white leading-tight truncate max-w-[100px]">
-                {user?.name || 'Citizen'}
-              </p>
-              <p className="text-[10px] text-white/50">नागरिक</p>
-            </div>
+            <NavLink to="/profile" className="flex items-center gap-2 group" title="My Profile">
+              <UserAvatar src={user?.profilePhoto} name={user?.name || 'Citizen'} size={28} />
+              <div className="hidden sm:block text-right">
+                <p className="text-xs font-semibold text-white leading-tight truncate max-w-[100px]">
+                  {user?.name || 'Citizen'}
+                </p>
+                <p className="text-[10px] text-white/50">नागरिक</p>
+              </div>
+            </NavLink>
             <button
               onClick={handleLogout}
               className="text-[11px] font-semibold text-white/70 hover:text-white border border-white/20 hover:border-white/40 px-2.5 py-1 rounded transition"
