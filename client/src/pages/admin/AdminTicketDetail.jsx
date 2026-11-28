@@ -6,6 +6,7 @@ import 'leaflet/dist/leaflet.css'
 import icon from 'leaflet/dist/images/marker-icon.png'
 import iconShadow from 'leaflet/dist/images/marker-shadow.png'
 import api from '../../utils/api'
+import UserAvatar from '../../components/UserAvatar'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 
@@ -686,12 +687,23 @@ function AdminTicketDetail() {
 
                   {/* Current Assignee */}
                   <div className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs">
-                    <span className="text-gray-400 block text-[11px]">Currently Assigned:</span>
-                    <span className="font-bold text-gray-900 text-sm block mt-0.5">
-                      {report.assignedTo ? report.assignedTo.name : '⚠️ None (Unassigned)'}
-                    </span>
-                    {report.assignedTo?.email && (
-                      <span className="text-gray-500 text-[11px] block">{report.assignedTo.email}</span>
+                    <span className="text-gray-400 block text-[11px] mb-1">Currently Assigned:</span>
+                    {report.assignedTo ? (
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar src={report.assignedTo.profilePhoto} name={report.assignedTo.name} size={32} />
+                        <div className="min-w-0">
+                          <span className="font-bold text-gray-900 text-sm block truncate">
+                            {report.assignedTo.name}
+                          </span>
+                          {report.assignedTo.email && (
+                            <span className="text-gray-500 text-[11px] block truncate">{report.assignedTo.email}</span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="font-bold text-gray-900 text-sm block mt-0.5">
+                        ⚠️ None (Unassigned)
+                      </span>
                     )}
                   </div>
 
