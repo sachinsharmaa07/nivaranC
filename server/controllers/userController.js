@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import User from '../models/User.js'
+import imagekit from '../config/imagekit.js'
+import { toFile } from '@imagekit/nodejs'
 
 const generateToken = (user) => {
   return jwt.sign(
@@ -30,6 +32,7 @@ const buildUserResponse = (user) => ({
   employeeId: user.employeeId || '',
   applicationStatus: user.applicationStatus || null,
   isPrimaryAdmin: user.isPrimaryAdmin || false,
+  profilePhoto: user.profilePhoto?.url || null,
   createdAt: user.createdAt,
 })
 
@@ -105,8 +108,7 @@ export const updateProfile = async (req, res) => {
   }
 }
 
-export const changePassword = async (req, res) => {
-  try {
+export const changePassword = async (req, res) => {  try {
     const { currentPassword, newPassword } = req.body
 
     if (!currentPassword || !newPassword) {
@@ -140,5 +142,82 @@ export const changePassword = async (req, res) => {
   } catch (error) {
     console.error('changePassword error:', error)
     res.status(500).json({ message: 'Server error changing password' })
+  }
+}
+
+// POST /api/users/me/photo — upload / replace profile photo (all roles)
+export const uploadProfilePhoto = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'No image file provided' })
+    }
+
+    const user = await User.findById(req.user._id)
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+
+    // Delete previous photo from ImageKit if it exists
+    if (user.profilePhoto?.fileId) {
+    try {
+      await imagekit.files.delete(user.profilePhoto.fileId)
+    } catch (deleteErr) {
+      console.warn('Failed to delete old profile photo from ImageKit:', deleteErr.message)
+    }
+  }
+
+  const fileName = `profile_${user._id}_${Date.now()}`
+  const uploadResponse = await imagekit.files.upload({
+    file: await toFile(req.file.buffer, fileName, { type: req.file.mimetype }),
+    fileName,
+    folder: '/nivaran/profiles',
+    useUniqueFileName: true,
+    tags: [`role:${user.role}`, `user:${user._id}`],
+  })
+
+    // Upload new photo to ImageKit
+    
+    user.profilePhoto = {
+      url: uploadResponse.url,
+      fileId: uploadResponse.fileId,
+    }
+    await user.save()
+
+    res.status(200).json({
+      message: 'Profile photo updated',
+      profilePhoto: uploadResponse.url,
+    })
+  } catch (error) {
+    console.error('uploadProfilePhoto error:', error)
+    res.status(500).json({ message: 'Server error uploading profile photo' })
+  }
+}
+
+// DELETE /api/users/me/photo — remove profile photo (all roles)
+export const deleteProfilePhoto = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id)
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+
+    if (!user.profilePhoto?.fileId) {
+      return res.status(400).json({ message: 'No profile photo to delete' })
+    }
+
+    // Delete from ImageKit
+    try {
+      await imagekit.files.delete(user.profilePhoto.fileId)
+    } catch (deleteErr) {
+      console.warn('Failed to delete profile photo from ImageKit:', deleteErr.message)
+    }
+
+    user.profilePhoto = { url: null, fileId: null }
+    await user.save()
+
+    res.status(200).json({ message: 'Profile photo removed' })
+  } catch (error) {
+    console.error('deleteProfilePhoto error:', error)
+    res.status(500).json({ message: 'Server error deleting profile photo' })
   }
 }
