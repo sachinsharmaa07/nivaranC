@@ -1,6 +1,5 @@
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import NotificationBell from './NotificationBell'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -230,11 +229,6 @@ export default function AdminNavbar() {
                 >
                   <Radio size={10} className="animate-pulse" />
                   <span>RTS ACTIVE</span>
-                </div>
-
-                {/* Notification Bell with glass highlight */}
-                <div className="rounded-full hover:bg-slate-100 transition-colors p-1">
-                  <NotificationBell />
                 </div>
 
                 {/* Profile Avatar Pill */}
