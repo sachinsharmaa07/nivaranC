@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from './NotificationBell'
+import UserAvatar from './UserAvatar'
 
 function StaffNavbar() {
   const { user, logout } = useAuth()
@@ -35,15 +36,13 @@ function StaffNavbar() {
           <NotificationBell />
           <NavLink
             to="/profile"
-            className={({ isActive }) =>
-              `text-[11px] font-semibold border px-2.5 py-1 rounded transition ${
-                isActive
-                  ? 'text-white border-white/60 bg-white/15'
-                  : 'text-white/70 hover:text-white border-white/20 hover:border-white/40'
-              }`
-            }
+            className="flex items-center gap-2 group"
+            title="My Profile"
           >
-            Profile
+            <UserAvatar src={user?.profilePhoto} name={user?.name || 'Staff'} size={30} />
+            <span className="hidden sm:block text-[11px] font-semibold text-white/80 group-hover:text-white truncate max-w-[80px] transition">
+              {user?.name}
+            </span>
           </NavLink>
           <button
             onClick={handleLogout}
