@@ -20,7 +20,10 @@ import cityRequestRoutes from './routes/cityRequestRoutes.js'
 import adminModerationRoutes from './routes/adminModerationRoutes.js'
 import legalRoutes from './routes/legalRoutes.js'
 import meRoutes from './routes/meRoutes.js'
+import contactRoutes from './routes/contactRoutes.js'
+import messageRoutes from './routes/messageRoutes.js'
 import { initSlaCron } from './services/slaCron.js'
+import { initMessageEmailCron } from './services/messageEmailJob.js'
 import { seedCivicDefaults } from './utils/seedCivicDefaults.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -59,6 +62,9 @@ connectDB()
 
 // Initialize SLA Escalation Cron (Phase 7)
 initSlaCron()
+
+// Initialize Message Unread Email Cron
+initMessageEmailCron()
 
 // Seed default Civic Atelier chapters into DB (idempotent)
 seedCivicDefaults()
@@ -129,6 +135,8 @@ app.use('/api/admin/moderation', adminModerationRoutes)
 app.use('/api/city-requests', cityRequestRoutes)
 app.use('/api/legal', legalRoutes)
 app.use('/api/me', meRoutes)
+app.use('/api/contact', contactRoutes)
+app.use('/api/messages', messageRoutes)
 
 // Error handling middleware
 app.use((err, req, res, next) => {

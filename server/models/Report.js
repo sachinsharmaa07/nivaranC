@@ -119,6 +119,10 @@ const reportSchema = new mongoose.Schema({
   resolutionPhotoUrl: {
     type: String,
   },
+  resolutionLocation: {
+    lat: { type: Number },
+    lng: { type: Number },
+  },
   location: {
     lat: {
       type: Number,

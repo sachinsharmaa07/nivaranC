@@ -17,11 +17,14 @@ export const MAX_LENGTHS = {
 /**
  * Strip HTML tags, script/style blocks, and dangerous control characters, then trim.
  * Preserves newlines (\n, \r) and tabs (\t) for readable multi-line descriptions/notes.
+ * Supports optional `{ maxLength }` slicing for callers like messaging controllers.
  *
  * @param {*} input
+ * @param {object} [opts]
+ * @param {number} [opts.maxLength]
  * @returns {string}
  */
-export function sanitizeText(input) {
+export function sanitizeText(input, opts = {}) {
   if (input === null || input === undefined) return ''
   let str = String(input)
 
@@ -34,7 +37,11 @@ export function sanitizeText(input) {
   // eslint-disable-next-line no-control-regex
   str = str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
 
-  return str.trim()
+  str = str.trim()
+  if (typeof opts?.maxLength === 'number' && opts.maxLength >= 0 && str.length > opts.maxLength) {
+    str = str.slice(0, opts.maxLength).trim()
+  }
+  return str
 }
 
 /**

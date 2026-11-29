@@ -101,14 +101,15 @@ function CitizenNavbar() {
                 to={item.path}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 ${
+                  `relative px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-all duration-200 flex items-center gap-1.5 ${
                     isActive
                       ? 'text-white bg-slate-900 shadow-[0_2px_8px_rgba(15,23,42,0.25)] font-bold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
                   }`
                 }
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.hasUnread && <UnreadBadge theme="citizen" />}
               </NavLink>
             ))}
           </nav>

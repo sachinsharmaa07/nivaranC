@@ -440,7 +440,7 @@ export const resendOTP = async (req, res) => {
 // Login
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body
+    const { email, password, portalRole } = req.body
 
     // Guard against operator injection / non-string payloads
     if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
@@ -475,6 +475,17 @@ export const login = async (req, res) => {
       hadExpiredLockout = true
     }
 
+    // Enforce Citizen vs Municipal Staff portal toggle when provided
+    if (portalRole === 'citizen' && user.role !== 'citizen') {
+      return res.status(403).json({
+        message: 'This is a municipal account. Please switch to the Municipal Staff tab to sign in.',
+      })
+    }
+    if (portalRole === 'staff' && user.role === 'citizen') {
+      return res.status(403).json({
+        message: 'This is a citizen account. Please switch to the Citizen tab to sign in.',
+      })
+    }
     // Check if user is verified
     if (!user.isVerified) {
       return res.status(403).json({

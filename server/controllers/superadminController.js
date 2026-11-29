@@ -45,7 +45,7 @@ import {
 // Helpers
 // ──────────────────────────────────────────────
 
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173'
+const CLIENT_URL = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim()
 
 /** Write an audit log entry. Never throws – logs error on failure. */
 const audit = async (actor, action, opts = {}) => {

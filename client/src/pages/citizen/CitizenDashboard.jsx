@@ -37,19 +37,19 @@ function useCountUp(target, duration = 1400, delay = 0) {
 
 function getGreeting() {
   const h = new Date().getHours()
-  if (h < 5)  return { en: 'Good night',     hi: 'ਸ਼ੁਭ ਰਾਤ',     icon: '🌙' }
-  if (h < 12) return { en: 'Good morning',   hi: 'ਸ਼ੁਭ ਸਵੇਰ',    icon: '🌅' }
-  if (h < 17) return { en: 'Good afternoon', hi: 'ਸ਼ੁਭ ਦੁਪਹਿਰ',  icon: '☀️' }
-  return       { en: 'Good evening',          hi: 'ਸ਼ੁਭ ਸ਼ਾਮ',    icon: '🌆' }
+  if (h < 5) return { en: 'Good night', hi: 'ਸ਼ੁਭ ਰਾਤ', icon: '🌙' }
+  if (h < 12) return { en: 'Good morning', hi: 'ਸ਼ੁਭ ਸਵੇਰ', icon: '🌅' }
+  if (h < 17) return { en: 'Good afternoon', hi: 'ਸ਼ੁਭ ਦੁਪਹਿਰ', icon: '☀️' }
+  return { en: 'Good evening', hi: 'ਸ਼ੁਭ ਸ਼ਾਮ', icon: '🌆' }
 }
 
 /* status → style map */
 const STATUS_META = {
-  reported:    { label: 'Pending',     color: '#F59E0B', bg: 'rgba(245,158,11,0.12)',  dot: '#F59E0B' },
-  acknowledged:{ label: 'Acknowledged',color: '#0277BD', bg: 'rgba(2,119,189,0.1)',    dot: '#0277BD' },
-  in_progress: { label: 'In Progress', color: '#E65100', bg: 'rgba(230,81,0,0.1)',     dot: '#E65100' },
-  resolved:    { label: 'Resolved',    color: '#00875A', bg: 'rgba(0,135,90,0.1)',     dot: '#00875A' },
-  disputed:    { label: 'Disputed',    color: '#DC2626', bg: 'rgba(220,38,38,0.08)',   dot: '#DC2626' },
+  reported: { label: 'Pending', color: '#F59E0B', bg: 'rgba(245,158,11,0.12)', dot: '#F59E0B' },
+  acknowledged: { label: 'Acknowledged', color: '#0277BD', bg: 'rgba(2,119,189,0.1)', dot: '#0277BD' },
+  in_progress: { label: 'In Progress', color: '#E65100', bg: 'rgba(230,81,0,0.1)', dot: '#E65100' },
+  resolved: { label: 'Resolved', color: '#00875A', bg: 'rgba(0,135,90,0.1)', dot: '#00875A' },
+  disputed: { label: 'Disputed', color: '#DC2626', bg: 'rgba(220,38,38,0.08)', dot: '#DC2626' },
 }
 
 /* civic live ticker items */
@@ -368,13 +368,18 @@ function CitizenDashboard() {
   }, [user, navigate])
   const [resolutionRate, setResolutionRate] = useState(0)
 
-  /* Fetch real recent reports */
+  const [allReports, setAllReports] = useState([])
+  const [totalReportsCount, setTotalReportsCount] = useState(0)
+
+  /* Fetch real reports */
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await api.get('/api/reports/mine', { params: { page: 1, limit: 5 } })
+        const res = await api.get('/api/reports/mine', { params: { page: 1, limit: 100 } })
         const reports = res.data.reports || []
-        setRecentReports(reports)
+        setAllReports(reports)
+        setRecentReports(reports.slice(0, 5))
+        setTotalReportsCount(res.data.pagination?.total ?? reports.length)
         /* compute resolution rate from fetched reports */
         if (reports.length) {
           const resolved = reports.filter(r => r.status === 'resolved').length
@@ -386,11 +391,11 @@ function CitizenDashboard() {
     load()
   }, [])
 
-  /* Stats derived from recent reports + user data */
-  const totalFiled   = recentReports.length          // could be pagination.total if available
-  const resolvedN    = recentReports.filter(r => r.status === 'resolved').length
-  const pendingN     = recentReports.filter(r => r.status !== 'resolved').length
-  const upvotesGiven = recentReports.reduce((acc, r) => acc + (r.upvotes?.length || 0), 0)
+  /* Stats derived from all fetched reports + pagination total */
+  const totalFiled = totalReportsCount
+  const resolvedN = allReports.filter(r => r.status === 'resolved').length
+  const pendingN = allReports.filter(r => r.status !== 'resolved').length
+  const upvotesGiven = allReports.reduce((acc, r) => acc + (r.upvotes?.length || 0), 0)
 
   const bgStyle = {
     background: '#F5F3EF',
@@ -410,142 +415,109 @@ function CitizenDashboard() {
           CINEMATIC HERO — full-width dark card
           Sits under the floating pill navbar naturally
          ══════════════════════════════════════════════════ */}
-      <motion.div
+      <motion.section
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.6 }}
-        className="relative overflow-hidden"
+        transition={{ duration: 0.5 }}
+        className="relative overflow-hidden border-b border-white/10"
         style={{
-          background: 'linear-gradient(145deg, #060D1F 0%, #0B2545 45%, #102E50 70%, #0E1F3A 100%)',
-          minHeight: '320px',
-          marginTop: '-16px',          /* overlap the spacer div so no gap shows */
+          background: 'radial-gradient(circle at 80% 20%, #132F5B 0%, #091B3A 45%, #040B1A 100%)',
+          marginTop: '-16px',
           paddingTop: '16px',
         }}
       >
-        {/* City silhouette */}
+        {/* Drifting Aurora Mesh Orbs */}
+        <motion.div
+          animate={{ x: [0, 40, -20, 0], y: [0, -25, 20, 0], scale: [1, 1.15, 0.95, 1] }}
+          transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-28 -right-20 w-[460px] h-[460px] rounded-full pointer-events-none blur-3xl opacity-70"
+          style={{ background: 'radial-gradient(circle, rgba(230,81,0,0.32) 0%, rgba(255,122,0,0.08) 50%, transparent 72%)' }}
+        />
+        <motion.div
+          animate={{ x: [0, -30, 25, 0], y: [0, 25, -20, 0], scale: [1, 1.1, 0.92, 1] }}
+          transition={{ duration: 19, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -bottom-32 -left-20 w-[420px] h-[420px] rounded-full pointer-events-none blur-3xl opacity-60"
+          style={{ background: 'radial-gradient(circle, rgba(0,135,90,0.28) 0%, rgba(16,185,129,0.06) 50%, transparent 72%)' }}
+        />
+
+        {/* Perspective Architectural Grid */}
         <div
-          className="absolute bottom-0 left-0 right-0 h-32 opacity-[0.04] pointer-events-none"
+          className="absolute inset-0 opacity-[0.05] pointer-events-none"
           style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 120'%3E%3Cpath fill='white' d='M0,96L60,80L80,80L80,48L100,48L100,64L120,64L120,32L160,32L160,64L180,64L180,48L200,48L200,80L240,80L240,56L280,56L280,80L320,80L320,40L360,40L360,80L400,80L400,56L440,56L440,80L480,80L480,48L520,48L520,64L560,64L560,32L600,32L600,64L620,64L620,48L640,48L640,80L680,80L680,56L720,56L720,80L760,80L760,40L800,40L800,80L840,80L840,56L880,56L880,80L920,80L920,48L960,48L960,64L1000,64L1000,32L1040,32L1040,64L1060,64L1060,48L1080,48L1080,80L1120,80L1120,56L1160,56L1160,80L1200,80L1200,40L1240,40L1240,80L1280,80L1280,56L1320,56L1320,80L1360,80L1360,48L1400,48L1400,80L1440,80L1440,120L0,120Z'/%3E%3C/svg%3E")`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'bottom',
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)',
+            backgroundSize: '42px 42px',
+            maskImage: 'radial-gradient(ellipse 85% 80% at 50% 45%, black 35%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 85% 80% at 50% 45%, black 35%, transparent 100%)',
           }}
         />
 
-        {/* Noise grain */}
-        <div className="absolute inset-0 opacity-[0.025] mix-blend-overlay pointer-events-none" style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")` }} />
-
-        {/* Ambient glows */}
-        <div className="absolute -top-16 -right-16 w-80 h-80 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(230,81,0,0.18) 0%, transparent 65%)' }} />
-        <div className="absolute top-1/2 left-1/3 w-96 h-64 rounded-full pointer-events-none" style={{ background: 'radial-gradient(ellipse, rgba(11,37,69,0.5) 0%, transparent 70%)' }} />
-        <div className="absolute -bottom-8 -left-8 w-56 h-56 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(0,135,90,0.12) 0%, transparent 65%)' }} />
-
-        {/* Subtle grid */}
-        <div
-          className="absolute inset-0 opacity-[0.03] pointer-events-none"
-          style={{
-            backgroundImage: 'linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-          }}
-        />
-
-        {/* Hero content — extra top padding so pill doesn't overlap */}
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-16 pb-8">
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-8">
-
-            {/* Left — greeting + name */}
-            <div className="flex-1">
-              {/* Greeting pill */}
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 24, delay: 0.1 }}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-5"
-                style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)', backdropFilter: 'blur(12px)' }}
-              >
-                <span>{greeting.icon}</span>
-                <span className="text-[10px] font-semibold text-white/70 uppercase tracking-widest">{greeting.hi}</span>
-                <span className="w-px h-3 bg-white/20" />
-                <span className="text-[10px] font-semibold text-white/50 uppercase tracking-widest">{greeting.en}</span>
-              </motion.div>
-
-              {/* Name */}
-              <motion.h1
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 24, delay: 0.15 }}
-                className="font-display font-black text-white mb-3 leading-tight"
-                style={{ fontSize: 'clamp(2rem, 5vw, 3rem)' }}
-              >
-                {user?.name || 'Citizen'}
-              </motion.h1>
-
-              {/* Badges row */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.25 }}
-                className="flex flex-wrap items-center gap-2 mb-6"
-              >
-                {user?.municipality?.name && (
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1.5 rounded-full" style={{ background: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.85)', border: '1px solid rgba(255,255,255,0.18)' }}>
-                    <MapPin size={9} />
-                    {user.municipality.name}
-                    {user.state && `, ${user.state}`}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1.5 rounded-full" style={{ background: 'rgba(0,135,90,0.2)', color: '#4ade80', border: '1px solid rgba(0,135,90,0.35)' }}>
-                  <Shield size={9} />Verified Citizen
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1.5 rounded-full" style={{ background: 'rgba(230,81,0,0.18)', color: '#FFAB76', border: '1px solid rgba(230,81,0,0.35)' }}>
-                  <Flame size={9} />Active Reporter
-                </span>
-              </motion.div>
-
-              {/* Civic ticker */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.35 }}
-                className="rounded-xl px-4 py-2.5 max-w-lg"
-                style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-              >
-                <CivicTicker />
-              </motion.div>
-            </div>
-
-            {/* Right — health ring + stat pills */}
+        {/* Main Hero Container */}
+        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 pt-16 pb-12">
+          <div className="max-w-2xl space-y-5">
+            {/* Top Status Pill */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 240, damping: 24, delay: 0.2 }}
-              className="flex flex-col items-center gap-5"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+              className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.07] border border-white/15 backdrop-blur-md"
             >
-              {/* Ward health ring */}
-              <div
-                className="rounded-2xl px-6 py-5 flex flex-col items-center gap-1 relative overflow-hidden"
-                style={{ background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(16px)', minWidth: '160px' }}
-              >
-                <div className="text-[9px] text-white/40 uppercase tracking-widest mb-2 flex items-center gap-1.5">
-                  <Activity size={9} />Ward Health Score
-                </div>
-                <HealthRing rate={resolutionRate || 72} />
-                <p className="text-[9px] text-white/40 mt-2 text-center">ਵਾਰਡ ਸਿਹਤ · Resolution Rate</p>
-              </div>
-
-              {/* 3-col stat pills */}
-              <div className="grid grid-cols-3 gap-2 w-full">
-                <StatPill value={totalFiled || 12} label="Filed" labelHi="ਕੁੱਲ" color="#E65100" icon={FileText} delay={300} />
-                <StatPill value={resolvedN || 7} label="Done" labelHi="ਹੱਲ" color="#00875A" icon={CheckCircle} delay={380} />
-                <StatPill value={pendingN || 5} label="Open" labelHi="ਲੰਬਿਤ" color="#F59E0B" icon={Clock} delay={460} />
-              </div>
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+              </span>
+              <span className="text-[11px] font-bold text-white/90 tracking-wide">
+                {user?.municipality?.name ? `${user.municipality.name} · Live Civic Grid` : 'Nivaran Civic Grid'}
+              </span>
+              <span className="w-px h-3 bg-white/20" />
+              <span className="text-[10px] font-medium text-amber-300/90 uppercase tracking-widest">
+                {greeting.icon} {greeting.en}
+              </span>
             </motion.div>
+
+            {/* Headline */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 250, damping: 24, delay: 0.08 }}
+            >
+              <h1
+                className="font-display font-black tracking-tight text-white leading-[1.08]"
+                style={{ fontSize: 'clamp(2.2rem, 5vw, 3.4rem)' }}
+              >
+                Sat Sri Akal,{' '}
+                <span className="bg-gradient-to-r from-amber-200 via-orange-300 to-amber-400 bg-clip-text text-transparent">
+                  {user?.name?.split(' ')[0] || 'Citizen'}
+                </span>
+              </h1>
+              <p className="text-sm sm:text-base text-slate-300/80 mt-2.5 leading-relaxed">
+                Your direct line to municipal action — report geo-tagged issues and track resolution in real time.
+              </p>
+            </motion.div>
+
+            {/* Single Primary CTA + Live Ticker */}
+            {/* <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.16 }}
+              className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1"
+            >
+              <button
+                onClick={() => navigate('/citizen/report')}
+                className="group inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-xs font-bold text-white shadow-[0_10px_28px_rgba(230,81,0,0.4)] transition-all hover:scale-[1.03] active:scale-[0.98] shrink-0"
+                style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)' }}
+              >
+                <Plus size={16} className="transition-transform group-hover:rotate-90" />
+                <span>Report an Issue</span>
+              </button>
+
+              <div className="flex-1 rounded-2xl px-4 py-2.5 bg-white/[0.05] border border-white/10 backdrop-blur-md">
+                <CivicTicker />
+              </div>
+            </motion.div> */}
           </div>
         </div>
-
-        {/* Bottom smooth fade into light page */}
-        <div className="absolute bottom-0 left-0 right-0 h-16 pointer-events-none" style={{ background: 'linear-gradient(to bottom, transparent, #F5F3EF)' }} />
-      </motion.div>
+      </motion.section>
 
       {/* ══════════════════════════════════════════════════
           MAIN CONTENT
@@ -602,10 +574,10 @@ function CitizenDashboard() {
           </motion.div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <ImpactCard value={totalFiled || 12} label="Reports Filed" labelHi="ਦਰਜ ਕੀਤੀਆਂ" sub="Total submitted" icon={FileText} color="#0B2545" grad="linear-gradient(135deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0.04) 100%)" delay={300} />
-            <ImpactCard value={resolvedN || 7} label="Resolved" labelHi="ਹੱਲ ਹੋਈਆਂ" sub="Issues closed" icon={CheckCircle} color="#00875A" grad="linear-gradient(135deg, rgba(0,135,90,0.1) 0%, rgba(0,135,90,0.05) 100%)" delay={380} />
-            <ImpactCard value={pendingN || 5} label="In Progress" labelHi="ਪ੍ਰਕਿਰਿਆ ਵਿੱਚ" sub="Awaiting closure" icon={Clock} color="#E65100" grad="linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(230,81,0,0.05) 100%)" delay={460} />
-            <ImpactCard value={upvotesGiven || 34} label="Community" labelHi="ਭਾਈਚਾਰਾ" sub="Upvotes received" icon={ThumbsUp} color="#6A1B9A" grad="linear-gradient(135deg, rgba(106,27,154,0.1) 0%, rgba(106,27,154,0.05) 100%)" delay={540} />
+            <ImpactCard value={totalFiled ?? 0} label="Reports Filed" labelHi="ਦਰਜ ਕੀਤੀਆਂ" sub="Total submitted" icon={FileText} color="#0B2545" grad="linear-gradient(135deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0.04) 100%)" delay={300} />
+            <ImpactCard value={resolvedN ?? 0} label="Resolved" labelHi="ਹੱਲ ਹੋਈਆਂ" sub="Issues closed" icon={CheckCircle} color="#00875A" grad="linear-gradient(135deg, rgba(0,135,90,0.1) 0%, rgba(0,135,90,0.05) 100%)" delay={380} />
+            <ImpactCard value={pendingN ?? 0} label="In Progress" labelHi="ਪ੍ਰਕਿਰਿਆ ਵਿੱਚ" sub="Awaiting closure" icon={Clock} color="#E65100" grad="linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(230,81,0,0.05) 100%)" delay={460} />
+            <ImpactCard value={upvotesGiven ?? 0} label="Community" labelHi="ਭਾਈਚਾਰਾ" sub="Upvotes received" icon={ThumbsUp} color="#6A1B9A" grad="linear-gradient(135deg, rgba(106,27,154,0.1) 0%, rgba(106,27,154,0.05) 100%)" delay={540} />
           </div>
         </div>
 
@@ -660,7 +632,7 @@ function CitizenDashboard() {
             <div className="px-5 py-4">
               {reportsLoading ? (
                 <div className="space-y-4">
-                  {[1,2,3].map(i => (
+                  {[1, 2, 3].map(i => (
                     <div key={i} className="flex gap-3 animate-pulse">
                       <div className="w-7 h-7 rounded-full bg-black/06 flex-shrink-0" />
                       <div className="flex-1 space-y-1.5 pt-1">

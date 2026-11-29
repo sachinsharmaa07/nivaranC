@@ -232,6 +232,15 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  // ── Messaging moderation & notification preferences ──────────────────────
+  messagingBlockedUntil: {
+    type: Date,
+    default: null,
+  },
+  messageEmailNotifications: {
+    type: Boolean,
+    default: true,
+  },
 }, {
   timestamps: true,
 })

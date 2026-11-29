@@ -30,7 +30,7 @@ const generateTicketId = () => {
 export const submitReport = async (req, res) => {
   const userId = req.user.userId
   try {
-    const { category, categoryId, title, description, lat, lng, isAnonymous, forceNew } = req.body
+    const { category, categoryId, title, description, lat, lng, addressText, isAnonymous, forceNew } = req.body
     const targetCategoryInput = category || categoryId
     const userMunicipality = req.user.municipality
 
@@ -57,6 +57,12 @@ export const submitReport = async (req, res) => {
       return res.status(400).json({ message: descErr })
     }
 
+    const { value: cleanAddressText } = validateText(addressText, 'notes', {
+      required: false,
+      maxLength: 240,
+      label: 'Address',
+    })
+
     const latNum = parseFloat(lat)
     const lngNum = parseFloat(lng)
     if (isNaN(latNum) || isNaN(lngNum) || latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
@@ -64,29 +70,47 @@ export const submitReport = async (req, res) => {
       return res.status(400).json({ message: 'Valid geographic latitude and longitude coordinates are required' })
     }
 
-    // Derive target municipality from the pin coordinates (server authoritative)
-    const resolvedCity = await resolveCityFromPoint({
-      lat: latNum,
-      lng: lngNum,
-      homeMunicipalityId: userMunicipality,
-    })
-
-    if (!resolvedCity || (!resolvedCity.municipality && !resolvedCity.nearestNotLive)) {
-      await rollbackReportLimitHit(userId)
-      return res.status(400).json({
-        message: 'The selected pin location does not fall within any supported municipality boundary.',
-      })
+    // Derive target municipality: match live city name in addressText first, then fall back to pin coordinates
+    let targetMunicipalityDoc = null
+    if (cleanAddressText) {
+      const cleanAddr = cleanAddressText.toLowerCase()
+      const activeMunis = await Municipality.find({ isActive: true }).lean()
+      for (const m of activeMunis) {
+        if (m.name && cleanAddr.includes(m.name.toLowerCase())) {
+          const { isLive } = await getCityStatus(m._id)
+          if (isLive) {
+            targetMunicipalityDoc = m
+            break
+          }
+        }
+      }
     }
 
-    if (!resolvedCity.isLive || !resolvedCity.municipality) {
-      await rollbackReportLimitHit(userId)
-      const cityName = resolvedCity.nearestNotLive?.name || 'This city'
-      return res.status(403).json({
-        message: `${cityName} is not live on Nivaran yet`,
+    if (!targetMunicipalityDoc) {
+      const resolvedCity = await resolveCityFromPoint({
+        lat: latNum,
+        lng: lngNum,
+        homeMunicipalityId: userMunicipality,
       })
+
+      if (!resolvedCity || (!resolvedCity.municipality && !resolvedCity.nearestNotLive)) {
+        await rollbackReportLimitHit(userId)
+        return res.status(400).json({
+          message: 'The selected pin location does not fall within any supported municipality boundary.',
+        })
+      }
+
+      if (!resolvedCity.isLive || !resolvedCity.municipality) {
+        await rollbackReportLimitHit(userId)
+        const cityName = resolvedCity.nearestNotLive?.name || 'This city'
+        return res.status(403).json({
+          message: `${cityName} is not live on Nivaran yet`,
+        })
+      }
+
+      targetMunicipalityDoc = resolvedCity.municipality
     }
 
-    const targetMunicipalityDoc = resolvedCity.municipality
     const targetMunicipalityId = targetMunicipalityDoc._id
 
     // Check cross-city daily submission limit (anti-abuse)
@@ -197,13 +221,17 @@ export const submitReport = async (req, res) => {
         })
       }
 
-      // Check for duplicate in target municipality (clean submissions only)
-      if (!forceNewBool) {
-        const duplicateReport = await checkForDuplicate({
-          category: categoryDoc._id,
-          location: { lat: latNum, lng: lngNum },
-          municipality: targetMunicipalityId,
-        })
+    // Check for duplicate in target municipality (clean submissions only)
+    if (!forceNewBool) {
+      const duplicateReport = await checkForDuplicate({
+        category: categoryDoc._id,
+        location: {
+          lat: latNum,
+          lng: lngNum,
+          ...(cleanAddressText ? { addressText: cleanAddressText } : {}),
+        },
+        municipality: targetMunicipalityId,
+      })
 
         if (duplicateReport) {
           await rollbackReportLimitHit(userId)
@@ -303,7 +331,11 @@ export const submitReport = async (req, res) => {
       routingHistory,
       title: cleanTitle,
       description: cleanDescription,
-      location: { lat: latNum, lng: lngNum },
+      location: {
+        lat: latNum,
+        lng: lngNum,
+        ...(cleanAddressText ? { addressText: cleanAddressText } : {}),
+      },
       // GeoJSON Point for 2dsphere duplicate prefilter (GeoJSON order: [lng, lat])
       geoPoint: { type: 'Point', coordinates: [lngNum, latNum] },
       isAnonymous: isAnonymousBool,
@@ -1174,7 +1206,7 @@ export const getDepartmentReports = async (req, res) => {
 export const updateStatus = async (req, res) => {
   try {
     const { id } = req.params
-    const { status, resolutionNote } = req.body
+    const { status, resolutionNote, resolutionLat, resolutionLng } = req.body
     const staffId = req.user.userId
 
     const ALLOWED_STATUSES = ['acknowledged', 'in_progress', 'resolved']
@@ -1241,6 +1273,11 @@ export const updateStatus = async (req, res) => {
 
       report.resolutionNote = cleanResolutionNote
       report.resolvedAt = new Date()
+      const rLat = parseFloat(req.body.resolutionLat)
+      const rLng = parseFloat(req.body.resolutionLng)
+      if (!isNaN(rLat) && !isNaN(rLng)) {
+        report.resolutionLocation = { lat: rLat, lng: rLng }
+      }
     } else {
       report.resolvedAt = null
     }
@@ -1364,7 +1401,7 @@ export const getAllReports = async (req, res) => {
         .populate('department', 'name key agencyType agencyCode isExternal')
         .populate('citizen', 'name email moderationStrikes reportingRestrictedUntil')
         .populate('assignedTo', 'name email')
-        .sort({ departmentUnresolved: -1, priorityScore: -1, createdAt: -1, _id: -1 })
+        .sort({ departmentUnresolved: -1, createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),

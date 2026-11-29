@@ -413,14 +413,26 @@ function ReportDetail() {
               ))}
             </div>
 
-            {/* Upvote button */}
-            <button
-              onClick={handleUpvote}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:scale-105 active:scale-95"
-              style={{ background: 'rgba(230,81,0,0.08)', color: '#E65100', border: '1px solid rgba(230,81,0,0.2)' }}
-            >
-              <ThumbsUp size={14} />Upvote ({report.upvotes?.length || 0})
-            </button>
+            {/* Action buttons (Upvote & Message Office) */}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                onClick={handleUpvote}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:scale-105 active:scale-95"
+                style={{ background: 'rgba(230,81,0,0.08)', color: '#E65100', border: '1px solid rgba(230,81,0,0.2)' }}
+              >
+                <ThumbsUp size={14} />Upvote ({report.upvotes?.length || 0})
+              </button>
+
+              {isOwner && (
+                <button
+                  onClick={() => navigate(`/messages?reportId=${report._id}`)}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all hover:scale-105 active:scale-95 bg-[#0B2545]/5 text-[#0B2545] border border-[#0B2545]/15 hover:bg-[#0B2545]/10"
+                >
+                  <MessageSquare size={14} />
+                  <span>Message City Office</span>
+                </button>
+              )}
+            </div>
           </div>
         </motion.div>
 

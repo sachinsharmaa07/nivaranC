@@ -91,6 +91,11 @@ export const auth = async (req, res, next) => {
       reportingRestrictedUntil: currentlyRestricted ? restrictedUntilDate : null,
       restrictedUntil: currentlyRestricted ? restrictedUntilDate : null,
       moderationStrikes: user.moderationStrikes || 0,
+      // Messaging & application context
+      applicationStatus: user.applicationStatus || null,
+      isActive: user.isActive,
+      messagingBlockedUntil: user.messagingBlockedUntil || null,
+      messageEmailNotifications: user.messageEmailNotifications ?? true,
     }
 
     next()
