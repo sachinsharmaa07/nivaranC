@@ -32,6 +32,8 @@ function SetPassword() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const [photoFile, setPhotoFile] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState(null)
 
   useEffect(() => {
     if (!token) {
@@ -43,6 +45,7 @@ function SetPassword() {
   const passwordsMatch = password.length > 0 && password === confirm
 
   const validate = () => {
+    if (!photoFile) return 'Profile photo is required to complete account setup.'
     if (!hasMinLength) return 'Password must be at least 8 characters.'
     if (!passwordsMatch) return 'Passwords do not match.'
     return null
@@ -59,7 +62,13 @@ function SetPassword() {
     setError('')
     setLoading(true)
     try {
-      const res = await api.post('/api/auth/set-password', { token, password })
+      const fd = new FormData()
+      fd.append('token', token)
+      fd.append('password', password)
+      if (photoFile) fd.append('photo', photoFile)
+      const res = await api.post('/api/auth/set-password', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       login(res.data.token, res.data.user)
       setDone(true)
       setTimeout(() => navigate('/admin'), 1800)
@@ -145,6 +154,36 @@ function SetPassword() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4" id="set-password-form">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Profile Photo *
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {photoPreview ? (
+                      <img
+                        src={photoPreview}
+                        alt="Profile preview"
+                        className="w-12 h-12 rounded-full object-cover border border-slate-200 flex-shrink-0"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 text-[10px] font-bold flex-shrink-0">
+                        Photo
+                      </div>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      required
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null
+                        setPhotoFile(file)
+                        setPhotoPreview(file ? URL.createObjectURL(file) : null)
+                      }}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-[#0B2545] hover:file:bg-slate-200 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label
                     htmlFor="sp-password"

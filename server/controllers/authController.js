@@ -13,6 +13,8 @@ import { envInt } from '../middleware/rateLimits.js'
 import { emitLog, redactError, maskEmail } from '../utils/redact.js'
 import { acceptedConsentPayload, hasCurrentConsent } from '../constants/legal.js'
 import { disconnectUserSockets } from '../config/socket.js'
+import { verifyUploadedImage, prepareImage } from '../utils/imageSafety.js'
+import { uploadPhoto } from '../services/photoStorage.js'
 
 // Generate 6-digit OTP using CSPRNG
 const generateOTP = () => {
@@ -56,6 +58,17 @@ export const register = async (req, res) => {
     if (!password || typeof password !== 'string') {
       return res.status(400).json({ message: 'Password is required' })
     }
+    if (
+      password.length < 8 ||
+      !/[A-Z]/.test(password) ||
+      !/[a-z]/.test(password) ||
+      !/[0-9]/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password)
+    ) {
+      return res.status(400).json({
+        message: 'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      })
+    }
 
     // Validate role - only citizen or staff allowed
     if (!role || !['citizen', 'staff'].includes(role)) {
@@ -63,12 +76,18 @@ export const register = async (req, res) => {
     }
 
     // Phase 8c: Both Privacy/Terms consent and 18+ age confirmation are required for citizen and staff
-    const acceptedTerms = acceptTerms === true || acceptPrivacyTerms === true
-    const confirmedAge = ageConfirmed === true
+    const acceptedTerms =
+      acceptTerms === true || acceptTerms === 'true' ||
+      acceptPrivacyTerms === true || acceptPrivacyTerms === 'true'
+    const confirmedAge = ageConfirmed === true || ageConfirmed === 'true'
     if (!acceptedTerms || !confirmedAge) {
       return res.status(400).json({
         message: 'You must agree to the Privacy Policy and Terms and confirm you are 18 years or older.',
       })
+    }
+
+    if (role === 'staff' && !req.file) {
+      return res.status(400).json({ message: 'Profile photo is required for staff registration' })
     }
 
     // Validate municipality is required (mandatory for staff; optional for citizens who set jurisdiction in step 3 or request city)
@@ -218,10 +237,27 @@ export const register = async (req, res) => {
       userData.appliedAt = new Date()
     }
 
+    if (req.file) {
+      const check = verifyUploadedImage(req.file)
+      if (!check.ok) {
+        return res.status(400).json({ message: check.message || 'Invalid profile photo' })
+      }
+      const prepared = await prepareImage(req.file.buffer)
+      const uploaded = await uploadPhoto(prepared.buffer, {
+        folder: 'nivaran/profiles',
+        mimetype: prepared.mimetype,
+      })
+      userData.profilePhoto = { url: uploaded.url, publicId: uploaded.publicId }
+    }
+
     const user = await User.create(userData)
 
-    // Send OTP email
-    await sendOTPEmail(cleanEmail, otp)
+    // Send OTP email (non-blocking if SMTP fails so registration still succeeds)
+    try {
+      await sendOTPEmail(cleanEmail, otp)
+    } catch (emailErr) {
+      emitLog('error', 'Failed to send OTP email during register:', redactError(emailErr))
+    }
 
     // Step 3: Emit real-time notification to admins for new staff application
     if (role === 'staff') {
@@ -428,8 +464,12 @@ export const resendOTP = async (req, res) => {
     user.otpAttempts = 0
     await user.save()
 
-    // Send OTP email
-    await sendOTPEmail(cleanEmail, otp)
+    // Send OTP email (non-blocking if SMTP fails so registration still succeeds)
+    try {
+      await sendOTPEmail(cleanEmail, otp)
+    } catch (emailErr) {
+      emitLog('error', 'Failed to send OTP email during register:', redactError(emailErr))
+    }
 
     res.status(200).json({ message: 'OTP sent successfully' })
   } catch (error) {
@@ -451,7 +491,7 @@ export const login = async (req, res) => {
     const cleanEmail = email.trim().toLowerCase()
     const user = await User.findOne({ email: cleanEmail }).populate('municipality')
     if (!user || user.deletedAt) {
-      return res.status(401).json({ message: 'Invalid credentials' })
+      return res.status(404).json({ message: 'Account does not exist' })
     }
 
     const now = new Date()
@@ -641,6 +681,23 @@ export const setPassword = async (req, res) => {
     const providedBuf = Buffer.from(hashedToken, 'hex')
     if (storedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(storedBuf, providedBuf)) {
       return res.status(400).json({ message: 'Invalid or expired set-password link' })
+    }
+
+    if (!req.file && !user.profilePhoto?.url) {
+      return res.status(400).json({ message: 'Profile photo is required to complete account setup' })
+    }
+
+    if (req.file) {
+      const check = verifyUploadedImage(req.file)
+      if (!check.ok) {
+        return res.status(400).json({ message: check.message || 'Invalid profile photo' })
+      }
+      const prepared = await prepareImage(req.file.buffer)
+      const uploaded = await uploadPhoto(prepared.buffer, {
+        folder: 'nivaran/profiles',
+        mimetype: prepared.mimetype,
+      })
+      user.profilePhoto = { url: uploaded.url, publicId: uploaded.publicId }
     }
 
     // Set new password

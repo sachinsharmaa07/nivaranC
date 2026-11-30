@@ -42,18 +42,20 @@ const CITIZEN_STEPS = ['Identity', 'Verify OTP', 'Location']
 const STAFF_STEPS = ['Identity', 'Department & Role']
 
 function getPasswordStrength(password) {
-  if (!password) return { score: 0, label: '', color: 'transparent', width: '0%' }
-  let score = 0
-  if (password.length >= 6) score += 1
-  if (password.length >= 10) score += 1
-  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1
-  if (/[0-9]/.test(password)) score += 1
-  if (/[^A-Za-z0-9]/.test(password)) score += 1
+  if (!password) return { score: 0, label: '', color: 'transparent', width: '0%', checks: {} }
+  const checks = {
+    length: password.length >= 8,
+    upper: /[A-Z]/.test(password),
+    lower: /[a-z]/.test(password),
+    number: /[0-9]/.test(password),
+    special: /[^A-Za-z0-9]/.test(password),
+  }
+  const met = Object.values(checks).filter(Boolean).length
 
-  if (score <= 1) return { score: 1, label: 'Weak', color: '#DC2626', width: '25%' }
-  if (score === 2) return { score: 2, label: 'Fair', color: '#F59E0B', width: '50%' }
-  if (score === 3 || score === 4) return { score: 3, label: 'Good', color: '#0284C7', width: '75%' }
-  return { score: 4, label: 'Strong', color: '#00875A', width: '100%' }
+  if (met <= 2) return { score: 1, label: 'Weak', color: '#DC2626', width: '25%', checks }
+  if (met === 3) return { score: 2, label: 'Fair', color: '#F59E0B', width: '50%', checks }
+  if (met === 4) return { score: 3, label: 'Almost there', color: '#0284C7', width: '75%', checks }
+  return { score: 4, label: 'Strong', color: '#00875A', width: '100%', checks }
 }
 
 function Field({ label, hint, children }) {
@@ -125,6 +127,8 @@ export default function Register() {
   const [role, setRole] = useState('citizen')
   const [step, setStep] = useState(1) // Citizen: 1, 2 (OTP), 3 (Location). Staff: 1, 2 (Muni & Dept)
   const [showPass, setShowPass] = useState(false)
+  const [photoFile, setPhotoFile] = useState(null)
+  const [photoPreview, setPhotoPreview] = useState(null)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -233,9 +237,18 @@ export default function Register() {
     const rawPhone = formData.phone.trim().replace(/[\s-]/g, '')
     if (!rawPhone) return setError('Mobile phone number is mandatory.')
     if (!/^[0-9]{10}$/.test(rawPhone)) return setError('Please enter a valid 10-digit Indian mobile number.')
-    if (formData.password.length < 6) return setError('Password must be at least 6 characters.')
+    if (
+      formData.password.length < 8 ||
+      !/[A-Z]/.test(formData.password) ||
+      !/[a-z]/.test(formData.password) ||
+      !/[0-9]/.test(formData.password) ||
+      !/[^A-Za-z0-9]/.test(formData.password)
+    ) {
+      return setError('Password must be at least 8 characters with 1 uppercase, 1 lowercase, 1 number, and 1 special character.')
+    }
     if (!formData.acceptTerms) return setError('You must agree to the Privacy Policy and Terms of Use.')
     if (!formData.ageConfirmed) return setError('You must confirm that you are 18 years or older.')
+    if (role === 'staff' && !photoFile) return setError('Profile photo is required for staff registration.')
 
     if (role === 'staff') {
       // Staff moves to step 2 (Muni & Dept) inside form
@@ -247,14 +260,17 @@ export default function Register() {
     setLoading(true)
     try {
       const formattedPhone = `+91${rawPhone}`
-      await api.post('/api/auth/register', {
-        name: formData.name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
-        phone: formattedPhone,
-        role: 'citizen',
-        acceptTerms: formData.acceptTerms,
-        ageConfirmed: formData.ageConfirmed,
+      const fd = new FormData()
+      fd.append('name', formData.name.trim())
+      fd.append('email', formData.email.trim().toLowerCase())
+      fd.append('password', formData.password)
+      fd.append('phone', formattedPhone)
+      fd.append('role', 'citizen')
+      fd.append('acceptTerms', String(formData.acceptTerms))
+      fd.append('ageConfirmed', String(formData.ageConfirmed))
+      if (photoFile) fd.append('photo', photoFile)
+      await api.post('/api/auth/register', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       })
       // Success: move to Step 2 (OTP)
       setStep(2)
@@ -268,6 +284,20 @@ export default function Register() {
   }
 
   /* ────────── STEP 2 (CITIZEN): VERIFY OTP INLINE ────────── */
+  const handleOtpPaste = (index, e) => {
+    e.preventDefault()
+    const pasted = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6)
+    if (!pasted) return
+    const next = [...otpDigits]
+    const start = pasted.length === 6 ? 0 : index
+    for (let idx = 0; idx < pasted.length && start + idx < 6; idx++) {
+      next[start + idx] = pasted[idx]
+    }
+    setOtpDigits(next)
+    const focusEl = document.getElementById(`reg-otp-${Math.min(start + pasted.length, 5)}`)
+    if (focusEl) focusEl.focus()
+  }
+
   const handleOtpDigitChange = (index, val) => {
     const clean = val.replace(/\D/g, '')
     if (clean.length > 1) {
@@ -421,21 +451,23 @@ export default function Register() {
       let rawPhone = formData.phone.trim().replace(/[\s-]/g, '')
       const formattedPhone = `+91${rawPhone}`
 
-      const payload = {
-        name: formData.name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        password: formData.password,
-        phone: formattedPhone,
-        municipality: formData.municipality,
-        role: 'staff',
-        department: formData.department,
-        employeeId: formData.employeeId.trim(),
-        designation: formData.designation.trim() || 'Staff Officer',
-        acceptTerms: formData.acceptTerms,
-        ageConfirmed: formData.ageConfirmed,
-      }
+      const fd = new FormData()
+      fd.append('name', formData.name.trim())
+      fd.append('email', formData.email.trim().toLowerCase())
+      fd.append('password', formData.password)
+      fd.append('phone', formattedPhone)
+      fd.append('municipality', formData.municipality)
+      fd.append('role', 'staff')
+      fd.append('department', formData.department)
+      fd.append('employeeId', formData.employeeId.trim())
+      fd.append('designation', formData.designation.trim() || 'Staff Officer')
+      fd.append('acceptTerms', String(formData.acceptTerms))
+      fd.append('ageConfirmed', String(formData.ageConfirmed))
+      if (photoFile) fd.append('photo', photoFile)
 
-      await api.post('/api/auth/register', payload)
+      await api.post('/api/auth/register', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       // Staff redirects to /verify-otp page like before
       navigate('/verify-otp', {
         state: {
@@ -666,14 +698,14 @@ export default function Register() {
                     </div>
                   </Field>
 
-                  <Field label="Create Password *" hint="Min 10 characters">
+                  <Field label="Create Password *" hint="Min 8 characters">
                     <div className="relative">
                       <div className="absolute left-3.5 inset-y-0 flex items-center pointer-events-none">
                         <Lock size={14} className="text-gray-300" />
                       </div>
                       <input name="password" type={showPass ? 'text' : 'password'}
                         value={formData.password} onChange={handleChange}
-                        required minLength={6} placeholder="••••••••••••"
+                        required minLength={8} placeholder="••••••••"
                         className="w-full pl-10 pr-11 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none"
                         style={{ background: 'rgba(11,37,69,0.04)', border: '1.5px solid rgba(11,37,69,0.1)' }}
                         onFocus={e => { e.target.style.borderColor = '#E65100'; e.target.style.background = '#fff' }}
@@ -694,10 +726,58 @@ export default function Register() {
                           </span>
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
-                          <div style={{ width: passStrength.width, backgroundColor: passStrength.color }} className="h-full rounded-full transition-all" />
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{ width: passStrength.width, background: passStrength.color }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[10px] font-medium">
+                          {[
+                            ['length', '8+ chars'],
+                            ['upper', 'A-Z'],
+                            ['lower', 'a-z'],
+                            ['number', '0-9'],
+                            ['special', 'Special (!@#)'],
+                          ].map(([key, text]) => (
+                            <span
+                              key={key}
+                              className={passStrength.checks?.[key] ? 'text-emerald-600 font-bold' : 'text-gray-400'}
+                            >
+                              {passStrength.checks?.[key] ? '✓' : '○'} {text}
+                            </span>
+                          ))}
                         </div>
                       </div>
                     )}
+                  </Field>
+
+                  <Field
+                    label={role === 'staff' ? 'Profile Photo *' : 'Profile Photo (Optional)'}
+                    hint="JPEG or PNG, max 5 MB"
+                  >
+                    <div className="flex items-center gap-3">
+                      {photoPreview ? (
+                        <img
+                          src={photoPreview}
+                          alt="Profile preview"
+                          className="w-12 h-12 rounded-full object-cover border border-slate-200 flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 text-xs font-bold flex-shrink-0">
+                          Photo
+                        </div>
+                      )}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null
+                          setPhotoFile(file)
+                          setPhotoPreview(file ? URL.createObjectURL(file) : null)
+                        }}
+                        className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-[#0B2545] hover:file:bg-slate-200 cursor-pointer"
+                      />
+                    </div>
                   </Field>
 
                   {/* Phase 8c: Mandatory Privacy/Terms consent & 18+ age confirmation */}
@@ -778,9 +858,10 @@ export default function Register() {
                             id={`reg-otp-${i}`}
                             type="text"
                             inputMode="numeric"
-                            maxLength={1}
+                            maxLength={6}
                             value={digit}
                             onChange={e => handleOtpDigitChange(i, e.target.value)}
+                            onPaste={e => handleOtpPaste(i, e)}
                             onKeyDown={e => handleOtpKeyDown(i, e.target.value ? e : e)}
                             className="w-10 h-12 sm:w-11 sm:h-12 text-center text-lg font-black font-mono rounded-xl border border-slate-200 bg-slate-50 text-[#0B2545] focus:outline-none focus:border-[#E65100] focus:ring-2 focus:ring-orange-100 transition"
                           />
@@ -1042,7 +1123,7 @@ export default function Register() {
                   <span>·</span>
                   <Link to="/terms" className="hover:text-slate-600 underline">Terms of Use</Link>
                   <span>·</span>
-                  <Link to="/grievance" className="hover:text-slate-600 underline">Grievance Officer</Link>
+                  <Link to="/contact" className="hover:text-slate-600 underline">Contact Us</Link>
                 </p>
               </div>
             </div>
