@@ -320,7 +320,12 @@ export default function AdminStaff() {
 
                         {/* Designation */}
                         <td className="py-4 px-4 text-gray-600 font-semibold">
-                          {staff.designation || 'Field Officer'}
+                          <div>{staff.designation || 'Field Officer'}</div>
+                          <div className="text-[11px] font-mono text-amber-600 mt-0.5">
+                            {staff.averageRating != null
+                              ? `★ ${Number(staff.averageRating).toFixed(1)} (${staff.ratedCount || 0})`
+                              : '★ — (No ratings)'}
+                          </div>
                         </td>
 
                         {/* Status */}
@@ -375,6 +380,16 @@ export default function AdminStaff() {
                                   Revoke
                                 </button>
                               </>
+                            )}
+
+                            {activeTab === 'rejected' && (
+                              <button
+                                onClick={() => handleApprove(staff._id)}
+                                disabled={actionLoading}
+                                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"
+                              >
+                                Revoke Rejection
+                              </button>
                             )}
                           </div>
                         </td>

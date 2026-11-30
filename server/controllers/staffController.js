@@ -208,8 +208,8 @@ export const approveStaffApplication = async (req, res) => {
       return res.status(404).json({ message: 'Staff application not found' })
     }
 
-    if (applicant.applicationStatus !== 'pending') {
-      return res.status(400).json({ message: 'Only pending applications can be approved' })
+    if (!['pending', 'rejected'].includes(applicant.applicationStatus)) {
+      return res.status(400).json({ message: 'Only pending or rejected applications can be approved' })
     }
 
     // Optional: change department
