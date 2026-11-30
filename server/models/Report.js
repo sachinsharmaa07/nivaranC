@@ -221,6 +221,7 @@ const reportSchema = new mongoose.Schema({
     reviewedAt: { type: Date, default: null },
     reason: { type: String, default: null },
     photoHidden: { type: Boolean, default: false },
+    showcaseApproved: { type: Boolean, default: false },
     strikeApplied: { type: Boolean, default: false },
   },
 }, {

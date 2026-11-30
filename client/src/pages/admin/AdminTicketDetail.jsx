@@ -925,6 +925,25 @@ export default function AdminTicketDetail() {
                     <FileText size={14} />
                   </button>
                 )}
+
+                {report.status === 'resolved' && report.photoUrl && report.resolutionPhotoUrl && !report.moderation?.photoHidden && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const isApproved = Boolean(report.moderation?.showcaseApproved)
+                      setModReason('')
+                      setModError('')
+                      setModModal({
+                        action: isApproved ? 'revoke_showcase' : 'approve_showcase',
+                        title: isApproved ? 'Remove from Public Showcase' : 'Allow in Public Showcase',
+                      })
+                    }}
+                    className="w-full py-2.5 px-3.5 rounded-xl font-bold text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition text-left flex items-center justify-between"
+                  >
+                    <span>{report.moderation?.showcaseApproved ? 'Remove from Public Showcase' : 'Allow in Public Showcase'}</span>
+                    <CheckCircle2 size={14} />
+                  </button>
+                )}
               </div>
 
               {report.citizen && (

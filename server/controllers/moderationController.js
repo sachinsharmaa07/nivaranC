@@ -68,7 +68,7 @@ export const listModerationReports = async (req, res) => {
 
 /**
  * PATCH /api/admin/moderation/reports/:id
- * Body: { action: 'clear' | 'reject' | 'hide_photo' | 'show_photo', reason }
+ * Body: { action: 'clear' | 'reject' | 'hide_photo' | 'show_photo' | 'approve_showcase' | 'revoke_showcase', reason }
  * City admin only, tenant-scoped, audit-logged.
  */
 export const moderateReport = async (req, res) => {
@@ -77,7 +77,7 @@ export const moderateReport = async (req, res) => {
     const { action, reason } = req.body
     const adminUser = req.user
 
-    const ALLOWED_ACTIONS = ['clear', 'reject', 'hide_photo', 'show_photo']
+    const ALLOWED_ACTIONS = ['clear', 'reject', 'hide_photo', 'show_photo', 'approve_showcase', 'revoke_showcase']
     if (!action || typeof action !== 'string' || !ALLOWED_ACTIONS.includes(action)) {
       return res.status(400).json({
         message: `Invalid action. Must be one of: ${ALLOWED_ACTIONS.join(', ')}`,
@@ -261,12 +261,31 @@ export const moderateReport = async (req, res) => {
       }
     } else if (action === 'hide_photo') {
       report.moderation.photoHidden = true
+      report.moderation.showcaseApproved = false
       report.moderation.reviewedBy = adminUser.userId
       report.moderation.reviewedAt = now
       report.moderation.reason = cleanReason
       await report.save()
     } else if (action === 'show_photo') {
       report.moderation.photoHidden = false
+      report.moderation.reviewedBy = adminUser.userId
+      report.moderation.reviewedAt = now
+      report.moderation.reason = cleanReason
+      await report.save()
+    } else if (action === 'approve_showcase') {
+      if (report.status !== 'resolved') {
+        return res.status(400).json({ message: 'Only resolved reports can be approved for the public showcase' })
+      }
+      if (report.moderation.photoHidden) {
+        return res.status(400).json({ message: 'Unhide the photo before approving for the public showcase' })
+      }
+      report.moderation.showcaseApproved = true
+      report.moderation.reviewedBy = adminUser.userId
+      report.moderation.reviewedAt = now
+      report.moderation.reason = cleanReason
+      await report.save()
+    } else if (action === 'revoke_showcase') {
+      report.moderation.showcaseApproved = false
       report.moderation.reviewedBy = adminUser.userId
       report.moderation.reviewedAt = now
       report.moderation.reason = cleanReason
