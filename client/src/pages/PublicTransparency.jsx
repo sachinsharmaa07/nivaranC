@@ -147,15 +147,14 @@ function DepartmentCard({ dept, index }) {
               initial={{ width: 0 }}
               animate={{ width: `${Math.min(rate, 100)}%` }}
               transition={{ duration: 1, ease: 'easeOut', delay: 0.2 }}
-              className={`h-full rounded-full ${
-                rate >= 80
+              className={`h-full rounded-full ${rate >= 80
                   ? 'bg-[#2E9B4E]'
                   : rate >= 40
-                  ? 'bg-[#C25E00]'
-                  : rate > 0
-                  ? 'bg-[#D97706]'
-                  : 'bg-[#B4ACA0]'
-              }`}
+                    ? 'bg-[#C25E00]'
+                    : rate > 0
+                      ? 'bg-[#D97706]'
+                      : 'bg-[#B4ACA0]'
+                }`}
             />
           </div>
 
@@ -315,11 +314,10 @@ export default function PublicTransparency() {
 
       {/* ── Sovereign National Civic Header (Matching Landing Page) ────────── */}
       <header
-        className={`fixed inset-x-0 top-[3.5px] z-50 transition-all duration-300 ${
-          scrolled
+        className={`fixed inset-x-0 top-[3.5px] z-50 transition-all duration-300 ${scrolled
             ? 'landing-nav-glass-scrolled py-3 shadow-[0_15px_40px_rgba(0,0,0,0.6)]'
             : 'landing-nav-glass py-4.5'
-        }`}
+          }`}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
 
@@ -625,7 +623,7 @@ export default function PublicTransparency() {
 
       {/* ── Main Data Explorer ── */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-8">
-        
+
         {/* Error notification */}
         <AnimatePresence>
           {error && (
@@ -698,7 +696,7 @@ export default function PublicTransparency() {
 
         {/* ── Search, Filter & Controls Toolbar ── */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-2">
-          
+
           <div>
             <h2 className="font-display font-bold text-[#1F2937] text-2xl tracking-tight">
               Departmental Scorecard
@@ -724,11 +722,10 @@ export default function PublicTransparency() {
             {/* Filter Active Toggle */}
             <button
               onClick={() => setFilterActiveOnly(!filterActiveOnly)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${
-                filterActiveOnly
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition ${filterActiveOnly
                   ? 'bg-[#1F2937] text-white border-[#1F2937] shadow-2xs'
                   : 'bg-white text-[#374151] border-[#DDD8CF] hover:bg-[#F5F2EA]'
-              }`}
+                }`}
             >
               <Activity className="h-3.5 w-3.5" />
               <span>With Reports ({rawDepartments.filter(d => (d.totalReported || 0) > 0).length})</span>
@@ -782,7 +779,7 @@ export default function PublicTransparency() {
 
         {/* ── Bottom Explanatory & Engagement Modules ── */}
         <div className="grid gap-6 lg:grid-cols-3 pt-6 border-t border-[#DDD8CF]">
-          
+
           {/* Transparency Mandate Card */}
           <div className="lg:col-span-2 rounded-2xl bg-white border border-[#DDD8CF] p-7 sm:p-8 shadow-[0_2px_12px_-2px_rgba(70,60,50,0.06)] flex flex-col justify-between">
             <div>
@@ -847,7 +844,7 @@ export default function PublicTransparency() {
               <h3 className="font-display font-bold text-[#1F2937] text-lg leading-tight mb-2">
                 Encountering an issue in your ward?
               </h3>
-              
+
               <p className="text-xs text-[#6B7280] leading-relaxed font-normal mb-6">
                 Capture photo evidence with GPS coordinates. Your grievance is automatically routed to the responsible ward engineer with statutory resolution deadlines.
               </p>
@@ -878,7 +875,7 @@ export default function PublicTransparency() {
       {/* ── Official Sovereign Footer in Warm Neutral ── */}
       <footer className="border-t border-[#DDD8CF] bg-[#FAF8F5] px-5 py-10 text-[#6B7280]">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 sm:flex-row sm:items-center">
-          
+
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C25E00] font-display font-black text-white text-xs">
               ਨ
@@ -906,9 +903,7 @@ export default function PublicTransparency() {
             <Link to="/terms" className="hover:text-[#1F2937] transition">
               Terms
             </Link>
-            <Link to="/grievance" className="hover:text-[#1F2937] transition">
-              Grievance Officer
-            </Link>
+
             <Link to="/login" className="hover:text-[#1F2937] transition">
               Sign In
             </Link>

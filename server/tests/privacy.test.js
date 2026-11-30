@@ -16,8 +16,8 @@
  *     - Reports preserved & routed under "Deleted user", phone/email masked in text/comments
  *     - Fake photo adapter receives deletePhoto; audit log retained; DataErasure written with zero PII
  *     - Idempotent second service call harmless
- *  5. Grievance officer meta comes from env; "Not configured" missing warning in Super Admin setup status
- *  6. Passes after db:fresh:test and across repeated runs
+ * 
+ *  5. Passes after db:fresh:test and across repeated runs
  */
 
 import { connectTestDB, disconnectTestDB, withConsent } from './helpers/testDb.js'
@@ -640,8 +640,8 @@ async function runTests() {
       const configuredMeta = await reqJson(port, 'GET', '/api/legal/meta')
       assert(
         configuredMeta.data.grievanceOfficer.configured === true &&
-          configuredMeta.data.grievanceOfficer.name === 'Asha Verma' &&
-          configuredMeta.data.grievanceOfficer.responseDays === 21,
+        configuredMeta.data.grievanceOfficer.name === 'Asha Verma' &&
+        configuredMeta.data.grievanceOfficer.responseDays === 21,
         'Configured officer fields must reflect env values'
       )
 

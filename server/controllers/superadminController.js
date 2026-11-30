@@ -610,10 +610,10 @@ export const listAuditLog = async (req, res) => {
         actorEmail: l.actorEmail ? maskEmail(l.actorEmail) : l.actorEmail,
         targetUser: l.targetUser && typeof l.targetUser === 'object'
           ? {
-              _id: l.targetUser._id,
-              name: l.targetUser.name,
-              ...(l.targetUser.email ? { email: maskEmail(l.targetUser.email) } : {}),
-            }
+            _id: l.targetUser._id,
+            name: l.targetUser.name,
+            ...(l.targetUser.email ? { email: maskEmail(l.targetUser.email) } : {}),
+          }
           : l.targetUser,
       })),
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
@@ -624,27 +624,7 @@ export const listAuditLog = async (req, res) => {
   }
 }
 
-/** Build platform-wide setup checklist for Super Admin (e.g. grievance officer readiness) */
-export function buildSuperAdminSetupStatus() {
-  const officer = getGrievanceOfficerConfig()
-  const warnings = []
 
-  if (!officer.configured) {
-    warnings.push({
-      key: 'grievance_officer',
-      level: 'warning',
-      title: 'Grievance Officer not configured',
-      message: 'Set GRIEVANCE_OFFICER_NAME, GRIEVANCE_OFFICER_EMAIL, and GRIEVANCE_OFFICER_ADDRESS so the public /grievance page does not display "Not configured".',
-      link: '/grievance',
-    })
-  }
-
-  return {
-    grievanceOfficerConfigured: officer.configured,
-    warnings,
-    ready: warnings.length === 0,
-  }
-}
 
 export const getSuperAdminSetupStatus = async (req, res) => {
   try {

@@ -22,7 +22,6 @@ const SetPassword = lazy(() => import('./pages/SetPassword'))
 const PublicTransparency = lazy(() => import('./pages/PublicTransparency'))
 const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy'))
 const TermsOfUse = lazy(() => import('./pages/legal/TermsOfUse'))
-const GrievanceRedressal = lazy(() => import('./pages/legal/GrievanceRedressal'))
 
 // Citizen Pages
 const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'))
@@ -89,7 +88,6 @@ function App() {
             <Route path="/transparency" element={<PublicTransparency />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfUse />} />
-            <Route path="/grievance" element={<GrievanceRedressal />} />
             <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
             <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
             <Route path="/verify-otp" element={<GuestRoute><VerifyOTP /></GuestRoute>} />
@@ -333,7 +331,7 @@ function App() {
             <Route
               path="/profile"
               element={
-                <ProtectedRoute allowedRoles={['citizen', 'staff', 'admin', 'superadmin']}>
+                <ProtectedRoute allowedRoles={['citizen', 'staff', 'admin']}>
                   <Profile />
                 </ProtectedRoute>
               }
