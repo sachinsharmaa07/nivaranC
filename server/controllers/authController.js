@@ -380,6 +380,7 @@ export const verifyOTP = async (req, res) => {
         consentRequired: !hasCurrentConsent(user),
         moderationStrikes: user.moderationStrikes || 0,
         reportingRestrictedUntil: user.reportingRestrictedUntil || null,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -567,6 +568,7 @@ export const login = async (req, res) => {
         consentRequired: !hasCurrentConsent(user),
         moderationStrikes: user.moderationStrikes || 0,
         reportingRestrictedUntil: user.reportingRestrictedUntil || null,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -606,6 +608,7 @@ export const getMe = async (req, res) => {
         consentRequired: !hasCurrentConsent(user),
         moderationStrikes: user.moderationStrikes || 0,
         reportingRestrictedUntil: restrictedUntil,
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {
@@ -666,6 +669,7 @@ export const setPassword = async (req, res) => {
         consent: user.consent || null,
         ageConfirmed: Boolean(user.ageConfirmed),
         consentRequired: !hasCurrentConsent(user),
+        profilePhoto: user.profilePhoto?.url || null,
       },
     })
   } catch (error) {

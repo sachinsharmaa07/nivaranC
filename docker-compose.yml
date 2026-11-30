@@ -11,30 +11,30 @@ services:
     environment:
       MONGO_INITDB_DATABASE: nivaran
 
-  backend:
-    build: ./server
-    container_name: nivaran-backend
-    ports:
-      - "5000:5000"
-    environment:
-      MONGO_URI: mongodb://mongo:27017/nivaran
-      PORT: 5000
-    depends_on:
-      - mongo
-    volumes:
-      - ./server:/app
-      - /app/node_modules
+  # backend:
+  #   build: ./server
+  #   container_name: nivaran-backend
+  #   ports:
+  #     - "5000:5000"
+  #   environment:
+  #     MONGO_URI: mongodb://mongo:27017/nivaran
+  #     PORT: 5000
+  #   depends_on:
+  #     - mongo
+  #   volumes:
+  #     - ./server:/app
+  #     - /app/node_modules
 
-  frontend:
-    build: ./client
-    container_name: nivaran-frontend
-    ports:
-      - "5173:5173"
-    depends_on:
-      - backend
-    volumes:
-      - ./client:/app
-      - /app/node_modules
+  # frontend:
+  #   build: ./client
+  #   container_name: nivaran-frontend
+  #   ports:
+  #     - "5173:5173"
+  #   depends_on:
+  #     - backend
+  #   volumes:
+  #     - ./client:/app
+  #     - /app/node_modules
 
 volumes:
   mongo-data:

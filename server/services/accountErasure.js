@@ -67,6 +67,7 @@ export async function anonymizeCitizenAccount(userId) {
   user.city = ''
   user.state = ''
   user.homeAddress = { text: '', lat: null, lng: null }
+  user.profilePhoto = { url: null, fileId: null }
   user.otp = undefined
   user.otpExpiry = undefined
   user.lastOtpSentAt = undefined

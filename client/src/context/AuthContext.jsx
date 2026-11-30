@@ -83,7 +83,7 @@ export const AuthProvider = ({ children }) => {
     return !!user
   }
 
-  // Helper: does the logged-in citizen still need to pick their municipality?
+ // Helper: does the logged-in citizen still need to pick their municipality?
   const needsJurisdictionSetup =
     user?.role === 'citizen' &&
     (user?.jurisdictionStatus === 'pending_expansion' || !user?.municipality)

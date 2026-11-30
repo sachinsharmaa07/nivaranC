@@ -61,6 +61,8 @@ const SuperAdminCivicUpdates = lazy(() => import('./pages/superadmin/SuperAdminC
 const SuperAdminContacts = lazy(() => import('./pages/superadmin/SuperAdminContacts'))
 const SuperAdminMessages = lazy(() => import('./pages/superadmin/SuperAdminMessages'))
 
+const Profile = lazy(() => import('./pages/Profile'))
+
 function RouteFallback() {
   return (
     <div className="min-h-[50vh] flex items-center justify-center">
@@ -325,6 +327,14 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
                   <SuperAdminMessages />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute allowedRoles={['citizen', 'staff', 'admin', 'superadmin']}>
+                  <Profile />
                 </ProtectedRoute>
               }
             />

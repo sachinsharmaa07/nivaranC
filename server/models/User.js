@@ -232,6 +232,11 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null,
   },
+  // ── Profile photo (ImageKit) ─────────────────────────────────────────────
+  profilePhoto: {
+    url: { type: String, default: null },
+    fileId: { type: String, default: null },
+  },
   // ── Messaging moderation & notification preferences ──────────────────────
   messagingBlockedUntil: {
     type: Date,

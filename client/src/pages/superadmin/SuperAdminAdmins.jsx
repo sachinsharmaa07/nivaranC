@@ -8,6 +8,7 @@ import {
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
 import PaginationControls from '../../components/PaginationControls'
+import UserAvatar from '../../components/UserAvatar'
 
 export default function SuperAdminAdmins() {
   const [admins, setAdmins] = useState([])
@@ -176,8 +177,7 @@ export default function SuperAdminAdmins() {
             </div>
           </div>
         </div>
-
-        {/* ── SEARCH & FILTER CONTROLS ── */}
+{/* ── SEARCH & FILTER CONTROLS ── */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="relative flex-1 w-full sm:max-w-sm">
             <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -253,9 +253,12 @@ export default function SuperAdminAdmins() {
                     <tr key={admin._id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-[#1C3557] to-[#2D5078] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                            {admin.name?.[0]?.toUpperCase()}
-                          </div>
+                          <UserAvatar
+                            src={admin.profilePhoto}
+                            name={admin.name}
+                            size={36}
+                            className="flex-shrink-0 shadow-sm"
+                          />
                           <div>
                             <div className="flex items-center gap-1.5">
                               <span className="font-bold text-[#1C3557]">{admin.name}</span>
@@ -274,8 +277,7 @@ export default function SuperAdminAdmins() {
                         {admin.municipality ? (
                           <Link
                             to={`/superadmin/municipalities/${admin.municipality._id}`}
-                            className="font-bold text-[#1D6FA4] hover:underline"
-                          >
+                            className="font-bold text-[#1D6FA4] hover:underline"                          >
                             📍 {admin.municipality.name}
                           </Link>
                         ) : (

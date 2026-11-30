@@ -422,6 +422,7 @@ async function run() {
         description: 'Pothole routed by custom city rule to enforcement',
         lat: 31.326,
         lng: 75.576,
+        forceNew: true,
       })
       assert(res.status === 201, `Expected 201, got ${res.status}`)
       const repId = res.data.report.id
@@ -446,6 +447,7 @@ async function run() {
         description: 'Pothole reported while primary roads dept is inactive',
         lat: 31.326,
         lng: 75.576,
+        forceNew: true,
       })
       assert(res.status === 201, `Expected 201, got ${res.status}`)
       const repId = res.data.report.id
@@ -551,6 +553,7 @@ async function run() {
         description: 'Baseline report before config override',
         lat: 31.326,
         lng: 75.576,
+        forceNew: true,
       })
       const baseRepId = baseRes.data.report.id
       createdReportIds.push(baseRepId)
@@ -573,6 +576,7 @@ async function run() {
         description: 'Report after severity and SLA override',
         lat: 31.326,
         lng: 75.576,
+        forceNew: true,
       })
       const overRepId = overRes.data.report.id
       createdReportIds.push(overRepId)
@@ -813,6 +817,7 @@ async function run() {
         description: 'Municipal ticket for testing external-status guard',
         lat: 31.326,
         lng: 75.576,
+        forceNew: true,
       })
       const muniRepId = freshMuniRep.data.report.id
       createdReportIds.push(muniRepId)
@@ -846,6 +851,7 @@ async function run() {
         description: 'Cross city security check report',
         lat: 31.224,
         lng: 75.77,
+        forceNew: true,
       })
       const phagRepId = phagRepRes.data.report.id
       createdReportIds.push(phagRepId)
@@ -918,6 +924,9 @@ async function run() {
     console.log(`\n========================================`)
     console.log(`Results: ${passed} passed, ${failed} failed`)
     console.log(`========================================\n`)
+    if (failed > 0) {
+      process.exitCode = 1
+    }
   }
 }
 

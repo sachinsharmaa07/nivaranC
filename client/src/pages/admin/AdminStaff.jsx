@@ -12,6 +12,7 @@ import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 import PaginationControls from '../../components/PaginationControls'
 import { getDeptColor } from '../../utils/deptColors'
+import UserAvatar from '../../components/UserAvatar'
 
 export default function AdminStaff() {
   const navigate = useNavigate()
@@ -288,11 +289,15 @@ export default function AdminStaff() {
                     return (
                       <tr key={staff._id} className="hover:bg-blue-50/30 transition-colors">
                         {/* Name + Email */}
+                        {/* Name + Email */}
                         <td className="py-4 px-5">
                           <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-full bg-[#1C3557]/10 text-[#1C3557] flex items-center justify-center font-black text-xs flex-shrink-0">
-                              {staff.name?.[0]?.toUpperCase()}
-                            </div>
+                            <UserAvatar
+                              src={staff.profilePhoto}
+                              name={staff.name}
+                              size={32}
+                              className="flex-shrink-0"
+                            />
                             <div>
                               <p className="font-bold text-[#1C3557]">{staff.name}</p>
                               <p className="text-[10px] text-gray-400">{staff.email}</p>
@@ -479,9 +484,12 @@ export default function AdminStaff() {
             >
               <div className="flex justify-between items-center pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-[#1C3557]/10 text-[#1C3557] flex items-center justify-center font-black">
-                    {selectedStaff.name?.[0]?.toUpperCase()}
-                  </div>
+                  <UserAvatar
+                    src={selectedStaff.profilePhoto}
+                    name={selectedStaff.name}
+                    size={40}
+                    className="flex-shrink-0"
+                  />
                   <div>
                     <h3 className="font-display font-black text-base text-[#1C3557]">{selectedStaff.name}</h3>
                     <p className="text-[10px] text-gray-400 font-mono">{selectedStaff.employeeId || 'Officer'}</p>

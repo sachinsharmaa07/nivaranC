@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
+import UserAvatar from '../../components/UserAvatar'
 
 const TYPE_LABELS = {
   corporation: 'Municipal Corporation (M.Corp)',
@@ -599,7 +600,7 @@ export default function CityDetail() {
                 </div>
               </div>
 
-              {filteredAdmins.length === 0 ? (
+{filteredAdmins.length === 0 ? (
                 <div className="p-16 text-center text-slate-400">
                   <Users className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                   <p className="text-sm font-medium text-slate-700">No Administrators Found</p>
@@ -625,9 +626,12 @@ export default function CityDetail() {
                           {/* Name & Contact */}
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-xl bg-[#1C3557]/10 text-[#1C3557] flex items-center justify-center font-bold text-xs uppercase flex-shrink-0">
-                                {admin.name?.charAt(0) || 'A'}
-                              </div>
+                              <UserAvatar
+                                src={admin.profilePhoto}
+                                name={admin.name}
+                                size={32}
+                                className="flex-shrink-0"
+                              />
                               <div>
                                 <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                                   <span>{admin.name}</span>
@@ -648,8 +652,7 @@ export default function CityDetail() {
                           {/* Designation */}
                           <td className="px-5 py-4">
                             <span className="font-medium text-slate-700">
-                              {admin.designation || <span className="text-slate-400 italic">Unassigned</span>}
-                            </span>
+                              {admin.designation || <span className="text-slate-400 italic">Unassigned</span>}                            </span>
                           </td>
 
                           {/* Primary Rank */}

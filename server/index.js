@@ -20,6 +20,7 @@ import cityRequestRoutes from './routes/cityRequestRoutes.js'
 import adminModerationRoutes from './routes/adminModerationRoutes.js'
 import legalRoutes from './routes/legalRoutes.js'
 import meRoutes from './routes/meRoutes.js'
+import userRoutes from './routes/userRoutes.js'
 import contactRoutes from './routes/contactRoutes.js'
 import messageRoutes from './routes/messageRoutes.js'
 import { initSlaCron } from './services/slaCron.js'
@@ -135,6 +136,7 @@ app.use('/api/admin/moderation', adminModerationRoutes)
 app.use('/api/city-requests', cityRequestRoutes)
 app.use('/api/legal', legalRoutes)
 app.use('/api/me', meRoutes)
+app.use('/api/users', userRoutes)
 app.use('/api/contact', contactRoutes)
 app.use('/api/messages', messageRoutes)
 
