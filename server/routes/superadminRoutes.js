@@ -20,6 +20,7 @@ import {
   updateAdmin,
   makePrimaryAdmin,
   reactivateAdmin,
+  deactivateAdmin,
   listCityRequests,
   updateCityRequest,
   deleteCityRequest,
@@ -63,6 +64,7 @@ router.get('/admins', listAllAdmins)
 router.patch('/admins/:id', superadminWriteLimiter, updateAdmin)
 router.post('/admins/:id/make-primary', superadminWriteLimiter, makePrimaryAdmin)
 router.post('/admins/:id/reactivate', superadminWriteLimiter, reactivateAdmin)
+router.post('/admins/:id/deactivate', superadminWriteLimiter, deactivateAdmin)
 
 // ── Audit Log ───────────────────────────────────────────────────────────────
 router.get('/audit-log', listAuditLog)

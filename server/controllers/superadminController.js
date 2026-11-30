@@ -38,6 +38,8 @@ import { getCityStatus, getBulkCityStatus } from '../utils/cityStatus.js'
 import {
   sendCityAdminInviteEmail,
   sendPasswordChangedEmail,
+  sendAdminSuspendedEmail,
+  sendAdminReactivatedEmail,
 } from '../utils/sendEmail.js'
 
 // ──────────────────────────────────────────────
@@ -881,6 +883,104 @@ export const makePrimaryAdmin = async (req, res) => {
 }
 
 // ──────────────────────────────────────────────
+// City Admins: POST /api/superadmin/admins/:id/deactivate
+// Suspend (soft-disable) any admin by their platform-wide id
+// Body: reason (required)
+// ──────────────────────────────────────────────
+export const deactivateAdmin = async (req, res) => {
+  try {
+    const admin = await User.findOne({ _id: req.params.id, role: 'admin' })
+    if (!admin) return res.status(404).json({ message: 'Admin not found' })
+
+    if (!admin.isActive) {
+      return res.status(400).json({ message: 'Admin is already suspended' })
+    }
+
+    const { reason } = req.body
+    if (!reason || !reason.trim()) {
+      return res.status(400).json({ message: 'A suspension reason is required' })
+    }
+
+    // Last-admin guard: if city is active, block removal of the only active admin
+    const muni = admin.municipality ? await Municipality.findById(admin.municipality) : null
+    if (muni && muni.isActive) {
+      const activeAdminsCount = await User.countDocuments({
+        municipality: muni._id,
+        role: 'admin',
+        isActive: true,
+      })
+      if (activeAdminsCount <= 1) {
+        return res.status(409).json({
+          message:
+            'Cannot suspend the last active admin of an active city. Create another admin first, or deactivate the city.',
+        })
+      }
+    }
+
+    admin.isActive = false
+    admin.deactivatedAt = new Date()
+    admin.deactivatedBy = req.user._id
+    admin.deactivationReason = reason.trim()
+    admin.tokenVersion = (admin.tokenVersion ?? 0) + 1 // invalidate existing sessions
+
+    const wasPrimary = admin.isPrimaryAdmin
+    if (wasPrimary) {
+      admin.isPrimaryAdmin = false
+    }
+    await admin.save()
+
+    // Auto-promote oldest remaining active admin if primary was suspended
+    let promotedAdmin = null
+    if (wasPrimary && muni) {
+      const remaining = await User.find({
+        municipality: muni._id,
+        role: 'admin',
+        isActive: true,
+      }).sort({ createdAt: 1 }).limit(1)
+
+      if (remaining.length > 0) {
+        promotedAdmin = remaining[0]
+        promotedAdmin.isPrimaryAdmin = true
+        await promotedAdmin.save()
+
+        await audit(req.user, 'admin.make_primary', {
+          municipality: muni._id,
+          user: promotedAdmin._id,
+          meta: {
+            email: promotedAdmin.email,
+            reason: 'Promoted after primary admin suspension',
+          },
+          ip: getIP(req),
+        })
+      }
+    }
+
+    await audit(req.user, 'admin.deactivate', {
+      municipality: admin.municipality,
+      user: admin._id,
+      meta: { email: admin.email, reason: reason.trim() },
+      ip: getIP(req),
+    })
+
+    // Send suspension notification email (non-blocking)
+    await sendAdminSuspendedEmail(admin.email, {
+      name: admin.name,
+      municipalityName: muni?.name || 'your municipality',
+      reason: reason.trim(),
+      suspendedAt: admin.deactivatedAt,
+    })
+
+    res.json({
+      message: `Admin ${admin.email} has been suspended`,
+      promotedPrimaryAdmin: promotedAdmin ? promotedAdmin.email : null,
+    })
+  } catch (err) {
+    console.error('deactivateAdmin error:', err)
+    res.status(500).json({ message: 'Server error suspending admin' })
+  }
+}
+
+// ──────────────────────────────────────────────
 // City Admins: POST /api/superadmin/admins/:id/reactivate
 // ──────────────────────────────────────────────
 export const reactivateAdmin = async (req, res) => {
@@ -904,6 +1004,16 @@ export const reactivateAdmin = async (req, res) => {
       user: admin._id,
       meta: { email: admin.email },
       ip: getIP(req),
+    })
+
+    // Send reactivation notification email (non-blocking)
+    const muniForEmail = admin.municipality
+      ? await Municipality.findById(admin.municipality).select('name').lean()
+      : null
+    await sendAdminReactivatedEmail(admin.email, {
+      name: admin.name,
+      municipalityName: muniForEmail?.name || 'your municipality',
+      reactivatedAt: new Date(),
     })
 
     res.json({

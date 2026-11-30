@@ -380,8 +380,128 @@ export const sendStaffRevokedEmail = async (to, { name, municipalityName, reason
 }
 
 /**
- * Send official reply email to citizen who submitted a contact inquiry
+ * Notify a city admin that their account has been suspended by the Super Admin.
+ * Includes the statutory justification / audit directive reason entered by Super Admin.
  */
+export const sendAdminSuspendedEmail = async (to, { name, municipalityName, reason, suspendedAt }) => {
+  const subject = `⚠️ Nivaran: Your administrator account has been suspended`
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #fca5a5; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 100%); color: #ffffff; padding: 24px; text-align: center;">
+        <h1 style="margin: 0; font-size: 20px; letter-spacing: -0.3px;">⚠️ Account Suspended</h1>
+        <p style="margin: 6px 0 0 0; font-size: 12px; color: #fecaca; text-transform: uppercase; letter-spacing: 1px;">Nivaran Platform — Super Administration Notice</p>
+      </div>
+
+      <div style="padding: 28px 28px 20px; color: #1f2937;">
+        <p style="font-size: 15px; margin: 0 0 14px 0;">Dear <strong>${name}</strong>,</p>
+
+        <p style="font-size: 14px; line-height: 1.6; color: #374151; margin: 0 0 18px 0;">
+          Your administrator account for <strong>${municipalityName}</strong> on the Nivaran Civic Operations Platform has been
+          <strong style="color: #b91c1c;">suspended</strong> by the Super Administration with immediate effect.
+          All active sessions have been invalidated and your access to the Municipal Admin Console has been revoked.
+        </p>
+
+        <div style="background-color: #fef2f2; border: 1.5px solid #fca5a5; border-left: 5px solid #b91c1c; padding: 16px 18px; margin: 0 0 20px 0; border-radius: 4px 10px 10px 4px;">
+          <p style="margin: 0 0 6px 0; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #991b1b;">
+            Statutory Justification / Audit Directive
+          </p>
+          <p style="margin: 0; font-size: 14px; color: #7f1d1d; line-height: 1.6; white-space: pre-wrap;">${reason}</p>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px; color: #6b7280; margin-bottom: 20px;">
+          <tr>
+            <td style="padding: 4px 8px 4px 0; white-space: nowrap; font-weight: 700; color: #374151;">Municipality:</td>
+            <td style="padding: 4px 0;">${municipalityName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 8px 4px 0; white-space: nowrap; font-weight: 700; color: #374151;">Suspended At:</td>
+            <td style="padding: 4px 0;">${new Date(suspendedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long', timeStyle: 'short' })} IST</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 8px 4px 0; white-space: nowrap; font-weight: 700; color: #374151;">Issued By:</td>
+            <td style="padding: 4px 0;">Nivaran Super Administration</td>
+          </tr>
+        </table>
+
+        <p style="font-size: 13px; color: #6b7280; line-height: 1.5;">
+          If you believe this suspension has been issued in error or wish to contest this directive, please contact the Nivaran Platform Super Administration through official channels.
+          This action has been recorded in the platform audit registry.
+        </p>
+      </div>
+
+      <div style="background-color: #f1f5f9; padding: 12px 24px; text-align: center; color: #94a3b8; font-size: 11px;">
+        Report it. Track it. Nivaran — Resolved. &nbsp;|&nbsp; This is an automated administrative notice.
+      </div>
+    </div>
+  `
+  try {
+    await sendEmail(to, subject, html)
+  } catch (err) {
+    console.error(`Failed to send admin suspension email to ${to}:`, err.message)
+    // Non-blocking — suspension already succeeded
+  }
+}
+
+/**
+ * Notify a city admin that their account has been reactivated by the Super Admin.
+ */
+export const sendAdminReactivatedEmail = async (to, { name, municipalityName, reactivatedAt }) => {
+  const subject = `✅ Nivaran: Your administrator account has been reactivated`
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #bbf7d0; border-radius: 12px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #14532d 0%, #15803d 100%); color: #ffffff; padding: 24px; text-align: center;">
+        <h1 style="margin: 0; font-size: 20px; letter-spacing: -0.3px;">✅ Account Reactivated</h1>
+        <p style="margin: 6px 0 0 0; font-size: 12px; color: #dcfce7; text-transform: uppercase; letter-spacing: 1px;">Nivaran Platform — Super Administration Notice</p>
+      </div>
+
+      <div style="padding: 28px 28px 20px; color: #1f2937;">
+        <p style="font-size: 15px; margin: 0 0 14px 0;">Dear <strong>${name}</strong>,</p>
+
+        <p style="font-size: 14px; line-height: 1.6; color: #374151; margin: 0 0 18px 0;">
+          Your administrator account for <strong>${municipalityName}</strong> on the Nivaran Civic Operations Platform has been
+          <strong style="color: #15803d;">reactivated</strong> by the Super Administration.
+          Full access to the Municipal Admin Console has been restored.
+        </p>
+
+        <div style="background-color: #f0fdf4; border: 1.5px solid #bbf7d0; border-left: 5px solid #15803d; padding: 16px 18px; margin: 0 0 20px 0; border-radius: 4px 10px 10px 4px;">
+          <p style="margin: 0; font-size: 14px; color: #14532d; font-weight: 600;">
+            You may now log in to the Municipal Admin Console and resume all administrative duties.
+          </p>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px; color: #6b7280; margin-bottom: 20px;">
+          <tr>
+            <td style="padding: 4px 8px 4px 0; white-space: nowrap; font-weight: 700; color: #374151;">Municipality:</td>
+            <td style="padding: 4px 0;">${municipalityName}</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 8px 4px 0; white-space: nowrap; font-weight: 700; color: #374151;">Reactivated At:</td>
+            <td style="padding: 4px 0;">${new Date(reactivatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long', timeStyle: 'short' })} IST</td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 8px 4px 0; white-space: nowrap; font-weight: 700; color: #374151;">Authorised By:</td>
+            <td style="padding: 4px 0;">Nivaran Super Administration</td>
+          </tr>
+        </table>
+
+        <p style="font-size: 13px; color: #6b7280; line-height: 1.5;">
+          This reactivation has been recorded in the platform audit registry.
+          If you have any concerns regarding your account access, please contact the Super Administration.
+        </p>
+      </div>
+
+      <div style="background-color: #f1f5f9; padding: 12px 24px; text-align: center; color: #94a3b8; font-size: 11px;">
+        Report it. Track it. Nivaran — Resolved. &nbsp;|&nbsp; This is an automated administrative notice.
+      </div>
+    </div>
+  `
+  try {
+    await sendEmail(to, subject, html)
+  } catch (err) {
+    console.error(`Failed to send admin reactivation email to ${to}:`, err.message)
+    // Non-blocking — reactivation already succeeded
+  }
+}
 export const sendContactReplyEmail = async (to, { recipientName, subject: originalSubject, replyMessage, repliedByName }) => {
   const subject = `Response to your inquiry: ${originalSubject}`
   const html = `
