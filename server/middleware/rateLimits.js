@@ -90,16 +90,29 @@ export const superadminWriteLimiter = createExpressLimiter({
 })
 
 // 4. Global per-IP floor across /api (never limits health checks or static uploads)
-//    Default: 300 requests / 15 minutes
+//    Dev: disabled by default (NODE_ENV !== production).
+//    Production default: 500 requests / 15 minutes.
+//    Override: set API_GLOBAL_LIMIT=0 in .env to disable, any positive integer to cap.
 export const globalLimiter = createExpressLimiter({
   prefix: 'rl:global',
-  getMax: () => envInt('API_GLOBAL_LIMIT', envInt('RATE_LIMIT_GENERAL_MAX', 300)),
+  getMax: () => {
+    const override = envInt('API_GLOBAL_LIMIT', -1)
+    if (override >= 0) return override
+    return process.env.NODE_ENV === 'production'
+      ? envInt('RATE_LIMIT_GENERAL_MAX', 500)
+      : 5000
+  },
   getWindowMs: () => {
     const mins = envInt('API_GLOBAL_WINDOW_MIN', 0)
     if (mins > 0) return mins * 60 * 1000
     return envInt('RATE_LIMIT_GENERAL_WINDOW_MS', 15 * 60 * 1000)
   },
-  skip: (req) => req.path === '/health' || req.originalUrl === '/api/health',
+  skip: (req) => {
+    if (req.path === '/health' || req.originalUrl === '/api/health') return true
+    // Skip rate limiting entirely in development unless API_GLOBAL_LIMIT is explicitly set
+    if (process.env.NODE_ENV !== 'production' && process.env.API_GLOBAL_LIMIT === undefined) return true
+    return false
+  },
   message: 'Too many requests from this IP. Please try again later.',
 })
 
