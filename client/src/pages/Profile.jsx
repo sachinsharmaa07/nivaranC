@@ -25,6 +25,27 @@ function NavbarForRole({ role }) {
   return <AdminNavbar />
 }
 
+const PORTAL_THEMES = {
+  citizen: {
+    label: 'Citizen Portal',
+    gradient: 'from-[#0B2545] via-[#163861] to-[#1E4976]',
+    accentPill: 'bg-[#E65100] text-white border-[#E65100]',
+    pageBg: 'bg-[#FAF8F5]',
+  },
+  staff: {
+    label: 'Field Staff Portal',
+    gradient: 'from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]',
+    accentPill: 'bg-white/20 text-white border-white/30',
+    pageBg: 'bg-[#F0F9FF]',
+  },
+  admin: {
+    label: 'Municipal Admin Portal',
+    gradient: 'from-[#0B2545] via-[#1C3557] to-[#284B78]',
+    accentPill: 'bg-white/15 text-white border-white/20',
+    pageBg: 'bg-[#F8FAFC]',
+  },
+}
+
 function roleBadgeClass(role) {
   const map = {
     citizen: 'bg-jan-kalyan-green/10 text-jan-kalyan-green border border-jan-kalyan-green/30',
@@ -253,6 +274,7 @@ export default function Profile() {
   }
 
   const role = authUser?.role || 'citizen'
+  const theme = PORTAL_THEMES[role] || PORTAL_THEMES.citizen
 
   if (fetchLoading) {
     return (
@@ -280,12 +302,32 @@ export default function Profile() {
   }
 
   return (
-    <div className="page-shell">
+    <div className={`min-h-screen flex flex-col ${theme.pageBg}`}>
       <NavbarForRole role={role} />
 
-      <main className="page-content">
-        <div className="section-header">
-          <h1 className="font-display font-bold text-sovereign-indigo text-xl">My Profile</h1>
+      <main className="page-content space-y-6">
+        {/* Portal-Themed Profile Banner */}
+        <div className={`rounded-3xl bg-gradient-to-r ${theme.gradient} text-white p-6 sm:p-8 shadow-lg relative overflow-hidden`}>
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="inline-block px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-mono uppercase tracking-widest mb-2">
+                {theme.label}
+              </span>
+              <h1 className="font-display font-black text-2xl sm:text-3xl tracking-tight">
+                {profile?.name || authUser?.name || 'My Profile'}
+              </h1>
+              <p className="text-white/80 text-xs sm:text-sm mt-1">
+                {profile?.email}
+                {profile?.municipality?.name ? ` · ${profile.municipality.name}` : ''}
+                {profile?.department?.name ? ` · ${profile.department.name}` : ''}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 self-start sm:self-center">
+              <span className="px-3 py-1.5 rounded-xl bg-white/15 border border-white/20 text-xs font-bold uppercase tracking-wider">
+                {role}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
