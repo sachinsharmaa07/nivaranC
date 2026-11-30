@@ -331,6 +331,12 @@ export default function Login() {
             <Link to="/" className="hover:text-white transition-colors">← Back to Nivaran Home</Link>
             {' · '}
             <Link to="/transparency" className="hover:text-[#FF7A00] text-amber-400 transition-colors">Public Transparency</Link>
+            {' · '}
+            <Link to="/privacy" className="hover:text-white transition-colors">Privacy</Link>
+            {' · '}
+            <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
+            {' · '}
+            <Link to="/grievance" className="hover:text-white transition-colors">Grievance</Link>
           </p>
         </motion.div>
       </div>

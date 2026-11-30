@@ -105,6 +105,10 @@ const reportSchema = new mongoose.Schema({
       default: '',
     },
   },
+  title: {
+    type: String,
+    default: '',
+  },
   description: {
     type: String,
     required: true,
@@ -205,6 +209,20 @@ const reportSchema = new mongoose.Schema({
   resolvedAt: {
     type: Date,
   },
+  // ── Phase 8a: Moderation ─────────────────────────────────────────────────
+  moderation: {
+    state: {
+      type: String,
+      enum: ['ok', 'flagged', 'rejected'],
+      default: 'ok',
+    },
+    flags: [{ type: String }],
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    reviewedAt: { type: Date, default: null },
+    reason: { type: String, default: null },
+    photoHidden: { type: Boolean, default: false },
+    strikeApplied: { type: Boolean, default: false },
+  },
 }, {
   timestamps: true,
 })
@@ -227,6 +245,9 @@ reportSchema.index({ citizen: 1, createdAt: -1 })
 
 // 2dsphere index for geo prefilter in duplicate detection
 reportSchema.index({ geoPoint: '2dsphere' })
+
+// Phase 8a: Moderation queries
+reportSchema.index({ municipality: 1, 'moderation.state': 1 })
 
 export default mongoose.model('Report', reportSchema)
 

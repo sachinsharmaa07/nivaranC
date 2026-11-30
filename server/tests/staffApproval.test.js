@@ -15,7 +15,7 @@
 
 // ── IMPORTANT: testDb must be imported FIRST so it overrides process.env.MONGO_URI
 // before any other module that touches mongoose is imported.
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent, testConsentRegisterFields } from './helpers/testDb.js'
 
 import http from 'http'
 import express from 'express'
@@ -191,7 +191,7 @@ const run = async () => {
   await User.findOneAndUpdate(
     { email: ADMIN_EMAIL },
     {
-      $set: {
+      $set: withConsent({
         name: 'Test City Admin',
         email: ADMIN_EMAIL,
         passwordHash: adminHash,
@@ -200,7 +200,7 @@ const run = async () => {
         isVerified: true,
         isActive: true,
         tokenVersion: 0,
-      },
+      }),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   )
@@ -216,7 +216,7 @@ const run = async () => {
   await User.findOneAndUpdate(
     { email: CITIZEN_EMAIL },
     {
-      $set: {
+      $set: withConsent({
         name: 'Test Citizen',
         email: CITIZEN_EMAIL,
         passwordHash: citizenHash,
@@ -224,7 +224,7 @@ const run = async () => {
         municipality: testMuniId,
         isVerified: true,
         isActive: true,
-      },
+      }),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   )
@@ -254,6 +254,7 @@ const run = async () => {
         department: testDeptId.toString(),
         employeeId: `EMP-TEST-${TEST_TIMESTAMP}`,
         designation: 'Field Officer',
+        ...testConsentRegisterFields(),
       })
       assert(status === 201, `Expected 201, got ${status}: ${JSON.stringify(data)}`)
       assert(data.role === 'staff', 'Expected role=staff in response')
@@ -277,6 +278,7 @@ const run = async () => {
         department: testDeptId.toString(),
         employeeId: `EMP-TEST-${TEST_TIMESTAMP}`,
         designation: 'Officer',
+        ...testConsentRegisterFields(),
       })
       assert(status === 409, `Expected 409 for duplicate employeeId, got ${status}`)
     })
@@ -564,6 +566,7 @@ const run = async () => {
         password: 'Citizen@123',
         role: 'citizen',
         municipality: testMuniId.toString(),
+        ...testConsentRegisterFields(),
       })
       assert(status === 201, `Expected 201, got ${status}`)
       assert(data.role === 'citizen', 'Expected role=citizen')
@@ -577,6 +580,7 @@ const run = async () => {
         password: 'Invalid@123',
         role: 'admin',
         municipality: testMuniId.toString(),
+        ...testConsentRegisterFields(),
       })
       assert(status === 400, `Expected 400 for invalid role, got ${status}`)
     })
@@ -596,6 +600,7 @@ const run = async () => {
           department: otherDept._id.toString(),
           employeeId: 'EMP-INVALID-001',
           designation: 'Officer',
+          ...testConsentRegisterFields(),
         })
         assert(status === 400, `Expected 400 for mismatched department, got ${status}`)
       }

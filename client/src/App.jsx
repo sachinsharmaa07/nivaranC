@@ -15,11 +15,14 @@ import Register from './pages/Register'
 
 // Lazy load feature and role modules
 const NotFound = lazy(() => import('./pages/NotFound'))
+const About = lazy(() => import('./pages/About'))
+const ContactUs = lazy(() => import('./pages/ContactUs'))
 const VerifyOTP = lazy(() => import('./pages/VerifyOTP'))
 const SetPassword = lazy(() => import('./pages/SetPassword'))
 const PublicTransparency = lazy(() => import('./pages/PublicTransparency'))
-const About = lazy(() => import('./pages/About'))
-const ContactUs = lazy(() => import('./pages/ContactUs'))
+const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy'))
+const TermsOfUse = lazy(() => import('./pages/legal/TermsOfUse'))
+const GrievanceRedressal = lazy(() => import('./pages/legal/GrievanceRedressal'))
 
 // Citizen Pages
 const CitizenDashboard = lazy(() => import('./pages/citizen/CitizenDashboard'))
@@ -28,6 +31,7 @@ const ReportIssue = lazy(() => import('./pages/citizen/ReportIssue'))
 const MyReports = lazy(() => import('./pages/citizen/MyReports'))
 const ReportDetail = lazy(() => import('./pages/citizen/ReportDetail'))
 const NearbyIssues = lazy(() => import('./pages/citizen/NearbyIssues'))
+const MyData = lazy(() => import('./pages/citizen/MyData'))
 const CitizenMessages = lazy(() => import('./pages/citizen/CitizenMessages'))
 
 // Staff Pages
@@ -83,6 +87,9 @@ function App() {
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<ContactUs />} />
             <Route path="/transparency" element={<PublicTransparency />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfUse />} />
+            <Route path="/grievance" element={<GrievanceRedressal />} />
             <Route path="/register" element={<GuestRoute><Register /></GuestRoute>} />
             <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
             <Route path="/verify-otp" element={<GuestRoute><VerifyOTP /></GuestRoute>} />
@@ -136,6 +143,14 @@ function App() {
                   <NearbyIssues />
                 </ProtectedRoute>
               } 
+            />
+            <Route
+              path="/citizen/data"
+              element={
+                <ProtectedRoute allowedRoles={['citizen']}>
+                  <MyData />
+                </ProtectedRoute>
+              }
             />
             <Route 
               path="/messages" 
@@ -296,6 +311,22 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['superadmin']}>
                   <SuperAdminCivicUpdates />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/contacts"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <SuperAdminContacts />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/superadmin/messages"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin']}>
+                  <SuperAdminMessages />
                 </ProtectedRoute>
               }
             />

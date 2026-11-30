@@ -3,6 +3,7 @@ import CityRequest from '../models/CityRequest.js'
 import Municipality from '../models/Municipality.js'
 import User from '../models/User.js'
 import { getCityStatus } from '../utils/cityStatus.js'
+import { sanitizeText } from '../utils/sanitizeText.js'
 
 // All 28 States and 8 Union Territories of India + "Other"
 const ALLOWED_STATES = [
@@ -39,7 +40,7 @@ export const createCityRequest = async (req, res) => {
       return res.status(400).json({ message: 'City name is required' })
     }
 
-    const trimmedCity = cityName.trim()
+    const trimmedCity = sanitizeText(cityName)
     if (trimmedCity.length < 2 || trimmedCity.length > 80) {
       return res.status(400).json({ message: 'City name must be between 2 and 80 characters' })
     }

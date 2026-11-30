@@ -11,6 +11,7 @@ import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 import PaginationControls from '../../components/PaginationControls'
+import { ErrorAlert } from '../../components/FeedbackStates'
 import { getDeptColor } from '../../utils/deptColors'
 import UserAvatar from '../../components/UserAvatar'
 
@@ -19,11 +20,13 @@ export default function AdminTickets() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [reports, setReports] = useState([])
+  const [flaggedCount, setFlaggedCount] = useState(0)
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [departments, setDepartments] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState('')
 
   // Filters from URL
   const statusFilter = searchParams.get('status') || ''
@@ -31,6 +34,7 @@ export default function AdminTickets() {
   const catFilter = searchParams.get('category') || ''
   const escalatedFilter = searchParams.get('escalated') === 'true'
   const unresolvedFilter = searchParams.get('unresolved') === 'true'
+  const moderationFilter = searchParams.get('moderation') || ''
   const currentPage = parseInt(searchParams.get('page'), 10) || 1
 
   // Local Search & Sort
@@ -63,6 +67,7 @@ export default function AdminTickets() {
     try {
       if (!silent) setLoading(true)
       else setRefreshing(true)
+      setError('')
 
       const params = { page, limit: 20 }
       if (statusFilter && statusFilter !== 'open') params.status = statusFilter
@@ -70,14 +75,19 @@ export default function AdminTickets() {
       if (catFilter) params.category = catFilter
       if (escalatedFilter) params.escalated = 'true'
       if (unresolvedFilter) params.unresolved = 'true'
+      if (moderationFilter) params.moderation = moderationFilter
 
       const res = await api.get('/api/reports', { params })
       setReports(res.data.reports || [])
+      if (typeof res.data.flaggedCount === 'number') {
+        setFlaggedCount(res.data.flaggedCount)
+      }
       if (res.data.pagination) {
         setPagination(res.data.pagination)
       }
     } catch (err) {
       console.error('Error fetching reports:', err)
+      setError(err.message || 'Failed to fetch reports')
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -86,7 +96,7 @@ export default function AdminTickets() {
 
   useEffect(() => {
     fetchReports(currentPage)
-  }, [statusFilter, deptFilter, catFilter, escalatedFilter, unresolvedFilter, currentPage])
+  }, [statusFilter, deptFilter, catFilter, escalatedFilter, unresolvedFilter, moderationFilter, currentPage])
 
   const handleFilterChange = (key, val) => {
     const nextParams = new URLSearchParams(searchParams)
@@ -216,6 +226,23 @@ export default function AdminTickets() {
               </button>
 
               <button
+                onClick={() => handleFilterChange('moderation', moderationFilter === 'flagged' ? '' : 'flagged')}
+                className={`px-3.5 py-2.5 rounded-2xl text-xs font-black transition flex items-center gap-1.5 ${
+                  moderationFilter === 'flagged'
+                    ? 'bg-amber-600 text-white shadow-md'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                <ShieldAlert size={13} />
+                <span>Flagged</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                  moderationFilter === 'flagged' ? 'bg-white/20 text-white' : 'bg-amber-200/70 text-amber-900'
+                }`}>
+                  {flaggedCount}
+                </span>
+              </button>
+
+              <button
                 onClick={() => handleFilterChange('escalated', escalatedFilter ? '' : 'true')}
                 className={`px-3.5 py-2.5 rounded-2xl text-xs font-black transition flex items-center gap-1.5 ${
                   escalatedFilter
@@ -229,6 +256,8 @@ export default function AdminTickets() {
             </div>
           </div>
         </div>
+
+        {error && <ErrorAlert message={error} onRetry={() => fetchReports(currentPage)} />}
 
         {/* Filter & Search Command Ribbon */}
         <div
@@ -403,7 +432,19 @@ export default function AdminTickets() {
 
                         {/* Status */}
                         <td className="py-4 px-4">
-                          <StatusBadge status={r.status} size="sm" />
+                          <div className="flex flex-wrap items-center gap-1">
+                            <StatusBadge status={r.status} size="sm" />
+                            {r.moderation?.state === 'flagged' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                Flagged
+                              </span>
+                            )}
+                            {r.moderation?.state === 'rejected' && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-300">
+                                Spam
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Priority Score */}
@@ -457,6 +498,8 @@ export default function AdminTickets() {
               <PaginationControls
                 page={pagination.page}
                 totalPages={pagination.totalPages}
+                total={pagination.total}
+                limit={pagination.limit}
                 onPageChange={(p) => handleFilterChange('page', p.toString())}
               />
             </div>

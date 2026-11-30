@@ -85,3 +85,16 @@ export const getIO = () => {
   }
   return io
 }
+
+/**
+ * Phase 8c: Forcibly disconnect any active Socket.io sessions for a user
+ * (called on explicit logout and account deletion).
+ */
+export const disconnectUserSockets = (userId) => {
+  if (!io || !userId) return
+  try {
+    io.in(`user:${userId.toString()}`).disconnectSockets(true)
+  } catch (err) {
+    console.warn('[Socket.io] Could not disconnect user sockets:', err.message)
+  }
+}

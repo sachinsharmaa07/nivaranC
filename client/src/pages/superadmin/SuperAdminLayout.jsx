@@ -28,12 +28,9 @@ import {
   MessageSquare
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-<<<<<<< HEAD
 import NotificationBell from '../../components/NotificationBell'
 import UserAvatar from '../../components/UserAvatar'
-=======
 import UnreadBadge from '../../components/messaging/UnreadBadge'
->>>>>>> 96214cbd6639592fe081c10b37ab06dc2336a618
 
 const NAV_GROUPS = [
   {

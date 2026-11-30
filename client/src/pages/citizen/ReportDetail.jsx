@@ -274,6 +274,17 @@ function ReportDetail() {
                     <Clock size={11} />Awaiting department assignment
                   </div>
                 )}
+
+                {report.moderation?.state === 'flagged' && (
+                  <div className="mt-2 px-3 py-2 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                    {report.moderation.notice || 'Your report has been received and will be reviewed before it appears publicly.'}
+                  </div>
+                )}
+                {report.moderation?.state === 'rejected' && (
+                  <div className="mt-2 px-3 py-2 rounded-xl text-xs font-medium bg-red-50 text-red-700 border border-red-200">
+                    {report.moderation.notice || 'This report was not approved for public listing.'}
+                  </div>
+                )}
               </div>
               <div className="flex flex-col items-end gap-2 flex-shrink-0">
                 <StatusBadge status={report.status} size="lg" />

@@ -102,6 +102,16 @@ function ReportCard({ report, index, onUpvote }) {
           {(dept?.name || report.department?.name) && (
             <p className="text-xs font-medium mt-0.5 truncate" style={{ color: deptColor.text }}>{dept?.name || report.department?.name}</p>
           )}
+          {report.moderation?.state === 'flagged' && (
+            <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              Under Moderation Review
+            </span>
+          )}
+          {report.moderation?.state === 'rejected' && (
+            <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-100 text-red-700 border border-red-200">
+              Not Approved
+            </span>
+          )}
         </div>
         <div className={`flex-shrink-0 rounded-full ${glowClass}`}>
           <StatusBadge status={report.status} size="sm" />

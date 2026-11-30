@@ -5,7 +5,7 @@
  * Compatible with node runner (node tests/messaging.test.js).
  */
 
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent } from './helpers/testDb.js'
 
 import http from 'http'
 import express from 'express'
@@ -134,7 +134,7 @@ async function run() {
     sector: 'ROADS',
   })
 
-  const citizenA = await User.create({
+  const citizenA = await User.create(withConsent({
     name: `${prefix} Citizen A`,
     email: `${prefix}_citA@test.com`,
     passwordHash: 'hashed',
@@ -142,9 +142,9 @@ async function run() {
     municipality: muniA._id,
     isVerified: true,
     phone: '9876543210',
-  })
+  }))
 
-  const citizenB = await User.create({
+  const citizenB = await User.create(withConsent({
     name: `${prefix} Citizen B`,
     email: `${prefix}_citB@test.com`,
     passwordHash: 'hashed',
@@ -152,9 +152,9 @@ async function run() {
     municipality: muniB._id,
     isVerified: true,
     phone: '9876543211',
-  })
+  }))
 
-  const staffA = await User.create({
+  const staffA = await User.create(withConsent({
     name: `${prefix} Staff A`,
     email: `${prefix}_staffA@test.com`,
     passwordHash: 'hashed',
@@ -165,9 +165,9 @@ async function run() {
     isActive: true,
     designation: 'Junior Engineer',
     isVerified: true,
-  })
+  }))
 
-  const staffB = await User.create({
+  const staffB = await User.create(withConsent({
     name: `${prefix} Staff B`,
     email: `${prefix}_staffB@test.com`,
     passwordHash: 'hashed',
@@ -176,9 +176,9 @@ async function run() {
     applicationStatus: 'approved',
     isActive: true,
     isVerified: true,
-  })
+  }))
 
-  const adminA1 = await User.create({
+  const adminA1 = await User.create(withConsent({
     name: `${prefix} Admin A1`,
     email: `${prefix}_adminA1@test.com`,
     passwordHash: 'hashed',
@@ -186,9 +186,9 @@ async function run() {
     municipality: muniA._id,
     isActive: true,
     isVerified: true,
-  })
+  }))
 
-  const adminA2 = await User.create({
+  const adminA2 = await User.create(withConsent({
     name: `${prefix} Admin A2`,
     email: `${prefix}_adminA2@test.com`,
     passwordHash: 'hashed',
@@ -196,9 +196,9 @@ async function run() {
     municipality: muniA._id,
     isActive: true,
     isVerified: true,
-  })
+  }))
 
-  const adminB = await User.create({
+  const adminB = await User.create(withConsent({
     name: `${prefix} Admin B`,
     email: `${prefix}_adminB@test.com`,
     passwordHash: 'hashed',
@@ -206,16 +206,16 @@ async function run() {
     municipality: muniB._id,
     isActive: true,
     isVerified: true,
-  })
+  }))
 
-  const superadmin = await User.create({
+  const superadmin = await User.create(withConsent({
     name: `${prefix} Super Admin`,
     email: `${prefix}_super@test.com`,
     passwordHash: 'hashed',
     role: 'superadmin',
     isActive: true,
     isVerified: true,
-  })
+  }))
 
   const tokens = {
     citizenA: signToken(citizenA),

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { redactAuditDetails } from '../utils/redact.js'
 
 /**
  * Append-only audit log.
@@ -55,5 +56,16 @@ auditLogSchema.index({ action: 1, createdAt: -1 })
 
 // TTL: keep audit logs for 2 years
 auditLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 63072000 })
+
+// Phase 8b: Redact sensitive fields and mask emails before persisting audit entries
+auditLogSchema.pre('save', function (next) {
+  const safe = redactAuditDetails({
+    actorEmail: this.actorEmail,
+    meta: this.meta,
+  })
+  if (safe.actorEmail) this.actorEmail = safe.actorEmail
+  this.meta = safe.meta
+  next()
+})
 
 export default mongoose.model('AuditLog', auditLogSchema)

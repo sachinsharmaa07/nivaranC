@@ -45,3 +45,6 @@ export function ErrorAlert({ message, onRetry }) {
     </div>
   )
 }
+
+export const LoadingState = LoadingSpinner
+export const ErrorState = ErrorAlert

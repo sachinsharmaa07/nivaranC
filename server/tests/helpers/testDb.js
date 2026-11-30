@@ -23,6 +23,7 @@ import { fileURLToPath } from 'url'
 import fs from 'fs'
 import mongoose from 'mongoose'
 import dotenv from 'dotenv'
+import { acceptedConsentPayload } from '../../constants/legal.js'
 
 // ── Load server/.env the same way the app does ──────────────────────────────
 // File lives at server/tests/helpers/testDb.js; server/.env is two dirs up.
@@ -124,6 +125,8 @@ export async function connectTestDB() {
 
   try {
     await mongoose.connect(uri)
+    // Clear rate-limit counters so sequential test suites do not inherit stale IP hits
+    await mongoose.connection.db.collection('ratecounters').deleteMany({}).catch(() => {})
     console.log(`[testDb] Connected to test database: "${dbName}"`)
   } catch (err) {
     console.error(`[testDb] Failed to connect to test database "${dbName}": ${err.message}`)
@@ -147,4 +150,22 @@ export async function disconnectTestDB() {
  */
 export function getTestDbName() {
   return _dbName
+}
+
+/**
+ * Shared Phase 8c test fixture helper: returns current legal consent + 18+ age fields
+ * so tests creating already-onboarded users in DB satisfy the consent gate cleanly.
+ */
+export function withConsent(userData = {}) {
+  return {
+    ...userData,
+    ...acceptedConsentPayload(),
+  }
+}
+
+export function testConsentRegisterFields() {
+  return {
+    acceptTerms: true,
+    ageConfirmed: true,
+  }
 }

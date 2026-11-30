@@ -22,8 +22,10 @@ export const checkSlaEscalations = async () => {
     const now = new Date()
     const breachedReports = await Report.find({
       status: { $ne: 'resolved' },
-      slaDeadline: { $lt: now },
+      slaDeadline: { $ne: null, $lt: now },
       isEscalated: false,
+      // Phase 8a: flagged and rejected reports have no SLA escalation
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
     }).populate('category')
 
     if (breachedReports.length === 0) {
@@ -54,21 +56,23 @@ export const checkSlaEscalations = async () => {
         })
       }
 
-      // Admin email notification fallback scoped to this municipality
-      const User = (await import('../models/User.js')).default
-      const admins = await User.find({
-        role: 'admin',
-        municipality: report.municipality,
-      }).select('email')
+      // Admin email notification fallback scoped to this municipality (production or explicit dev opt-in)
+      if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_SLA_EMAILS === 'true') {
+        const User = (await import('../models/User.js')).default
+        const admins = await User.find({
+          role: 'admin',
+          municipality: report.municipality,
+        }).select('email')
 
-      const { sendEscalationEmail } = await import('../utils/sendEmail.js')
-      for (const admin of admins) {
-        if (admin.email) {
-          sendEscalationEmail(admin.email, {
-            ticketId: report.ticketId,
-            category: report.category?.name || 'Civic Issue',
-            priorityScore: report.priorityScore,
-          }).catch(() => {})
+        const { sendEscalationEmail } = await import('../utils/sendEmail.js')
+        for (const admin of admins) {
+          if (admin.email) {
+            sendEscalationEmail(admin.email, {
+              ticketId: report.ticketId,
+              category: report.category?.name || 'Civic Issue',
+              priorityScore: report.priorityScore,
+            }).catch(() => {})
+          }
         }
       }
     }
@@ -78,6 +82,9 @@ export const checkSlaEscalations = async () => {
 }
 
 export const initSlaCron = () => {
+  if (process.env.DISABLE_SLA_CRON === 'true') {
+    return
+  }
   console.log('[SLA Escalation] Initializing hourly SLA escalation cron job...')
   
   setTimeout(() => {

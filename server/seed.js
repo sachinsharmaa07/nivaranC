@@ -13,6 +13,7 @@ import connectDB from './config/db.js'
 import { DEPARTMENT_TEMPLATES, seedAgenciesForCity } from './utils/departments.js'
 import { calculatePriorityScore, calculateDaysOpen } from './algorithms/priorityScoring.js'
 import { resolveDepartment } from './services/resolveDepartment.js'
+import { acceptedConsentPayload } from './constants/legal.js'
 
 dotenv.config()
 
@@ -157,6 +158,7 @@ export const seedDatabase = async () => {
     console.log('\n=== Part 6: Seeding Rich Demo Data for Jalandhar, Phagwara, Ludhiana ===')
     const demoPassword = process.env.DEMO_PASSWORD || process.env.SEED_DEMO_PASSWORD || 'Demo@123'
     const passwordHash = await bcrypt.hash(demoPassword, 10)
+    const demoConsent = acceptedConsentPayload(new Date())
 
     const targetMunis = loadedMunicipalities.filter((m) => DEMO_CITIES.includes(m.name))
     let totalDemoReports = 0
@@ -187,6 +189,8 @@ export const seedDatabase = async () => {
             isPrimaryAdmin: true,
             isDemo: true,
             tokenVersion: 0,
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -217,6 +221,8 @@ export const seedDatabase = async () => {
             applicationStatus: 'approved',
             employeeId: `EMP-${muniSlug.substring(0, 3).toUpperCase()}-R001`,
             designation: 'Road Maintenance Officer',
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -242,6 +248,8 @@ export const seedDatabase = async () => {
             applicationStatus: 'approved',
             employeeId: `EMP-${muniSlug.substring(0, 3).toUpperCase()}-W001`,
             designation: 'Water Operations Supervisor',
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -267,6 +275,8 @@ export const seedDatabase = async () => {
             applicationStatus: 'approved',
             employeeId: `EMP-${muniSlug.substring(0, 3).toUpperCase()}-S001`,
             designation: 'Sanitation Inspector',
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -294,6 +304,8 @@ export const seedDatabase = async () => {
             isActive: true,
             isDemo: true,
             tokenVersion: 0,
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -320,6 +332,8 @@ export const seedDatabase = async () => {
             isActive: true,
             isDemo: true,
             tokenVersion: 0,
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -346,6 +360,8 @@ export const seedDatabase = async () => {
             isActive: true,
             isDemo: true,
             tokenVersion: 0,
+            consent: demoConsent.consent,
+            ageConfirmed: true,
           },
         },
         { upsert: true, new: true, setDefaultsOnInsert: true }

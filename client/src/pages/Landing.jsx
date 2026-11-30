@@ -222,60 +222,77 @@ function BeforeAfterSlider() {
       {/* ── Carousel Card Frame ── */}
       <div
         ref={containerRef}
-        onMouseDown={handlePointerDown}
+        onMouseDown={currentItem.beforePhoto && currentItem.afterPhoto ? handlePointerDown : undefined}
         onMouseUp={() => (isDragging.current = false)}
         onMouseLeave={() => (isDragging.current = false)}
-        onMouseMove={(e) => isDragging.current && handleMove(e.clientX)}
-        onTouchMove={(e) => e.touches[0] && handleMove(e.touches[0].clientX)}
-        className="group relative h-[420px] sm:h-[480px] w-full select-none overflow-hidden rounded-3xl glass-surface specular-rim cursor-ew-resize border border-white/20 shadow-2xl"
+        onMouseMove={(e) => isDragging.current && currentItem.beforePhoto && currentItem.afterPhoto && handleMove(e.clientX)}
+        onTouchMove={(e) => e.touches[0] && currentItem.beforePhoto && currentItem.afterPhoto && handleMove(e.touches[0].clientX)}
+        className={`group relative h-[420px] sm:h-[480px] w-full select-none overflow-hidden rounded-3xl glass-surface specular-rim ${currentItem.beforePhoto && currentItem.afterPhoto ? 'cursor-ew-resize' : ''} border border-white/20 shadow-2xl`}
       >
-        {/* Resolved / After layer (underneath base) */}
-        <img
-          key={`after-${currentItem.id}`}
-          src={currentItem.afterPhoto}
-          alt={currentItem.title ? `Resolved: ${currentItem.title}` : "Civic issue repaired and verified"}
-          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500"
-        />
+        {currentItem.beforePhoto && currentItem.afterPhoto ? (
+          <>
+            {/* Resolved / After layer (underneath base) */}
+            <img
+              key={`after-${currentItem.id}`}
+              src={currentItem.afterPhoto}
+              alt={currentItem.title ? `Resolved: ${currentItem.title}` : "Civic issue repaired and verified"}
+              className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500"
+            />
 
-        {/* Top-Right Badge: RESOLVED */}
-        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 border border-emerald-400/50 bg-[#00875A]/60 text-emerald-100 shadow-xl backdrop-blur-md">
-          <CheckCircle2 className="h-4 w-4 text-emerald-300 flex-shrink-0" />
-          <span className="text-[11px] font-bold uppercase tracking-wider">
-            {currentItem.afterLabel || 'Resolved & Audited'}
-          </span>
-        </div>
+            {/* Top-Right Badge: RESOLVED */}
+            <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 border border-emerald-400/50 bg-[#00875A]/60 text-emerald-100 shadow-xl backdrop-blur-md">
+              <CheckCircle2 className="h-4 w-4 text-emerald-300 flex-shrink-0" />
+              <span className="text-[11px] font-bold uppercase tracking-wider">
+                {currentItem.afterLabel || 'Resolved & Audited'}
+              </span>
+            </div>
 
-        {/* Reported / Before layer (clipped by sliderPos width) */}
-        <div
-          className="absolute inset-0 overflow-hidden"
-          style={{ width: `${sliderPos}%` }}
-        >
-          <img
-            key={`before-${currentItem.id}`}
-            src={currentItem.beforePhoto}
-            alt={currentItem.title ? `Reported: ${currentItem.title}` : "Citizen reported issue"}
-            className="absolute inset-0 h-full w-full max-w-none object-cover transition-opacity duration-500"
-            style={{ width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%' }}
-          />
+            {/* Reported / Before layer (clipped by sliderPos width) */}
+            <div
+              className="absolute inset-0 overflow-hidden"
+              style={{ width: `${sliderPos}%` }}
+            >
+              <img
+                key={`before-${currentItem.id}`}
+                src={currentItem.beforePhoto}
+                alt={currentItem.title ? `Reported: ${currentItem.title}` : "Citizen reported issue"}
+                className="absolute inset-0 h-full w-full max-w-none object-cover transition-opacity duration-500"
+                style={{ width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%' }}
+              />
 
-          {/* Top-Left Badge: REPORTED ISSUE */}
-          <div className="absolute top-4 left-4 z-20 flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 border border-amber-400/50 bg-black/80 text-amber-200 shadow-xl backdrop-blur-md">
-            <AlertTriangle className="h-4 w-4 text-amber-400 flex-shrink-0" />
-            <span className="text-[11px] font-bold uppercase tracking-wider">
-              {currentItem.beforeLabel || 'Reported Issue'}
-            </span>
+              {/* Top-Left Badge: REPORTED ISSUE */}
+              <div className="absolute top-4 left-4 z-20 flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 border border-amber-400/50 bg-black/80 text-amber-200 shadow-xl backdrop-blur-md">
+                <AlertTriangle className="h-4 w-4 text-amber-400 flex-shrink-0" />
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  {currentItem.beforeLabel || 'Reported Issue'}
+                </span>
+              </div>
+            </div>
+
+            {/* Partitioning Effect / Frosted Handle Bar */}
+            <div
+              className="absolute top-0 bottom-0 z-30 w-1 bg-gradient-to-b from-orange-400 via-white to-emerald-400 shadow-[0_0_20px_rgba(255,255,255,0.95)]"
+              style={{ left: `${sliderPos}%` }}
+            >
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full glass-elevated specular-rim text-white shadow-2xl group-hover:scale-110 transition-transform border border-amber-300/40">
+                <SlidersHorizontal className="h-5 w-5 text-orange-400" />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-[#0B2545] via-[#13335d] to-[#0d4a3a] flex flex-col items-center justify-center p-8 text-center">
+            <div className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-4">
+              <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+              <span>{currentItem.afterLabel || 'Resolved & Audited'}</span>
+            </div>
+            <h4 className="font-display text-2xl sm:text-3xl font-bold text-white max-w-lg">
+              {currentItem.title || currentItem.deptName || 'Civic Issue Resolved'}
+            </h4>
+            <p className="text-sm text-slate-300 mt-2 max-w-md">
+              {currentItem.beforeLabel} · Privacy-protected public ledger (citizen photos remain restricted to municipal review).
+            </p>
           </div>
-        </div>
-
-        {/* Partitioning Effect / Frosted Handle Bar */}
-        <div
-          className="absolute top-0 bottom-0 z-30 w-1 bg-gradient-to-b from-orange-400 via-white to-emerald-400 shadow-[0_0_20px_rgba(255,255,255,0.95)]"
-          style={{ left: `${sliderPos}%` }}
-        >
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full glass-elevated specular-rim text-white shadow-2xl group-hover:scale-110 transition-transform border border-amber-300/40">
-            <SlidersHorizontal className="h-5 w-5 text-orange-400" />
-          </div>
-        </div>
+        )}
 
         {/* Bottom Action & Certification Strip */}
         <div className="absolute bottom-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-elevated p-3.5 sm:p-4 border border-white/15 backdrop-blur-xl">
@@ -1982,6 +1999,15 @@ export default function Landing() {
             </Link>
             <Link to="/transparency" className="transition hover:text-white">
               Public Ledger
+            </Link>
+            <Link to="/privacy" className="transition hover:text-white">
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className="transition hover:text-white">
+              Terms
+            </Link>
+            <Link to="/grievance" className="transition hover:text-white">
+              Grievance Officer
             </Link>
             <a href="#how-it-works" className="transition hover:text-white">
               How It Works

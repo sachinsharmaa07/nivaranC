@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import dotenv from 'dotenv'
+import { maskEmail, redactError, emitLog } from './redact.js'
 
 dotenv.config()
 
@@ -20,7 +21,39 @@ const getTransporter = () => {
   return transporter
 }
 
+const NON_DELIVERABLE_DOMAINS = new Set([
+  'nivaran.gov',
+  'test.gov',
+  'test.com',
+  'example.com',
+  'example.org',
+  'example.net',
+  'localhost',
+])
+
+const isNonDeliverableEmail = (address) => {
+  if (!address || typeof address !== 'string') return false
+  const atIdx = address.lastIndexOf('@')
+  if (atIdx === -1) return false
+  const domain = address.slice(atIdx + 1).trim().toLowerCase()
+  if (!domain) return false
+  if (NON_DELIVERABLE_DOMAINS.has(domain)) return true
+  return (
+    domain.endsWith('.nivaran.gov') ||
+    domain.endsWith('.invalid') ||
+    domain.endsWith('.test') ||
+    domain.endsWith('.example') ||
+    domain.endsWith('.local')
+  )
+}
+
 export const sendEmail = async (to, subject, html) => {
+  if (process.env.DISABLE_EMAIL === 'true') {
+    return
+  }
+  if (process.env.ALLOW_TEST_DOMAIN_EMAIL !== 'true' && isNonDeliverableEmail(to)) {
+    return
+  }
   try {
     const mailOptions = {
       from: process.env.EMAIL_USER,
@@ -31,17 +64,29 @@ export const sendEmail = async (to, subject, html) => {
 
     await getTransporter().sendMail(mailOptions)
   } catch (error) {
-    console.error('Error sending email:', error)
+    emitLog('error', 'Error sending email:', redactError(error))
     throw new Error('Failed to send email')
   }
 }
 
-export const sendOTPEmail = async (to, otp) => {
-  const subject = 'Nivaran - Verify Your Email'
+export const sendOTPEmail = async (to, otp, { purpose = 'register' } = {}) => {
+  let subject = 'Nivaran - Verify Your Email'
+  let heading = 'Welcome to Nivaran!'
+  let intro = 'Your verification code is:'
+  if (purpose === 'delete_account') {
+    subject = 'Nivaran - Confirm Account Deletion'
+    heading = 'Account Deletion Confirmation'
+    intro = 'You requested to permanently delete and anonymise your Nivaran citizen account. Enter this code to confirm:'
+  } else if (purpose === 'change_email') {
+    subject = 'Nivaran - Confirm Email Change'
+    heading = 'Confirm Your New Email Address'
+    intro = 'Enter this verification code to confirm updating your Nivaran email address:'
+  }
+
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Welcome to Nivaran!</h2>
-      <p>Your verification code is:</p>
+      <h2 style="color: #333;">${heading}</h2>
+      <p>${intro}</p>
       <div style="background: #f0f0f0; padding: 20px; text-align: center; font-size: 24px; font-weight: bold; margin: 20px 0;">
         ${otp}
       </div>
@@ -108,7 +153,7 @@ export const sendStatusUpdateEmail = async (to, { ticketId, status, category, re
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send status update email to ${to}:`, err.message)
+    emitLog('error', `Failed to send status update email to ${maskEmail(to)}:`, redactError(err))
     // Non-blocking fallback
   }
 }
@@ -153,7 +198,7 @@ export const sendResolvedEmail = async (to, { ticketId, category, resolutionNote
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send resolution email to ${to}:`, err.message)
+    emitLog('error', `Failed to send resolution email to ${maskEmail(to)}:`, redactError(err))
   }
 }
 
@@ -196,7 +241,7 @@ export const sendCityAdminInviteEmail = async (to, { name, municipalityName, set
   try {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
       if (process.env.NODE_ENV !== 'production') {
-        console.log(`[SMTP Not Configured] City Admin Invite link for ${to}: ${setPasswordUrl}`)
+        emitLog('info', `[SMTP Not Configured] City Admin invite prepared for ${maskEmail(to)}`)
       }
     }
     await sendEmail(to, subject, html)
@@ -205,7 +250,7 @@ export const sendCityAdminInviteEmail = async (to, { name, municipalityName, set
       // In development/test environments without SMTP, do not crash invite flow
       return
     }
-    console.error(`Failed to send city admin invite to ${to}:`, err.message)
+    emitLog('error', `Failed to send city admin invite to ${maskEmail(to)}:`, redactError(err))
     throw err
   }
 }
@@ -238,7 +283,7 @@ export const sendPasswordChangedEmail = async (to, { name, municipalityName }) =
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send password-changed notice to ${to}:`, err.message)
+    emitLog('error', `Failed to send password-changed notice to ${maskEmail(to)}:`, redactError(err))
     // Non-blocking – the reset already succeeded
   }
 }
@@ -267,7 +312,7 @@ export const sendEscalationEmail = async (to, { ticketId, category, priorityScor
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send escalation email to ${to}:`, err.message)
+    emitLog('error', `Failed to send escalation email to ${maskEmail(to)}:`, redactError(err))
   }
 }
 
@@ -302,7 +347,7 @@ export const sendStaffApprovedEmail = async (to, { name, municipalityName, depar
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send staff approval email to ${to}:`, err.message)
+    emitLog('error', `Failed to send staff approval email to ${maskEmail(to)}:`, redactError(err))
   }
 }
 
@@ -337,7 +382,7 @@ export const sendStaffRejectedEmail = async (to, { name, municipalityName, reaso
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send staff rejection email to ${to}:`, err.message)
+    emitLog('error', `Failed to send staff rejection email to ${maskEmail(to)}:`, redactError(err))
   }
 }
 
@@ -375,7 +420,7 @@ export const sendStaffRevokedEmail = async (to, { name, municipalityName, reason
   try {
     await sendEmail(to, subject, html)
   } catch (err) {
-    console.error(`Failed to send staff revocation email to ${to}:`, err.message)
+    emitLog('error', `Failed to send staff revocation email to ${maskEmail(to)}:`, redactError(err))
   }
 }
 
