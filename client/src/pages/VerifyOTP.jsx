@@ -52,6 +52,19 @@ export default function VerifyOTP() {
     if (clean && index < 5) inputRefs.current[index + 1]?.focus()
   }
 
+  const handlePaste = (index, e) => {
+    e.preventDefault()
+    const pasted = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6)
+    if (!pasted) return
+    const updated = [...digits]
+    const start = pasted.length === 6 ? 0 : index
+    for (let i = 0; i < pasted.length && start + i < 6; i++) {
+      updated[start + i] = pasted[i]
+    }
+    setDigits(updated)
+    inputRefs.current[Math.min(start + pasted.length, 5)]?.focus()
+  }
+
   const handleKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !digits[index] && index > 0)
       inputRefs.current[index - 1]?.focus()
@@ -400,6 +413,7 @@ export default function VerifyOTP() {
                             maxLength={6}
                             value={digit}
                             onChange={e => handleDigitChange(idx, e.target.value)}
+                            onPaste={e => handlePaste(idx, e)}
                             onKeyDown={e => handleKeyDown(idx, e)}
                             initial={{ opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
