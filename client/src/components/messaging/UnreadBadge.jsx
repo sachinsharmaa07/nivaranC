@@ -1,53 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import api from '../../utils/api';
+import React from 'react';
 import { useSocket } from '../../context/SocketContext';
 
+/**
+ * UnreadBadge — pure display component.
+ *
+ * Reads from the shared SocketContext.msgUnreadCount (single fetch on connect,
+ * kept in sync via socket events). Pass propCount to override (e.g. ConversationItem
+ * which already has per-conversation count). Never makes its own API calls.
+ */
 export default function UnreadBadge({ count: propCount, theme = 'citizen', className = '' }) {
-  const [count, setCount] = useState(propCount !== undefined ? propCount : 0);
-  const { socket } = useSocket();
-
-  useEffect(() => {
-    if (propCount !== undefined) {
-      setCount(propCount);
-      return;
-    }
-
-    let isMounted = true;
-    const fetchUnread = async () => {
-      try {
-        const res = await api.get('/api/messages/unread-count');
-        if (isMounted) {
-          setCount(res.data.unreadCount || 0);
-        }
-      } catch (err) {
-        // silent fail
-      }
-    };
-
-    fetchUnread();
-
-    if (socket) {
-      const handleNewMessage = () => {
-        fetchUnread();
-      };
-      const handleReadSync = () => {
-        fetchUnread();
-      };
-
-      socket.on('message:new', handleNewMessage);
-      socket.on('messages:read', handleReadSync);
-
-      return () => {
-        isMounted = false;
-        socket.off('message:new', handleNewMessage);
-        socket.off('messages:read', handleReadSync);
-      };
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [propCount, socket]);
+  const socketCtx = useSocket();
+  // Use explicit prop if provided, otherwise fall back to shared context count
+  const count = propCount !== undefined ? propCount : (socketCtx?.msgUnreadCount ?? 0);
 
   if (!count || count <= 0) return null;
 

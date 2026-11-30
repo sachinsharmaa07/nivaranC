@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { MessageSquare } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
-import api from '../../utils/api';
 
 const ROLE_CONFIG = {
   citizen: {
@@ -38,42 +37,11 @@ export default function FloatingMessageButton() {
   const socket = socketContext?.socket || null;
   const navigate = useNavigate();
   const location = useLocation();
-  const [unreadCount, setUnreadCount] = useState(0);
+  // Use shared context count — SocketContext fetches once and keeps it synced via socket events
+  const unreadCount = socketContext?.msgUnreadCount ?? 0;
 
   const role = user?.role;
   const config = role ? ROLE_CONFIG[role] : null;
-
-  useEffect(() => {
-    if (!isAuthenticated() || !config) return;
-
-    let isMounted = true;
-    const fetchUnread = async () => {
-      try {
-        const res = await api.get('/api/messages/unread-count');
-        if (isMounted) {
-          setUnreadCount(res.data?.unreadCount || res.data?.total || 0);
-        }
-      } catch {
-        // silent fail
-      }
-    };
-
-    fetchUnread();
-
-    if (socket) {
-      socket.on('message:new', fetchUnread);
-      socket.on('messages:read', fetchUnread);
-      return () => {
-        isMounted = false;
-        socket.off('message:new', fetchUnread);
-        socket.off('messages:read', fetchUnread);
-      };
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isAuthenticated, config, socket, location.pathname]);
 
   if (!isAuthenticated() || !config) return null;
 
