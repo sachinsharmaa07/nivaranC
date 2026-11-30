@@ -500,7 +500,7 @@ export const getPublicResolvedShowcase = async (req, res) => {
       .populate('category', 'name')
       .sort({ resolvedAt: -1, updatedAt: -1, _id: -1 })
       .limit(limit)
-      .select('ticketId title description address ward resolutionNote resolvedAt createdAt municipality department category')
+      .select('ticketId title description address ward resolutionNote resolvedAt createdAt municipality department category photoUrl resolutionPhotoUrl moderation.showcaseApproved moderation.photoHidden')
       .lean()
 
     const formatted = resolvedReports.map((r) => {
@@ -519,7 +519,14 @@ export const getPublicResolvedShowcase = async (req, res) => {
       const cityName = r.municipality?.name || 'Municipal'
       const deptName = r.department?.name || r.category?.name || 'Civic Infrastructure'
 
-      // Phase 8b: Public endpoints never return citizen photos or personal data
+      // Phase 8b: Public endpoints hide photos by default; only return them if explicitly approved by City Admin
+      const canShowPhotos = Boolean(
+        r.moderation?.showcaseApproved === true &&
+        r.moderation?.photoHidden !== true &&
+        r.photoUrl &&
+        r.resolutionPhotoUrl
+      )
+
       return {
         id: r._id,
         ticketId: r.ticketId,
@@ -531,6 +538,7 @@ export const getPublicResolvedShowcase = async (req, res) => {
         afterLabel: `Resolved & Audited · ${slaHoursText}`,
         resolutionNote: r.resolutionNote || 'Photographic completion certified by Municipal Assistant Engineer.',
         resolvedAt: r.resolvedAt || r.createdAt,
+        ...(canShowPhotos ? { beforePhoto: r.photoUrl, afterPhoto: r.resolutionPhotoUrl } : {}),
       }
     })
 

@@ -249,7 +249,7 @@ export default function MyData() {
               <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#E65100]">
                 <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
                 <Link to="/terms" className="hover:underline">Terms of Use</Link>
-                <Link to="/grievance" className="hover:underline">Grievance Officer</Link>
+                <Link to="/contact" className="hover:underline">Contact Us</Link>
               </div>
             </section>
 

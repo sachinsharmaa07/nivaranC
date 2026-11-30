@@ -85,6 +85,7 @@ export default function AdminNavbar() {
   }, [mobileMenuOpen])
 
   useEffect(() => {
+    if (user?.role !== 'admin') return
     const fetchPendingCount = async () => {
       try {
         const res = await api.get('/api/staff/applications?status=pending&limit=1')
@@ -94,7 +95,7 @@ export default function AdminNavbar() {
       }
     }
     fetchPendingCount()
-  }, [location.pathname])
+  }, [location.pathname, user?.role])
 
   const handleLogout = () => {
     logout()

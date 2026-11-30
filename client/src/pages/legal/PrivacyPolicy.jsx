@@ -79,7 +79,7 @@ export default function PrivacyPolicy() {
               <li><strong>Access & Download / Export:</strong> Use <Link to="/citizen/data" className="font-semibold text-[#E65100] underline">My Data & Account</Link> (up to 3 exports per day in JSON format).</li>
               <li><strong>Correction / Rectification:</strong> Update your name, phone number, home address, or OTP-verified email on <Link to="/citizen/data" className="font-semibold text-[#E65100] underline">My Data & Account</Link>.</li>
               <li><strong>Erasure & Withdraw Consent:</strong> Permanently anonymise your citizen account on <Link to="/citizen/data" className="font-semibold text-[#E65100] underline">My Data & Account</Link> (civic tickets stay open and routed under &ldquo;Deleted user&rdquo; while personal identifiers and photos are removed).</li>
-              <li><strong>Grievance Redressal:</strong> Contact our designated officer via the <Link to="/grievance" className="font-semibold text-[#E65100] underline">Grievance Officer page</Link>.</li>
+              <li><strong>Grievance Redressal:</strong> Reach out to our team via the <Link to="/contact" className="font-semibold text-[#E65100] underline">Contact Us page</Link>.</li>
             </ul>
           </section>
 

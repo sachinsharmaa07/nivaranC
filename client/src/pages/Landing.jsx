@@ -2006,9 +2006,6 @@ export default function Landing() {
             <Link to="/terms" className="transition hover:text-white">
               Terms
             </Link>
-            <Link to="/grievance" className="transition hover:text-white">
-              Grievance Officer
-            </Link>
             <a href="#how-it-works" className="transition hover:text-white">
               How It Works
             </a>

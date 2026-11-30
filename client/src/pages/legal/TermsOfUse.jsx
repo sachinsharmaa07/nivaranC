@@ -82,7 +82,7 @@ export default function TermsOfUse() {
           <section className="space-y-2">
             <h2 className="font-display font-bold text-lg text-slate-900">5. Account Deletion & Preserved Civic Records</h2>
             <p>
-              Citizens may anonymise and close their account anytime via <Link to="/citizen/data" className="font-semibold text-[#E65100] underline">My Data & Account</Link>. See our <Link to="/privacy" className="font-semibold text-[#E65100] underline">Privacy Policy</Link> and <Link to="/grievance" className="font-semibold text-[#E65100] underline">Grievance Redressal</Link> notice for details.
+              Citizens may anonymise and close their account anytime via <Link to="/citizen/data" className="font-semibold text-[#E65100] underline">My Data & Account</Link>. See our <Link to="/privacy" className="font-semibold text-[#E65100] underline">Privacy Policy</Link> or <Link to="/contact" className="font-semibold text-[#E65100] underline">Contact Us</Link> for details.
             </p>
           </section>
         </div>

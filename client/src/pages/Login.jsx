@@ -336,7 +336,7 @@ export default function Login() {
             {' · '}
             <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
             {' · '}
-            <Link to="/grievance" className="hover:text-white transition-colors">Grievance</Link>
+            <Link to="/contact" className="hover:text-white transition-colors">Contact</Link>
           </p>
         </motion.div>
       </div>
