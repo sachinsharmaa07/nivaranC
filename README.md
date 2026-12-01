@@ -23,7 +23,7 @@ Nivaran's data model follows India's real municipal governance structure, from t
 ```
 State
  └── Urban Local Body (Municipal Corporation / Municipal Council / Nagar Panchayat)
-       └── Ward
+       └── cities
              └── Citizens, Departments, Staff, Reports (all scoped here)
 ```
 
@@ -402,7 +402,7 @@ npm run test:scale        # Rate limiters, compound index performance (~16)
 
 - **SeeClickFix, FixMyStreet, 311 systems** — general civic-issue-reporting UX and workflow patterns
 - **CPGRAMS** (India's Centralized Public Grievance Redress and Monitoring System) — the routing/multi-jurisdiction model Nivaran's multi-tenancy architecture mirrors
-- **74th Constitutional Amendment** — the State → Urban Local Body → Ward administrative hierarchy this data model follows
+- **74th Constitutional Amendment** — the State → Urban Local Body → cities administrative hierarchy this data model follows
 - Real Indian municipal agency structures (e.g., BWSSB, BESCOM, Delhi Jal Board) — informing the Sector/Department separation, since the same civic function is handled by differently-named agencies across cities
 
 ---
