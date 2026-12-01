@@ -94,11 +94,11 @@ export default function Login() {
           <Link to="/" className="inline-flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold transition-transform group-hover:scale-105"
               style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.45)' }}>
-              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>ਨ</span>
+              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>N</span>
             </div>
             <div>
               <p className="font-display font-black text-white text-xl tracking-tight">Nivaran</p>
-              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Punjab Civic Redressal</p>
+              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Indian Civic Redressal</p>
             </div>
           </Link>
         </div>
@@ -109,7 +109,7 @@ export default function Login() {
             style={{ background: 'rgba(230,81,0,0.15)', border: '1px solid rgba(230,81,0,0.35)' }}>
             <div className="w-1.5 h-1.5 rounded-full bg-[#FF7A00] animate-pulse" />
             <span className="text-[10px] font-black uppercase tracking-widest text-[#FF9533]">
-              Punjab Right to Service Act 2011
+              Municipal SLA & Accountability Framework
             </span>
           </div>
 
@@ -123,7 +123,7 @@ export default function Login() {
           </h1>
 
           <p className="text-sm text-slate-300/80 leading-relaxed">
-            Report civic issues, track field teams, and enforce statutory SLA timelines across all Punjab Urban Local Bodies.
+            Report civic issues, track field teams, and enforce statutory SLA timelines across all India Urban Local Bodies.
           </p>
 
           {/* Feature pills */}
@@ -131,7 +131,7 @@ export default function Login() {
             {[
               { icon: Zap, label: 'Auto-routed to ward engineers in <60 seconds' },
               { icon: MapPin, label: 'GPS geo-tagged before/after photo audit' },
-              { icon: Clock, label: 'Legally binding 48–72h RTS escalation' },
+              { icon: Clock, label: 'Automated SLA escalation on breach' },
             ].map(({ icon: Icon, label }) => (
               <div key={label} className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -161,11 +161,11 @@ export default function Login() {
         <div className="lg:hidden mb-8 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
             style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 4px 16px rgba(230,81,0,0.4)' }}>
-            <span style={{ fontFamily: 'serif', fontSize: '17px' }}>ਨ</span>
+            <span style={{ fontFamily: 'serif', fontSize: '17px' }}>N</span>
           </div>
           <div>
             <p className="font-display font-black text-white text-lg tracking-tight">Nivaran</p>
-            <p className="text-[10px] text-white/50 tracking-wide uppercase font-semibold">Punjab Civic Redressal</p>
+            <p className="text-[10px] text-white/50 tracking-wide uppercase font-semibold">Indian Civic Redressal</p>
           </div>
         </div>
 
@@ -197,7 +197,7 @@ export default function Login() {
                   Sign in to Nivaran
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 font-medium">
-                  ਨਾਗਰਿਕ ਲਾਗਇਨ · Access your civic dashboard
+                  Access your civic dashboard
                 </p>
               </div>
 
@@ -256,7 +256,7 @@ export default function Login() {
                     <input
                       type="text" name="email" value={formData.email}
                       onChange={handleChange} required
-                      placeholder={activeRole === 'citizen' ? 'you@email.com' : 'officer@punjab.gov.in'}
+                      placeholder={activeRole === 'citizen' ? 'you@email.com' : 'officer@India.gov.in'}
                       className="w-full pl-10 pr-4 py-3 rounded-2xl text-sm font-medium text-[#0B2545] transition-all duration-200 focus:outline-none"
                       style={{
                         background: 'rgba(11,37,69,0.04)',

@@ -160,7 +160,7 @@ export default function AdminDashboard() {
             <div className="space-y-2.5 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[10.5px] font-bold tracking-widest uppercase text-[#FFDF78]">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Punjab Right to Service Act 2011 • Sovereign Command</span>
+                <span>Municipal SLA & Accountability Framework • Sovereign Command</span>
               </div>
 
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white font-display">
@@ -580,9 +580,9 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* RTS Statutory Notice Badge */}
+            {/* SLA Statutory Notice Badge */}
             <div className="p-3 rounded-2xl bg-[#1C3557]/05 border border-[#1C3557]/10 text-slate-600 text-[11px] leading-relaxed">
-              <span className="font-bold text-[#1C3557] block mb-0.5">⚖️ Punjab RTS 2011 Notice:</span>
+              <span className="font-bold text-[#1C3557] block mb-0.5">⚖️ Municipal SLA Notice:</span>
               Grievance escalations carry statutory administrative penalties. Ensure priority queue cases are addressed within designated SLA windows.
             </div>
           </div>
@@ -655,7 +655,7 @@ export default function AdminDashboard() {
                 Zero Critical SLA Breaches
               </h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                All departments currently operating well within the Punjab Right to Service statutory bounds.
+                All departments currently operating well within the India Right to Service statutory bounds.
               </p>
             </div>
           ) : (

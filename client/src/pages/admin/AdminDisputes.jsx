@@ -11,7 +11,6 @@ import api from '../../utils/api'
 import AdminNavbar from '../../components/AdminNavbar'
 import StatusBadge from '../../components/StatusBadge'
 import { getDeptColor } from '../../utils/deptColors'
-import UserAvatar from '../../components/UserAvatar'
 
 export default function AdminDisputes() {
   const navigate = useNavigate()
@@ -102,7 +101,7 @@ export default function AdminDisputes() {
       <AdminNavbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        
+
         {/* Top Header Card */}
         <div
           className="rounded-3xl p-6 sm:p-8 relative overflow-hidden"
@@ -197,7 +196,7 @@ export default function AdminDisputes() {
                   }}
                 >
                   <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
-                    
+
                     {/* Left: Metadata & Citizen Contestation */}
                     <div className="space-y-3 flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -252,17 +251,10 @@ export default function AdminDisputes() {
 
                     {/* Right: Operational Details & Ruling Triggers */}
                     <div className="lg:w-72 flex-shrink-0 space-y-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100">
-                     <div className="p-3.5 rounded-2xl bg-gray-50/80 border border-gray-100 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="p-3.5 rounded-2xl bg-gray-50/80 border border-gray-100 space-y-1.5 text-xs">
+                        <div className="flex justify-between">
                           <span className="text-gray-400">Assigned Staff:</span>
-                          {ticket.assignedTo ? (
-                            <span className="inline-flex items-center gap-1.5 font-bold text-[#1C3557] min-w-0">
-                              <UserAvatar src={ticket.assignedTo.profilePhoto} name={ticket.assignedTo.name} size={20} />
-                              <span className="truncate max-w-[120px]">{ticket.assignedTo.name}</span>
-                            </span>
-                          ) : (
-                            <span className="font-bold text-[#1C3557]">Unassigned</span>
-                          )}
+                          <span className="font-bold text-[#1C3557] truncate max-w-[140px]">{ticket.assignedTo?.name || 'Unassigned'}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-gray-400">Priority Score:</span>
@@ -272,7 +264,6 @@ export default function AdminDisputes() {
                           <span className="text-gray-400">Co-Signers:</span>
                           <span className="font-bold text-[#1C3557]">{ticket.reportCount || 1} Citizens</span>
                         </div>
-                      </div>
                       </div>
 
                       {/* Ruling Buttons */}
@@ -302,7 +293,7 @@ export default function AdminDisputes() {
                       </div>
                     </div>
 
-                  {/* </div> */}
+                  </div>
                 </motion.div>
               )
             })}

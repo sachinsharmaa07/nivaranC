@@ -27,7 +27,7 @@ const CATEGORY_LABELS = {
   general: { label: 'General Inquiry', color: 'bg-slate-100 text-slate-700 border-slate-200' },
   grievance_help: { label: 'Grievance Assistance', color: 'bg-amber-50 text-amber-700 border-amber-200' },
   ulb_partnership: { label: 'Municipal Partnership', color: 'bg-purple-50 text-purple-700 border-purple-200' },
-  rti_inquiry: { label: 'RTS / RTI Inquiry', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+  rti_inquiry: { label: 'SLA / Service Inquiry', color: 'bg-rose-50 text-rose-700 border-rose-200' },
   technical_issue: { label: 'Technical Support', color: 'bg-blue-50 text-blue-700 border-blue-200' },
   press_media: { label: 'Press & Media', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   other: { label: 'Other', color: 'bg-slate-100 text-slate-600 border-slate-200' },

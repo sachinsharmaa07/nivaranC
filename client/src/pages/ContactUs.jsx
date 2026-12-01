@@ -29,7 +29,7 @@ const INQUIRY_CATEGORIES = [
   { value: 'general', label: 'General Civic Question' },
   { value: 'grievance_help', label: 'Grievance / Ticket Assistance' },
   { value: 'ulb_partnership', label: 'Municipal Onboarding & ULB Liaison' },
-  { value: 'rti_inquiry', label: 'Right to Service (RTS) Statutory Query' },
+  { value: 'rti_inquiry', label: 'SLA / Service Query' },
   { value: 'technical_issue', label: 'Portal Bug / Technical Support' },
   { value: 'press_media', label: 'Press & Institutional Inquiries' },
 ]
@@ -173,7 +173,7 @@ export default function Contact() {
                   Apex Municipal Governance Center
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Department of Local Government, Punjab Civil Secretariat
+                  Department of Local Government, India Civil Secretariat
                 </p>
               </div>
 
@@ -186,7 +186,7 @@ export default function Contact() {
                     <p className="font-bold text-slate-900">Secretariat Address</p>
                     <p className="text-slate-500 leading-relaxed mt-0.5">
                       Sector 9, Chandigarh, 160009 <br />
-                      Punjab Civil Secretariat II
+                      India Civil Secretariat II
                     </p>
                   </div>
                 </div>
@@ -198,10 +198,10 @@ export default function Contact() {
                   <div className="text-xs sm:text-sm">
                     <p className="font-bold text-slate-900">Direct Inbound Email</p>
                     <a
-                      href="mailto:contact@nivaran.punjab.gov.in"
+                      href="mailto:contact@nivaran.India.gov.in"
                       className="text-[#E65100] font-medium hover:underline block mt-0.5"
                     >
-                      contact@nivaran.punjab.gov.in
+                      contact@nivaran.India.gov.in
                     </a>
                   </div>
                 </div>
@@ -211,7 +211,7 @@ export default function Contact() {
                     <Phone size={17} />
                   </div>
                   <div className="text-xs sm:text-sm">
-                    <p className="font-bold text-slate-900">RTS Commission Helpline</p>
+                    <p className="font-bold text-slate-900">Civic Support Desk</p>
                     <p className="text-slate-500 font-mono mt-0.5">1800-180-2011 (Toll-Free, 9 AM - 6 PM)</p>
                   </div>
                 </div>
@@ -234,7 +234,7 @@ export default function Contact() {
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   SuperAdmin Desk Live
                 </span>
-                <span className="font-mono text-[11px] text-slate-400">RTS Punjab 2011</span>
+                <span className="font-mono text-[11px] text-slate-400">SLA Framework</span>
               </div>
             </div>
 
@@ -472,14 +472,14 @@ export default function Contact() {
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E65100] font-display font-black text-white">
-              ਨ
+              N
             </div>
             <div>
               <span className="font-display text-lg font-bold text-white tracking-tight">
                 Nivaran<span className="text-[#FF7A00]">.</span>
               </span>
               <p className="text-[11px] text-slate-400">
-                National Civic Issue Reporting & Resolution Platform · Punjab RTS Act 2011
+                National Civic Issue Reporting & Resolution Platform · Municipal SLA & Accountability Framework
               </p>
             </div>
           </div>
@@ -493,7 +493,7 @@ export default function Contact() {
           </div>
 
           <p className="text-xs text-slate-500 font-mono">
-            Punjab RTS Act 2011 · Section 7 Compliant · © {new Date().getFullYear()} Nivaran
+            Municipal SLA & Accountability Framework · © {new Date().getFullYear()} Nivaran
           </p>
         </div>
       </footer>

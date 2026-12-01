@@ -420,7 +420,7 @@ function AdminDepartments() {
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-bold tracking-widest uppercase text-[#FFB366]">
                 <span>🏛️ Municipal Structure Matrix</span>
                 <span>•</span>
-                <span>RTS Act Tier 1 Config</span>
+                <span>SLA Tier 1 Config</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white font-display">
                 City Operations Configuration
@@ -1107,7 +1107,7 @@ function AdminDepartments() {
                 <div>
                   <div className="flex justify-between items-center mb-1">
                     <label className="block text-xs font-bold text-slate-700">
-                      RTS Act SLA Deadline (Hours: 1 – 720)
+                      SLA SLA Deadline (Hours: 1 – 720)
                     </label>
                     <span className="text-[11px] text-slate-400 font-semibold">
                       National: {selectedCatSetting.defaultSlaHours}h
@@ -1122,7 +1122,7 @@ function AdminDepartments() {
                     placeholder={`Default: ${selectedCatSetting.defaultSlaHours} hours`}
                     className="w-full text-xs py-2 px-3 rounded-xl border border-slate-200 bg-white font-medium focus:ring-2 focus:ring-[#1C3557]/20 focus:outline-none"
                   />
-                  <p className="text-[10px] text-slate-400 mt-1">Defines automatic escalation timers under the RTS Act.</p>
+                  <p className="text-[10px] text-slate-400 mt-1">Defines automatic escalation timers under the SLA.</p>
                   {catFormErrors.slaHoursOverride && (
                     <p className="text-[11px] text-rose-600 font-bold mt-0.5">{catFormErrors.slaHoursOverride}</p>
                   )}

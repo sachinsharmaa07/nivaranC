@@ -224,7 +224,7 @@ function NearbyIssues() {
             </div>
             <div className="text-center">
               <p className="text-sm font-semibold text-[#0B2545]">Finding nearby issues…</p>
-              <p className="text-xs text-gray-400 mt-0.5">ਨੇੜੇ ਦੀਆਂ ਸਮੱਸਿਆਵਾਂ ਖੋਜੀਆਂ ਜਾ ਰਹੀਆਂ ਹਨ</p>
+              
             </div>
           </div>
         </div>
@@ -243,7 +243,7 @@ function NearbyIssues() {
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }}>
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold tracking-widest uppercase text-[#0277BD] mb-1">ਨੇੜੇ ਦੀਆਂ ਸਮੱਸਿਆਵਾਂ</p>
+              
               <h1 className="font-display text-3xl font-bold text-[#0B2545]">Nearby Issues</h1>
               <p className="text-sm text-gray-400 mt-1">
                 {reports.length} open issue{reports.length !== 1 ? 's' : ''} within {formatDistance(radius)}
@@ -334,7 +334,7 @@ function NearbyIssues() {
                     </div>
                   </div>
                   <h3 className="font-display font-bold text-[#0B2545] text-xl mb-2">No open issues nearby!</h3>
-                  <p className="text-xs text-[#00875A] font-semibold mb-2">ਨੇੜੇ ਕੋਈ ਸਮੱਸਿਆ ਨਹੀਂ</p>
+                  
                   <p className="text-sm text-gray-500 max-w-sm mx-auto">Your area looks clean 🎉 — no civic issues found within {formatDistance(radius)}. Try a larger radius.</p>
                 </motion.div>
               ) : (

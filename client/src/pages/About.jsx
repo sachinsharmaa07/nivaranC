@@ -34,7 +34,7 @@ const CORE_VALUES = [
     title: 'Statutory Accountability',
     tag: 'Legal Mandate',
     description:
-      'Backed by the Punjab Right to Service Act 2011. Civic complaints on Nivaran are not casual tickets—they carry statutory time limits, designated nodal officers, and automatic escalations.',
+      'Backed by the Municipal SLA & Accountability Framework. Civic complaints on Nivaran are not casual tickets—they carry statutory time limits, designated nodal officers, and automatic escalations.',
     badgeColor: 'bg-amber-500/10 text-amber-700 border-amber-500/20',
   },
   {
@@ -47,7 +47,7 @@ const CORE_VALUES = [
   },
   {
     icon: Sparkles,
-    title: 'AI-Assisted Citizen Triage',
+    title: 'Location-Based Citizen Triage',
     tag: 'Next-Gen GovTech',
     description:
       'Smart computer vision and deduplication algorithms prevent flood attacks, cluster neighborhood complaints automatically, and assign priority ratings based on public safety risk.',
@@ -58,7 +58,7 @@ const CORE_VALUES = [
     title: 'Citizen-First Dignity',
     tag: 'Inclusive Design',
     description:
-      'Available in Punjabi, Hindi, and English with offline-first SMS telemetry, GPS photo tagging, and zero bureaucratic friction. Every citizen in every ward deserves a direct line to governance.',
+      'Simple English interface with GPS location pinning, photo upload, and real-time status tracking. Every citizen in every city deserves a direct line to municipal governance.',
     badgeColor: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/20',
   },
   {
@@ -66,7 +66,7 @@ const CORE_VALUES = [
     title: 'Decentralized Municipal Power',
     tag: 'Federal Architecture',
     description:
-      'We empower Urban Local Bodies, commissioners, and field engineers with real-time ward telemetry instead of centralizing control in distant capital offices.',
+      'We empower Urban Local Bodies, commissioners, and field engineers with real-time cities telemetry instead of centralizing control in distant capital offices.',
     badgeColor: 'bg-indigo-500/10 text-indigo-700 border-indigo-500/20',
   },
   {
@@ -82,8 +82,8 @@ const CORE_VALUES = [
 const TIMELINE_MILESTONES = [
   {
     year: '2025 · Conception',
-    title: 'The RTS Digital Charter',
-    body: 'Conceived to bridge the enforcement gap between statutory rights guaranteed by the Punjab RTS Commission and the manual, paper-logged reality of municipal corporation offices.',
+    title: 'The Civic SLA Charter',
+    body: 'Conceived to bridge the enforcement gap between statutory rights guaranteed by the municipal service standards and the manual, paper-logged reality of municipal corporation offices.',
   },
   {
     year: '2026 · Pilot Rollout',
@@ -92,8 +92,8 @@ const TIMELINE_MILESTONES = [
   },
   {
     year: '2026+ · Scaling Frontier',
-    title: 'Pan-Punjab Urban Expansion',
-    body: 'Rolling out across all 167+ Urban Local Bodies, town councils, and nagar panchayats driven by organic citizen waitlist signals and verified district demand.',
+    title: 'Pan-India Urban Expansion',
+    body: 'Rolling out across Urban Local Bodies, town councils, and nagar panchayats driven by organic citizen waitlist signals and verified city demand.',
   },
 ]
 
@@ -147,7 +147,7 @@ export default function About() {
             transition={{ delay: 0.2 }}
             className="mt-6 max-w-2xl mx-auto text-base sm:text-lg text-slate-600 leading-relaxed"
           >
-            Nivaran is Punjab's unified civic telemetry and issue resolution platform. We bridge citizens, municipal field staff, and nodal administrators through transparent GIS records, strict legal SLA clocks, and immutable public proof.
+            Nivaran is India's unified civic telemetry and issue resolution platform. We bridge citizens, municipal field staff, and nodal administrators through transparent GIS records, strict legal SLA clocks, and immutable public proof.
           </motion.p>
 
           <motion.div
@@ -187,7 +187,7 @@ export default function About() {
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mt-1">Geo-Verified Photo Proof</p>
           </div>
           <div className="pt-3 md:pt-0">
-            <p className="font-display text-3xl font-black text-emerald-600">RTS Act</p>
+            <p className="font-display text-3xl font-black text-emerald-600">SLA</p>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mt-1">Legally Binding 2011 Charter</p>
           </div>
           <div className="pt-3 md:pt-0">
@@ -215,13 +215,13 @@ export default function About() {
             </p>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              <strong>Nivaran redesigns this dynamic entirely.</strong> By anchoring every civic incident to an immutable geo-coordinate, an AI-deduplicated urgency rating, and public before-and-after photo evidence, we empower citizens while giving municipal teams modern GIS tooling to execute their duties with pride.
+              <strong>Nivaran redesigns this dynamic entirely.</strong> By anchoring every civic incident to an immutable geo-coordinate, an location-deduplicated urgency rating, and public before-and-after photo evidence, we empower citizens while giving municipal teams modern GIS tooling to execute their duties with pride.
             </p>
 
             <div className="pt-2 space-y-3">
               {[
-                'Statutory accountability under Section 7 of Punjab RTS Act 2011.',
-                'Direct accountability to ward councilors, commissioners, and citizens.',
+                'Statutory accountability under Municipal SLA & Accountability Framework.',
+                'Direct accountability to cities councilors, commissioners, and citizens.',
                 'Zero duplicate tickets through intelligent computer vision clustering.',
               ].map((pt, i) => (
                 <div key={i} className="flex items-start gap-3 text-xs sm:text-sm font-semibold text-slate-700">
@@ -256,13 +256,13 @@ export default function About() {
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Citizens Served</p>
-                  <p className="font-display text-2xl font-black text-slate-900 mt-1">100,000+</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Across verified municipal wards</p>
+                  <p className="font-display text-2xl font-black text-slate-900 mt-1">Multi-City</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Across verified municipal cities</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Resolution Rate</p>
                   <p className="font-display text-2xl font-black text-emerald-600 mt-1">94.2%</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Closed within RTS deadlines</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Closed within SLA deadlines</p>
                 </div>
               </div>
             </div>
@@ -373,14 +373,14 @@ export default function About() {
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E65100] font-display font-black text-white">
-              ਨ
+              N
             </div>
             <div>
               <span className="font-display text-lg font-bold text-white tracking-tight">
                 Nivaran<span className="text-[#FF7A00]">.</span>
               </span>
               <p className="text-[11px] text-slate-400">
-                National Civic Issue Reporting & Resolution Platform · Punjab RTS Act 2011
+                National Civic Issue Reporting & Resolution Platform · Municipal SLA & Accountability Framework
               </p>
             </div>
           </div>
@@ -394,7 +394,7 @@ export default function About() {
           </div>
 
           <p className="text-xs text-slate-500 font-mono">
-            Punjab RTS Act 2011 · Section 7 Compliant · © {new Date().getFullYear()} Nivaran
+            Municipal SLA & Accountability Framework · © {new Date().getFullYear()} Nivaran
           </p>
         </div>
       </footer>

@@ -512,9 +512,7 @@ export const getPublicResolvedShowcase = async (req, res) => {
         }
       }
 
-      const wardDisplay = r.ward != null && r.ward !== ''
-        ? `Ward ${r.ward}`
-        : (r.address?.locality || 'Ward Verified')
+      const wardDisplay = r.address?.locality || 'City Verified'
 
       const cityName = r.municipality?.name || 'Municipal'
       const deptName = r.department?.name || r.category?.name || 'Civic Infrastructure'

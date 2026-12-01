@@ -54,7 +54,7 @@ const TYPE_LABELS = {
 }
 
 const EMPTY_FORM = {
-  name: '', nameLocal: '', state: 'Punjab', type: 'council',
+  name: '', nameLocal: '', state: 'India', type: 'council',
   lgdCode: '', centroidLat: '', centroidLng: '', defaultZoom: 13,
 }
 
@@ -86,7 +86,7 @@ export default function SuperAdminMunicipalities() {
       setForm({
         ...EMPTY_FORM,
         name: prefillName,
-        state: prefillState || 'Punjab',
+        state: prefillState || 'India',
       })
       setFormErr('')
       setFormSuccess('')
@@ -471,7 +471,7 @@ export default function SuperAdminMunicipalities() {
                         type="text"
                         value={form.nameLocal}
                         onChange={(e) => setForm({ ...form, nameLocal: e.target.value })}
-                        placeholder="e.g. ਅੰਮ੍ਰਿਤਸਰ"
+                        placeholder="e.g. N"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
                       />
                     </div>

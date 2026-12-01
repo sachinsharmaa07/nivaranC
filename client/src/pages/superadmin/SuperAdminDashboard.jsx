@@ -94,7 +94,7 @@ export default function SuperAdminDashboard() {
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[10.5px] font-bold tracking-widest uppercase text-white">
                 <Crown size={13} className="text-[#FFD700]" />
-                <span>Punjab Right to Service Act 2011 • Apex State Registry</span>
+                <span>Municipal SLA & Accountability Framework • Apex State Registry</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white font-display">
                 State-Wide Governance Matrix
@@ -324,7 +324,7 @@ export default function SuperAdminDashboard() {
             </div>
 
             <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Punjab Right to Service Act 2011 Compliance Monitor</span>
+              <span>Municipal SLA & Accountability Framework Compliance Monitor</span>
               <Link to="/superadmin/municipalities" className="font-bold text-[#1D6FA4] hover:underline flex items-center gap-1">
                 <span>View Full Telemetry</span>
                 <ChevronRight size={13} />

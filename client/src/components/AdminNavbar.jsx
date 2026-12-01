@@ -221,7 +221,7 @@ export default function AdminNavbar() {
 
               {/* ── RIGHT CONTROLS / HUD ── */}
               <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-                {/* RTS Live Telemetry Badge */}
+                {/* SLA Live Telemetry Badge */}
                 <div
                   className="hidden 2xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black font-mono tracking-wider shadow-sm"
                   style={{
@@ -231,7 +231,7 @@ export default function AdminNavbar() {
                   }}
                 >
                   <Radio size={10} className="animate-pulse" />
-                  <span>RTS ACTIVE</span>
+                  <span>SLA ACTIVE</span>
                 </div>
 
                 {/* Profile Avatar Pill */}

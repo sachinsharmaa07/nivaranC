@@ -104,11 +104,11 @@ export default function LegalPageShell({
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#E65100] to-[#FF7A00] text-white font-display font-black flex items-center justify-center text-base shadow-md">
-              ਨ
+              N
             </div>
             <div>
               <p className="font-display font-bold text-white text-sm leading-tight">Nivaran<span className="text-[#E65100]">.</span></p>
-              <p className="text-[11px] text-slate-400">National Civic Issue Reporting &amp; Resolution Platform · Punjab RTS Act 2011</p>
+              <p className="text-[11px] text-slate-400">National Civic Issue Reporting &amp; Resolution Platform · Municipal SLA & Accountability Framework</p>
             </div>
           </div>
 
@@ -121,7 +121,7 @@ export default function LegalPageShell({
           </div>
 
           <p className="text-xs text-slate-500 font-mono">
-            Punjab RTS Act 2011 · Section 7 Compliant · © {new Date().getFullYear()} Nivaran
+            Municipal SLA & Accountability Framework · © {new Date().getFullYear()} Nivaran
           </p>
         </div>
       </footer>

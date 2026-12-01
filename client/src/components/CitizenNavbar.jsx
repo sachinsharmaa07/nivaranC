@@ -10,10 +10,10 @@ import {
 } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { label: 'Home', labelHi: 'ਡੈਸ਼ਬੋਰਡ', path: '/citizen', end: true, icon: Home },
-  { label: 'Report Issue', labelHi: 'ਰਿਪੋਰਟ', path: '/citizen/report', icon: FileText },
-  { label: 'My Reports', labelHi: 'ਸ਼ਿਕਾਇਤਾਂ', path: '/citizen/reports', icon: FolderOpen },
-  { label: 'Nearby Map', labelHi: 'ਨੇੜੇ', path: '/citizen/nearby', icon: MapPin },
+  { label: 'Home', path: '/citizen', end: true, icon: Home },
+  { label: 'Report Issue', path: '/citizen/report', icon: FileText },
+  { label: 'My Reports', path: '/citizen/reports', icon: FolderOpen },
+  { label: 'Nearby Map', path: '/citizen/nearby', icon: MapPin },
 ]
 
 function CitizenNavbar() {
@@ -78,7 +78,7 @@ function CitizenNavbar() {
             className="flex items-center gap-2.5 group flex-shrink-0 pl-1"
           >
             <div className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#E65100] via-[#FF7A00] to-[#E65100] text-white font-bold text-sm shadow-md group-hover:scale-105 transition-transform border border-amber-300/40">
-              <span className="font-display" style={{ fontFamily: 'serif' }}>ਨ</span>
+              <span className="font-display" style={{ fontFamily: 'serif' }}>N</span>
               <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600 border border-white" />

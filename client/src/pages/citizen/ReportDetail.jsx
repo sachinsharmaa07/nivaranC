@@ -251,7 +251,7 @@ function ReportDetail() {
                   <span className="font-mono text-xs font-bold text-gray-400">{report.ticketId}</span>
                   {report.municipality?.name && (
                     <span className="flex items-center gap-1 text-[9px] font-medium px-2 py-0.5 rounded-full" style={{ background: 'rgba(11,37,69,0.06)', color: '#0B2545', border: '1px solid rgba(11,37,69,0.12)' }}>
-                      <MapPin size={8} />{report.municipality.name}, {report.municipality.state || 'Punjab'}
+                      <MapPin size={8} />{report.municipality.name}, {report.municipality.state || 'India'}
                     </span>
                   )}
                 </div>
@@ -301,7 +301,7 @@ function ReportDetail() {
               <div className="mb-5">
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl" style={{ background: 'linear-gradient(135deg, rgba(0,135,90,0.1) 0%, rgba(0,135,90,0.06) 100%)', border: '1.5px solid rgba(0,135,90,0.25)' }}>
                   <CheckCircle size={15} className="text-[#00875A]" />
-                  <span className="text-sm font-bold text-[#00875A]">✦ ਨਿਵਾਰਣ · Issue Resolved</span>
+                  <span className="text-sm font-bold text-[#00875A]">✦ N · Issue Resolved</span>
                 </div>
               </div>
             )}
@@ -459,13 +459,13 @@ function ReportDetail() {
                 <Star size={15} className="text-amber-400" />
                 <p className="text-sm font-bold text-[#0B2545]">Rate the Resolution</p>
               </div>
-              <p className="text-xs text-gray-500 mb-4">ਹੱਲ ਦੀ ਦਰਜਾਬੰਦੀ ਕਰੋ · How satisfied are you with how this issue was handled?</p>
+              <p className="text-xs text-gray-500 mb-4">N How satisfied are you with how this issue was handled?</p>
               <form onSubmit={handleRating} className="space-y-4">
                 <StarPicker value={ratingScore} onChange={setRatingScore} />
                 <textarea
                   value={ratingFeedback}
                   onChange={e => setRatingFeedback(e.target.value)}
-                  placeholder="Optional feedback… (ਵਿਕਲਪਿਕ ਟਿੱਪਣੀ)"
+                  placeholder="Optional feedback…"
                   rows={2}
                   className="w-full px-4 py-3 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#E65100]/30"
                   style={{ background: 'rgba(248,246,243,0.8)', border: '1px solid rgba(0,0,0,0.09)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.04)' }}
@@ -496,7 +496,7 @@ function ReportDetail() {
                   <textarea
                     value={disputeReason}
                     onChange={e => setDisputeReason(e.target.value)}
-                    placeholder="Explain why you're disputing this resolution… (ਕਾਰਨ ਦੱਸੋ)"
+                    placeholder="Explain why you're disputing this resolution…"
                     rows={3}
                     required
                     className="w-full px-4 py-3 rounded-xl text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#E65100]/30"
@@ -580,7 +580,7 @@ function ReportDetail() {
                 type="text"
                 value={commentText}
                 onChange={e => setCommentText(e.target.value)}
-                placeholder="Add a comment… (ਟਿੱਪਣੀ ਕਰੋ)"
+                placeholder="Add a comment…"
                 className="flex-1 px-4 py-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#E65100]/30"
                 style={{ background: 'rgba(248,246,243,0.8)', border: '1px solid rgba(0,0,0,0.09)' }}
               />

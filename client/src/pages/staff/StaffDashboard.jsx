@@ -8,6 +8,7 @@ import {
   Navigation, ShieldAlert, Zap
 } from 'lucide-react'
 import { useSocket } from '../../context/SocketContext'
+import { useAuth } from '../../context/AuthContext'
 import api from '../../utils/api'
 import StatusBadge from '../../components/StatusBadge'
 import StaffNavbar from '../../components/StaffNavbar'
@@ -46,6 +47,7 @@ export default function StaffDashboard() {
   const { socket } = useSocket()
   const navigate = useNavigate()
 
+  const { user } = useAuth()
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -89,6 +91,10 @@ export default function StaffDashboard() {
   const newCount = reports.filter(r => ['reported', 'acknowledged'].includes(r.status)).length
   const onGroundCount = reports.filter(r => r.status === 'in_progress').length
   const resolvedCount = reports.filter(r => r.status === 'resolved').length
+  const myRated = reports.filter(r => (r.assignedTo?._id === user?._id || r.assignedTo === user?._id) && typeof r.rating?.score === 'number')
+  const myAvgRating = myRated.length > 0
+    ? (myRated.reduce((sum, r) => sum + r.rating.score, 0) / myRated.length).toFixed(1)
+    : '—'
 
   // Filtering & Search
   const filteredReports = useMemo(() => {
@@ -178,7 +184,7 @@ export default function StaffDashboard() {
                 Field Operations Command
               </h1>
               <p className="text-xs text-gray-500 mt-1 max-w-md font-medium">
-                Real-time grievance assignments prioritized by impact algorithms and RTS Act service levels.
+                Real-time grievance assignments prioritized by impact algorithms and SLA service levels.
               </p>
             </div>
 
@@ -205,6 +211,7 @@ export default function StaffDashboard() {
               { label: 'Pending Action', count: newCount, color: '#D97706', bg: 'rgba(217, 119, 6, 0.06)', border: 'rgba(217, 119, 6, 0.18)' },
               { label: 'Work In Progress', count: onGroundCount, color: '#0284C7', bg: 'rgba(2, 132, 199, 0.06)', border: 'rgba(2, 132, 199, 0.18)' },
               { label: 'Closed / Verified', count: resolvedCount, color: '#00875A', bg: 'rgba(0, 135, 90, 0.06)', border: 'rgba(0, 135, 90, 0.18)' },
+              { label: 'My Avg Rating', count: myAvgRating === '—' ? '—' : `★ ${myAvgRating}`, color: '#D97706', bg: 'rgba(217, 119, 6, 0.06)', border: 'rgba(217, 119, 6, 0.18)' },
             ].map(m => (
               <div
                 key={m.label}

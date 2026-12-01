@@ -12,7 +12,7 @@ const HERO_FEATURES = [
     icon: Zap,
     color: '#E65100',
     label: 'Zero Delay Routing',
-    desc: 'Auto-routed to ward engineers & field teams in <60 seconds.',
+    desc: 'Auto-routed to cities engineers & field teams in <60 seconds.',
   },
   {
     icon: MapPin,
@@ -23,23 +23,23 @@ const HERO_FEATURES = [
   {
     icon: Clock,
     color: '#00875A',
-    label: 'RTS SLA Enforced',
+    label: 'SLA Enforced',
     desc: 'Legally binding 48–72h escalation to Zonal Commissioner.',
   },
 ]
 
 /* ─── Static live stats strip ─── */
 const LIVE_STATS = [
-  { label: 'Live Redressals', value: '1,842', sub: 'Punjab wards', delta: '↓ 8.4%', deltaColor: '#00875A' },
-  { label: 'Avg Resolution', value: '4.2h', sub: 'Roads & Sanitation', delta: 'RTS Sec-7', deltaColor: '#E65100' },
+  { label: 'Live Redressals', value: '1,842', sub: 'India cities', delta: '↓ 8.4%', deltaColor: '#00875A' },
+  { label: 'Avg Resolution', value: '4.2h', sub: 'Roads & Sanitation', delta: 'SLA Tracked', deltaColor: '#E65100' },
   { label: 'Verified Rate', value: '96.8%', sub: 'Photo validated', delta: 'Geo-Tagged', deltaColor: '#00875A' },
   { label: 'Field Squads', value: '42', sub: 'Roads, Light, Water', delta: 'Active', deltaColor: '#E65100' },
 ]
 
 export default function AuthLayout({
   children,
-  badgeText = 'PUNJAB RIGHT TO SERVICE ACT • CITIZEN PORTAL',
-  badgeSub = 'RTS SEC-7',
+  badgeText = 'India RIGHT TO SERVICE ACT • CITIZEN PORTAL',
+  badgeSub = 'SLA TRACKED',
   step = null,
   steps = null,
   showTicker = true,
@@ -135,7 +135,7 @@ export default function AuthLayout({
           <Link to="/" className="flex items-center gap-3 group flex-shrink-0">
             <div className="relative w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold shadow-lg group-hover:scale-105 transition-transform"
               style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.4)' }}>
-              <span style={{ fontFamily: 'serif', fontSize: '17px' }}>ਨ</span>
+              <span style={{ fontFamily: 'serif', fontSize: '17px' }}>N</span>
               {/* Live dot */}
               <span className="absolute -top-1 -right-1 flex h-3 w-3">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
@@ -149,10 +149,10 @@ export default function AuthLayout({
                 </span>
                 <span className={`px-2 py-0.5 text-[9px] font-bold rounded-full font-mono uppercase tracking-wider ${
                   isDark ? 'bg-[#E65100]/15 text-[#FF7A00] border border-[#E65100]/30' : 'bg-orange-50 text-orange-700 border border-orange-200'
-                }`}>ਨਿਵਾਰਣ</span>
+                }`}>N</span>
               </div>
               <p className={`text-[11px] leading-none mt-0.5 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
-                Punjab Public Redressal Infrastructure
+                India Public Redressal Infrastructure
               </p>
             </div>
           </Link>
@@ -165,10 +165,10 @@ export default function AuthLayout({
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
             <span className={`text-[10px] font-bold uppercase tracking-widest ${isDark ? 'text-slate-300' : 'text-[#0B2545]'}`}>
-              Punjab Municipal Grid
+              India Municipal Grid
             </span>
             <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full ${isDark ? 'bg-white/10 text-slate-300' : 'bg-black/06 text-gray-600'}`}>
-              80 Wards Active
+              Live City Grid
             </span>
           </div>
 
@@ -327,7 +327,7 @@ export default function AuthLayout({
                   </h1>
 
                   <p className="text-sm font-bold" style={{ color: '#E65100' }}>
-                    ਤੁਹਾਡੀ ਆਵਾਜ਼, ਸਿੱਧਾ ਨਿਵਾਰਣ • त्वरित नागरिक समाधान
+                    Report, Track, and Resolve Civic Issues
                   </p>
 
                   <p className={`text-sm leading-relaxed max-w-lg ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
@@ -391,7 +391,7 @@ export default function AuthLayout({
                     </div>
                     <div>
                       <p className={`text-xs font-bold ${isDark ? 'text-white' : 'text-[#0B2545]'}`}>
-                        Toll-Free Punjab Civic Redressal Helpline
+                        Toll-Free Indian Civic Redressal Helpline
                       </p>
                       <p className={`text-[10px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
                         Dial 1800-180-2121 (24×7 Nodal Center)
@@ -474,7 +474,7 @@ export default function AuthLayout({
             <div className="flex items-center gap-2 mb-5">
               <Activity size={12} style={{ color: '#E65100' }} />
               <span className="text-[10px] font-black uppercase tracking-widest" style={{ color: '#E65100' }}>
-                Punjab Municipal Live Dashboard
+                India Municipal Live Dashboard
               </span>
               <div className="flex-1 h-px" style={{ background: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)' }} />
               <div className="flex items-center gap-1 text-[9px] font-bold" style={{ color: '#00875A' }}>
@@ -517,7 +517,7 @@ export default function AuthLayout({
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             <span className={isDark ? 'text-slate-500' : 'text-gray-500'}>
-              Punjab Public Redressal Infrastructure • Right to Service Act 2011
+              India Public Redressal Infrastructure • Right to Service Act 2011
             </span>
           </div>
           <div className={`flex items-center gap-4 ${isDark ? 'text-slate-500' : 'text-gray-500'}`}>

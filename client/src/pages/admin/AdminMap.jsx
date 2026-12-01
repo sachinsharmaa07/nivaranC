@@ -408,7 +408,7 @@ function AdminMap() {
                 {activeTicket.isEscalated && (
                   <div className="bg-rose-50 border border-rose-200 rounded-2xl p-2.5 text-xs text-rose-800 font-bold flex items-center gap-2 animate-pulse">
                     <span>🚨</span>
-                    <span>SLA Breached (+50 RTS Priority Surge)</span>
+                    <span>SLA Breached (+50 SLA Priority Surge)</span>
                   </div>
                 )}
 

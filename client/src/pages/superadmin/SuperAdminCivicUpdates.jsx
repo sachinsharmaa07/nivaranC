@@ -54,7 +54,7 @@ export default function SuperAdminCivicUpdates() {
     setEditingId(null)
     setFormData({
       title: '',
-      label: 'The Signal (ਚੇਤਨਾ)',
+      label: 'The Signal',
       body: '',
       tag: 'Notice',
       link: '',
@@ -385,7 +385,7 @@ export default function SuperAdminCivicUpdates() {
                         type="text"
                         value={formData.label}
                         onChange={(e) => setFormData({ ...formData, label: e.target.value })}
-                        placeholder="e.g. Special Advisory (ਵਿਸ਼ੇਸ਼ ਸੂਚਨਾ)"
+                        placeholder="e.g. Special Advisory"
                         className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                       />
                     </div>

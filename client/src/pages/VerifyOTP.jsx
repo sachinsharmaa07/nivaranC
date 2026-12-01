@@ -135,11 +135,11 @@ export default function VerifyOTP() {
           <Link to="/" className="inline-flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-white transition-transform group-hover:scale-105"
               style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 100%)', boxShadow: '0 6px 20px rgba(230,81,0,0.45)' }}>
-              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>ਨ</span>
+              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>N</span>
             </div>
             <div>
               <p className="font-display font-black text-white text-xl tracking-tight">Nivaran</p>
-              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Punjab Civic Redressal</p>
+              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Indian Civic Redressal</p>
             </div>
           </Link>
         </div>
@@ -165,7 +165,7 @@ export default function VerifyOTP() {
 
           <p className="text-sm text-slate-300/80 leading-relaxed">
             A 6-digit verification code was sent to your registered email or mobile.
-            This confirms your identity under Punjab Right to Service Act 2011.
+            This confirms your identity under Municipal SLA & Accountability Framework.
           </p>
 
           {/* Security highlights */}
@@ -189,7 +189,7 @@ export default function VerifyOTP() {
         {/* Bottom */}
         <div className="relative pt-6 border-t border-white/10">
           <p className="text-[11px] text-slate-400/90 leading-relaxed">
-            Punjab Right to Service Act 2011 · Sec-7 Audit Compliant · Zero PII sharing
+            Municipal SLA & Accountability Framework · Sec-7 Audit Compliant · Zero PII sharing
           </p>
         </div>
       </div>
@@ -201,11 +201,11 @@ export default function VerifyOTP() {
         <div className="lg:hidden mb-8 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white"
             style={{ background: 'linear-gradient(135deg, #E65100, #FF7A00)', boxShadow: '0 4px 16px rgba(230,81,0,0.4)' }}>
-            <span style={{ fontFamily: 'serif', fontSize: '17px' }}>ਨ</span>
+            <span style={{ fontFamily: 'serif', fontSize: '17px' }}>N</span>
           </div>
           <div>
             <p className="font-display font-black text-white text-lg tracking-tight">Nivaran</p>
-            <p className="text-[10px] text-white/50 tracking-wide uppercase font-semibold">Punjab Civic Redressal</p>
+            <p className="text-[10px] text-white/50 tracking-wide uppercase font-semibold">Indian Civic Redressal</p>
           </div>
         </div>
 
@@ -354,8 +354,7 @@ export default function VerifyOTP() {
                       Verify Your Identity
                     </h2>
                     <p className="text-[11px] font-bold mt-1" style={{ color: '#E65100' }}>
-                      ਮੋਬਾਈਲ / ਈਮੇਲ ਪੁਸ਼ਟੀਕਰਨ
-                    </p>
+                      N</p>
                     <p className="text-xs text-gray-400 mt-2 leading-relaxed max-w-xs mx-auto">
                       A 6-digit code was sent to{' '}
                       <span className="font-black text-[#0B2545]">{email}</span>
@@ -505,7 +504,7 @@ export default function VerifyOTP() {
 
                   {/* Compliance tags */}
                   <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
-                    {['NIC SMS Certified', 'UIDAI Encrypted', 'RTS Compliant'].map(t => (
+                    {['Email OTP Verified', 'JWT Secured', 'SLA Tracked'].map(t => (
                       <div key={t} className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest text-gray-300">
                         <div className="w-1 h-1 rounded-full bg-[#00875A]" />
                         {t}

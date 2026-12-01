@@ -114,7 +114,7 @@ function Select({ children, ...props }) {
 }
 
 const INDIAN_STATES = [
-  'Punjab', 'Haryana', 'Himachal Pradesh', 'Delhi', 'Chandigarh', 'Rajasthan',
+  'India', 'Haryana', 'Himachal Pradesh', 'Delhi', 'Chandigarh', 'Rajasthan',
   'Uttar Pradesh', 'Uttarakhand', 'Maharashtra', 'Karnataka', 'Gujarat',
   'Madhya Pradesh', 'West Bengal', 'Bihar', 'Andhra Pradesh', 'Telangana',
   'Tamil Nadu', 'Kerala', 'Odisha', 'Assam', 'Other'
@@ -161,7 +161,7 @@ export default function Register() {
   // Citizen step 3 panel: 'live' | 'request'
   const [locPanel, setLocPanel] = useState('live')
   const [reqCity, setReqCity] = useState('')
-  const [reqState, setReqState] = useState('Punjab')
+  const [reqState, setReqState] = useState('India')
   const [reqLoading, setReqLoading] = useState(false)
   const [reqSuccess, setReqSuccess] = useState('')
   const [reqError, setReqError] = useState('')
@@ -376,7 +376,7 @@ export default function Register() {
       return setError('Street address / House number is mandatory.')
     }
     if (!formData.locality.trim()) {
-      return setError('Locality / Ward is mandatory.')
+      return setError('Locality / cities is mandatory.')
     }
     if (!formData.pincode.trim() || !/^[0-9]{6}$/.test(formData.pincode.trim())) {
       return setError('Please enter a valid 6-digit postal Pincode.')
@@ -511,11 +511,11 @@ export default function Register() {
           <Link to="/" className="inline-flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-2xl flex items-center justify-center text-white transition-transform group-hover:scale-105"
               style={{ background: 'linear-gradient(135deg,#E65100,#FF7A00)', boxShadow: '0 6px 20px rgba(230,81,0,0.45)' }}>
-              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>ਨ</span>
+              <span style={{ fontFamily: 'serif', fontSize: '20px' }}>N</span>
             </div>
             <div>
               <p className="font-display font-black text-white text-xl tracking-tight">Nivaran</p>
-              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Punjab Civic Redressal</p>
+              <p className="text-[10px] text-white/50 tracking-wider uppercase font-semibold">Indian Civic Redressal</p>
             </div>
           </Link>
         </div>
@@ -564,7 +564,7 @@ export default function Register() {
         <div className="relative pt-6 border-t border-white/10 flex items-center gap-2.5">
           <ShieldCheck size={16} className="text-[#4ade80] shrink-0" />
           <p className="text-[11px] text-slate-400/90 leading-tight">
-            Legally backed by the <strong className="text-slate-300 font-semibold">Punjab Right to Service Act 2011</strong>
+            Legally backed by the <strong className="text-slate-300 font-semibold">Municipal SLA & Accountability Framework</strong>
           </p>
         </div>
       </div>
@@ -954,9 +954,9 @@ export default function Register() {
                       </Field>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <Field label="Locality / Mohalla / Ward *" hint="Ward Area">
+                        <Field label="Locality / Mohalla / cities *" hint="cities Area">
                           <Input name="locality" type="text" required value={formData.locality}
-                            onChange={handleChange} placeholder="e.g. Model Town / Ward 12" />
+                            onChange={handleChange} placeholder="e.g. Model Town / cities 12" />
                         </Field>
                         <Field label="Postal PIN Code *" hint="6 Digits">
                           <Input name="pincode" type="text" maxLength={6} required value={formData.pincode}
@@ -1081,7 +1081,7 @@ export default function Register() {
                   <div className="space-y-2 pt-1">
                     {[
                       { n: 'consentSms', t: 'I agree to receive automated grievance resolution updates, SMS OTPs, and field crew notices.' },
-                      { n: 'declareJurisdiction', r: true, t: 'I declare my civic submissions pertain to the chosen municipal jurisdiction under the Punjab Right to Service Act 2011.' },
+                      { n: 'declareJurisdiction', r: true, t: 'I declare my civic submissions pertain to the chosen municipal jurisdiction under the Municipal SLA & Accountability Framework.' },
                     ].map(({ n, r, t }) => (
                       <label key={n} className="flex items-start gap-2.5 cursor-pointer">
                         <input type="checkbox" name={n} checked={formData[n]} onChange={handleChange}

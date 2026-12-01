@@ -37,10 +37,10 @@ function useCountUp(target, duration = 1400, delay = 0) {
 
 function getGreeting() {
   const h = new Date().getHours()
-  if (h < 5) return { en: 'Good night', hi: 'ਸ਼ੁਭ ਰਾਤ', icon: '🌙' }
-  if (h < 12) return { en: 'Good morning', hi: 'ਸ਼ੁਭ ਸਵੇਰ', icon: '🌅' }
-  if (h < 17) return { en: 'Good afternoon', hi: 'ਸ਼ੁਭ ਦੁਪਹਿਰ', icon: '☀️' }
-  return { en: 'Good evening', hi: 'ਸ਼ੁਭ ਸ਼ਾਮ', icon: '🌆' }
+  if (h < 5) return { en: 'Good night', icon: '🌙' }
+  if (h < 12) return { en: 'Good morning', icon: '🌅' }
+  if (h < 17) return { en: 'Good afternoon', icon: '☀️' }
+  return { en: 'Good evening', icon: '🌆' }
 }
 
 /* status → style map */
@@ -54,11 +54,11 @@ const STATUS_META = {
 
 /* civic live ticker items */
 const TICKER_ITEMS = [
-  '🏛 Punjab RTS Act 2011 — 72hr resolution SLA',
-  '📊 2,847 issues resolved this month in Punjab',
+  '🏛 Municipal SLA & Accountability Framework — 72hr resolution SLA',
+  '📊 2,847 issues resolved this month across India',
   '⚡ Avg. response time: 18 hours across ULBs',
   '🗺 47 Urban Local Bodies on Nivaran network',
-  '✦ ਨਿਵਾਰਣ — ਦਰਜ ਕਰੋ · ਟਰੈਕ ਕਰੋ · ਹੱਲ ਕਰੋ',
+  '✦ Nivaran — Civic Redressal',
 ]
 
 /* ─────────────────────────── sub-components ─────────────────────────── */
@@ -83,7 +83,7 @@ function CivicTicker() {
   )
 }
 
-/* Ward health / resolution rate ring */
+/* cities health / resolution rate ring */
 function HealthRing({ rate = 72 }) {
   const r = 32, circumference = 2 * Math.PI * r
   const [animated, setAnimated] = useState(0)
@@ -171,7 +171,6 @@ function useTilt(ref) {
 const ACTIONS = [
   {
     title: 'Report an Issue',
-    titleHi: 'ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰੋ',
     description: 'File a new civic complaint with photo evidence and precise GPS location.',
     path: '/citizen/report',
     icon: Camera,
@@ -183,7 +182,6 @@ const ACTIONS = [
   },
   {
     title: 'My Reports',
-    titleHi: 'ਮੇਰੀਆਂ ਸ਼ਿਕਾਇਤਾਂ',
     description: 'Track resolution status, add comments, and rate closed complaints.',
     path: '/citizen/reports',
     icon: FolderOpen,
@@ -195,8 +193,7 @@ const ACTIONS = [
   },
   {
     title: 'Nearby Issues',
-    titleHi: 'ਨੇੜੇ ਦੀਆਂ ਸਮੱਸਿਆਵਾਂ',
-    description: 'Explore and upvote live civic issues in your ward on a live map.',
+    description: 'Explore and upvote live civic issues in your city on a live map.',
     path: '/citizen/nearby',
     icon: Radio,
     accent: '#0277BD',
@@ -549,7 +546,7 @@ function CitizenDashboard() {
               </div>
               <div className="text-left">
                 <p className="text-white font-display font-black text-base leading-tight">Report a Civic Issue</p>
-                <p className="text-white/65 text-xs mt-0.5">ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰੋ · Pin location + photo in 60 seconds</p>
+                <p className="text-white/65 text-xs mt-0.5">Pin location + photo in 60 seconds</p>
               </div>
             </div>
 
@@ -566,7 +563,7 @@ function CitizenDashboard() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="flex items-center justify-between mb-5">
             <div>
               <h2 className="font-display font-bold text-[#0B2545] text-xl">Your Civic Impact</h2>
-              <p className="text-xs text-gray-400 mt-0.5">ਤੁਹਾਡਾ ਨਾਗਰਿਕ ਯੋਗਦਾਨ</p>
+              
             </div>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest px-2.5 py-1.5 rounded-full" style={{ background: 'rgba(230,81,0,0.08)', color: '#E65100', border: '1px solid rgba(230,81,0,0.15)' }}>
               <BarChart2 size={10} />Live
@@ -574,10 +571,10 @@ function CitizenDashboard() {
           </motion.div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <ImpactCard value={totalFiled ?? 0} label="Reports Filed" labelHi="ਦਰਜ ਕੀਤੀਆਂ" sub="Total submitted" icon={FileText} color="#0B2545" grad="linear-gradient(135deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0.04) 100%)" delay={300} />
-            <ImpactCard value={resolvedN ?? 0} label="Resolved" labelHi="ਹੱਲ ਹੋਈਆਂ" sub="Issues closed" icon={CheckCircle} color="#00875A" grad="linear-gradient(135deg, rgba(0,135,90,0.1) 0%, rgba(0,135,90,0.05) 100%)" delay={380} />
-            <ImpactCard value={pendingN ?? 0} label="In Progress" labelHi="ਪ੍ਰਕਿਰਿਆ ਵਿੱਚ" sub="Awaiting closure" icon={Clock} color="#E65100" grad="linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(230,81,0,0.05) 100%)" delay={460} />
-            <ImpactCard value={upvotesGiven ?? 0} label="Community" labelHi="ਭਾਈਚਾਰਾ" sub="Upvotes received" icon={ThumbsUp} color="#6A1B9A" grad="linear-gradient(135deg, rgba(106,27,154,0.1) 0%, rgba(106,27,154,0.05) 100%)" delay={540} />
+            <ImpactCard value={totalFiled ?? 0} label="Reports Filed" sub="Total submitted" icon={FileText} color="#0B2545" grad="linear-gradient(135deg, rgba(11,37,69,0.08) 0%, rgba(11,37,69,0.04) 100%)" delay={300} />
+            <ImpactCard value={resolvedN ?? 0} label="Resolved" sub="Issues closed" icon={CheckCircle} color="#00875A" grad="linear-gradient(135deg, rgba(0,135,90,0.1) 0%, rgba(0,135,90,0.05) 100%)" delay={380} />
+            <ImpactCard value={pendingN ?? 0} label="In Progress" sub="Awaiting closure" icon={Clock} color="#E65100" grad="linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(230,81,0,0.05) 100%)" delay={460} />
+            <ImpactCard value={upvotesGiven ?? 0} label="Community" sub="Upvotes received" icon={ThumbsUp} color="#6A1B9A" grad="linear-gradient(135deg, rgba(106,27,154,0.1) 0%, rgba(106,27,154,0.05) 100%)" delay={540} />
           </div>
         </div>
 
@@ -586,7 +583,7 @@ function CitizenDashboard() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }} className="flex items-center justify-between mb-5">
             <div>
               <h2 className="font-display font-bold text-[#0B2545] text-xl">Quick Actions</h2>
-              <p className="text-xs text-gray-400 mt-0.5">ਤੁਸੀਂ ਕੀ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?</p>
+              
             </div>
           </motion.div>
           <div className="grid gap-5 sm:grid-cols-3">
@@ -594,7 +591,7 @@ function CitizenDashboard() {
           </div>
         </div>
 
-        {/* ── Bottom row: Activity feed + RTS Info card ── */}
+        {/* ── Bottom row: Activity feed + SLA Info card ── */}
         <div className="grid gap-5 lg:grid-cols-5">
 
           {/* Activity feed — 3 cols */}
@@ -618,7 +615,7 @@ function CitizenDashboard() {
                 </div>
                 <div>
                   <h3 className="font-display font-bold text-[#0B2545] text-sm">Recent Activity</h3>
-                  <p className="text-[9px] text-gray-400">ਹਾਲੀਆ ਗਤੀਵਿਧੀ</p>
+                  
                 </div>
               </div>
               <button
@@ -649,7 +646,7 @@ function CitizenDashboard() {
                     <FileText size={22} className="text-[#E65100] opacity-60" />
                   </div>
                   <p className="text-sm font-semibold text-[#0B2545]">No reports yet</p>
-                  <p className="text-xs text-gray-400 mt-1">ਅਜੇ ਕੋਈ ਸ਼ਿਕਾਇਤ ਨਹੀਂ</p>
+                  
                   <button onClick={() => navigate('/citizen/report')} className="mt-4 text-xs font-semibold text-[#E65100] hover:text-[#FF7A00] transition-colors">
                     File your first report →
                   </button>
@@ -667,7 +664,7 @@ function CitizenDashboard() {
           {/* Right column — 2 info cards */}
           <div className="lg:col-span-2 flex flex-col gap-5">
 
-            {/* Punjab RTS card */}
+            {/* India SLA card */}
             <motion.div
               initial={{ opacity: 0, x: 16 }}
               animate={{ opacity: 1, x: 0 }}
@@ -688,8 +685,8 @@ function CitizenDashboard() {
                   </div>
                   <span className="text-[9px] text-white/50 uppercase tracking-widest font-bold">Legal Right</span>
                 </div>
-                <p className="font-display font-black text-white text-lg leading-tight mb-1">Punjab RTS<br />Act 2011</p>
-                <p className="text-[10px] text-white/50 mb-4">ਪੰਜਾਬ ਸੇਵਾ ਅਧਿਕਾਰ ਕਾਨੂੰਨ</p>
+                <p className="font-display font-black text-white text-lg leading-tight mb-1">Municipal<br />SLA Policy</p>
+                
                 <div className="space-y-2">
                   {[
                     { icon: Clock, text: '72h response SLA' },
@@ -732,7 +729,7 @@ function CitizenDashboard() {
                   <span className="text-[9px] text-gray-400 uppercase tracking-widest font-bold">Public Data</span>
                 </div>
                 <p className="font-display font-bold text-[#0B2545] text-base leading-tight mb-0.5">Transparency Portal</p>
-                <p className="text-[10px] text-gray-400 mb-4">ਪਾਰਦਰਸ਼ਤਾ · Live municipal performance</p>
+                <p className="text-[10px] text-gray-400 mb-4">N · Live municipal performance</p>
                 <button
                   onClick={() => navigate('/transparency')}
                   className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all hover:scale-[1.02] active:scale-[0.98]"
@@ -759,9 +756,9 @@ function CitizenDashboard() {
           className="text-center py-2"
         >
           <p className="text-[9px] text-gray-300 font-medium tracking-widest uppercase">
-            ਨਿਵਾਰਣ · Nivaran — Report it. Track it. Resolved.
+            N · Nivaran — Report it. Track it. Resolved.
             <span className="mx-2 opacity-40">·</span>
-            Punjab Urban Local Bodies
+            India Urban Local Bodies
           </p>
         </motion.div>
 

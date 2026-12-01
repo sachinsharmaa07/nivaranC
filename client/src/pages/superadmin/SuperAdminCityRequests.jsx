@@ -369,7 +369,7 @@ export default function SuperAdminCityRequests() {
                         </td>
 
                         <td className="px-5 py-4 font-bold text-slate-600">
-                          {r.state || 'Punjab'}
+                          {r.state || 'India'}
                         </td>
 
                         <td className="px-5 py-4">
@@ -443,7 +443,7 @@ export default function SuperAdminCityRequests() {
 
                             <button
                               title="Provision Municipality"
-                              onClick={() => navigate(`/superadmin/municipalities?create=true&name=${encodeURIComponent(cityTitle)}&state=${encodeURIComponent(r.state || 'Punjab')}`)}
+                              onClick={() => navigate(`/superadmin/municipalities?create=true&name=${encodeURIComponent(cityTitle)}&state=${encodeURIComponent(r.state || 'India')}`)}
                               className="p-1.5 rounded-xl bg-amber-500/10 text-amber-700 hover:bg-amber-500 hover:text-white transition-colors"
                             >
                               <Building2 size={14} />

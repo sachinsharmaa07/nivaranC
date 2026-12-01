@@ -132,11 +132,11 @@ const DEFAULT_SHOWCASE_ITEM = {
   ticketId: 'CIV-JAL-0014',
   title: 'Pothole & Surface Resurfacing',
   cityName: 'Municipal Corporation',
-  wardDisplay: 'Ward 14',
+  wardDisplay: 'City Center',
   deptName: 'Roads & Infrastructure',
   beforePhoto: '/pothole_before.jpg',
   afterPhoto: '/pothole_after.jpg',
-  beforeLabel: 'Reported Issue · Ward 14',
+  beforeLabel: 'Reported Issue · City Center',
   afterLabel: 'Resolved & Audited · 36h SLA',
   resolutionNote: 'Geo-tagged photographic evidence certified by Municipal Assistant Engineer.',
 }
@@ -304,7 +304,7 @@ function BeforeAfterSlider() {
               <p className="text-xs font-bold text-white flex items-center gap-2 truncate">
                 <span>{currentItem.cityName} • {currentItem.deptName || 'Public Works'}</span>
                 <span className="text-[9px] font-mono text-emerald-400 border border-emerald-500/40 px-1.5 py-0.2 rounded bg-emerald-500/10 flex-shrink-0">
-                  RTS SEC-7 VERIFIED
+                  SLA VERIFIED
                 </span>
               </p>
               <p className="text-[10px] text-slate-300 truncate mt-0.5">
@@ -379,10 +379,10 @@ function BeforeAfterSlider() {
 
 /* ── Live Status Cycling Text ───────────────────────── */
 const liveStatuses = [
-  'Punjab Public Service Guarantee Commission Online',
-  'Real-Time Municipal Telemetry Active Across 80 Wards',
+  'India Public Service Guarantee Commission Online',
+  'Real-Time Municipal Telemetry Active Across Active Cities',
   'Citizen Grievance Resolution Under Statutory SLA',
-  'AI Duplicate Issue Grouping Active Across ULBs',
+  'Rule-Based Duplicate Issue Grouping Active Across ULBs',
 ]
 
 function CyclingStatus() {
@@ -410,9 +410,24 @@ function CyclingStatus() {
 
 /* ── Civic Hero Metrics ─────────────────────────────── */
 function HeroStats() {
-  const citizenCount = useCountUp(8420, 2200, 500)
-  const resolvedCount = useCountUp(94, 1800, 700)
-  const avgSla = useCountUp(36, 1500, 600)
+  const [liveStats, setLiveStats] = useState({ totalReports: null, resolutionRate: null })
+
+  useEffect(() => {
+    let active = true
+    api.get('/api/public/transparency')
+      .then((res) => {
+        if (!active || !res.data) return
+        const total = res.data.summary?.totalReports ?? res.data.totalReports ?? 0
+        const resolved = res.data.summary?.resolvedReports ?? res.data.resolvedReports ?? 0
+        const rate = total > 0 ? Math.round((resolved / total) * 100) : 0
+        setLiveStats({ totalReports: total, resolutionRate: rate })
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  const totalReports = liveStats.totalReports
+  const resolutionRate = liveStats.resolutionRate
 
   return (
     <div className="mt-12 grid max-w-xl grid-cols-3 rounded-3xl glass-surface specular-rim p-5 shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-white/15">
@@ -422,31 +437,30 @@ function HeroStats() {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
           </span>
-          <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">24/7</p>
+          <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">Live</p>
         </div>
-        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Sovereign Desk</p>
+        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Civic Portal</p>
       </div>
 
       <div className="border-l border-white/15 px-3 sm:px-5">
         <div className="flex items-center gap-0.5">
           <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
-            {citizenCount >= 1000 ? `${(citizenCount / 1000).toFixed(1)}k` : citizenCount}
+            {totalReports !== null ? totalReports.toLocaleString('en-IN') : '—'}
           </p>
-          <span className="text-orange-400 font-bold text-xl animate-bounce" style={{ animationDuration: '2s' }}>+</span>
         </div>
-        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Active Citizens</p>
+        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Total Reports</p>
       </div>
 
       <div className="border-l border-white/15 pl-3 sm:pl-5">
         <div className="flex items-center gap-0.5">
           <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
-            {resolvedCount}%
+            {resolutionRate !== null ? `${resolutionRate}%` : '—'}
           </p>
         </div>
         <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-orange-500 transition-all duration-[2s] ease-out shadow-[0_0_10px_rgba(0,135,90,0.6)]"
-            style={{ width: `${resolvedCount}%` }}
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-orange-500 transition-all duration-[1.2s] ease-out shadow-[0_0_10px_rgba(0,135,90,0.6)]"
+            style={{ width: `${resolutionRate ?? 0}%` }}
           />
         </div>
         <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Resolution Rate</p>
@@ -465,21 +479,18 @@ const steps = [
   {
     number: '01',
     title: 'Spot & Geo-Tag',
-    punjabi: 'ਨਾਗਰਿਕ ਰਿਪੋਰਟਿੰਗ',
-    body: 'Notice a pothole, overflow dump, or broken streetlight? Capture a geo-tagged photograph in 15 seconds. AI instantly flags existing duplicates in your ward.',
+    body: 'Notice a pothole, overflow dump, or broken streetlight? Capture a geo-tagged photograph and pin the location. Location-based duplicate detection checks nearby open reports of the same category in your city.',
     icon: <MapPin className="h-6 w-6 text-orange-400" />,
   },
   {
     number: '02',
     title: 'Municipal SLA Routing',
-    punjabi: 'ਸਰਕਾਰੀ ਤੁਰੰਤ ਕਾਰਵਾਈ',
-    body: 'The report is automatically routed to your Urban Local Body (ULB) department with strict RTS Act binding clock timers (48–72 hours).',
+    body: 'The report is automatically routed to your Urban Local Body (ULB) department with strict SLA binding clock timers (48–72 hours).',
     icon: <Building2 className="h-6 w-6 text-amber-400" />,
   },
   {
     number: '03',
     title: 'Photo Verification & Closure',
-    punjabi: 'ਪਾਰਦਰਸ਼ੀ ਪੁਸ਼ਟੀ',
     body: 'Field staff upload timestamped completion evidence. If unsatisfied, citizens hold statutory rights to dispute and escalate directly to the Zonal Commissioner.',
     icon: <CheckCircle2 className="h-6 w-6 text-emerald-400" />,
   },
@@ -649,7 +660,7 @@ const pathways = [
     icon: User,
     features: [
       'Pinpoint GPS logging with live camera capture',
-      'AI duplicate grouping to fast-track municipal action',
+      'Rule-Based duplicate grouping to fast-track municipal action',
       'Statutory 48-hour citizen dispute & escalation window',
     ],
   },
@@ -658,16 +669,16 @@ const pathways = [
     number: '02',
     roleTag: 'Public Transparency',
     title: 'Independent Ledger',
-    tagline: 'Real-time telemetry, ward SLAs & unfiltered municipal audit.',
+    tagline: 'Real-time telemetry, city SLAs & unfiltered municipal audit.',
     link: '/transparency',
     action: 'View Ledger',
-    stat: '80 Wards Streamed',
+    stat: 'Live City Telemetry',
     statSub: 'Live telemetry & SLA timers',
     icon: Activity,
     features: [
-      'Unrestricted public inspection of active ward SLA timers',
+      'Unrestricted public inspection of active city SLA timers',
       'Metropolitan GIS heatmaps of localized civic friction',
-      'Full open data transparency under RTS Act 2011',
+      'Full open data transparency under Municipal SLA Framework',
     ],
   },
   {
@@ -679,7 +690,7 @@ const pathways = [
     link: '/login',
     action: 'Officer Access',
     stat: '48h Statutory SLA',
-    statSub: 'Enforced RTS turnaround',
+    statSub: 'Enforced SLA turnaround',
     icon: Building2,
     features: [
       'Automated zone routing and work-order assignment',
@@ -691,19 +702,19 @@ const pathways = [
 
 const chapters = [
   {
-    label: 'The Signal (ਚੇਤਨਾ)',
+    label: 'The Signal',
     title: 'Notice the details.',
     body: 'A cracked manhole on GT Road. A quiet streetlight near a girls’ school. The everyday hazards that shape an Indian city are often the easiest for bureaucracy to neglect.',
     image: '/pothole_before.jpg',
   },
   {
-    label: 'The Response (ਕਾਰਵਾਈ)',
+    label: 'The Response',
     title: 'Make the invisible visible.',
-    body: 'Nivaran gives every complaint an immutable geo-coordinate, an AI-deduplicated urgency score, and statutory RTS Act accountability—so municipal teams must act.',
+    body: 'Nivaran gives every complaint an immutable geo-coordinate, an location-deduplicated urgency score, and statutory SLA accountability—so municipal teams must act.',
     image: '/hero_city_grid.jpg',
   },
   {
-    label: 'The Outcome (ਨਿਵਾਰਣ)',
+    label: 'The Outcome',
     title: 'Leave a better trace.',
     body: 'When a repair finishes, the resolution record remains public on the ledger. Progress transforms from an empty official promise into tangible, verified neighborhood proof.',
     image: '/pothole_after.jpg',
@@ -807,7 +818,7 @@ function CivicRadarMap() {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400" />
           </span>
-          <span>6 Active Signals In Ward Grid</span>
+          <span>6 Active Signals In City Grid</span>
         </span>
         <span className="rounded-full glass-pill px-3.5 py-1.5 font-mono text-cyan-300 shadow-xl border border-cyan-400/30">
           28.6139° N · 77.2090° E
@@ -953,7 +964,7 @@ export default function Landing() {
           <Link to="/" className="flex items-center gap-3.5 group" aria-label="Nivaran National Portal">
             {/* Ashoka Chakra Motif Emblem */}
             <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E65100] via-[#FF7A00] to-[#E65100] font-display text-2xl font-black text-white shadow-[0_0_25px_rgba(230,81,0,0.5)] group-hover:scale-105 transition-transform border border-amber-300/40">
-              <span>ਨ</span>
+              <span>N</span>
               <span className="absolute -top-1 -right-1 flex h-3 w-3">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-[#060911]" />
@@ -966,13 +977,13 @@ export default function Landing() {
                   Nivaran<span className="text-[#FF7A00]">.</span>
                 </span>
                 <span className="rounded-md border border-orange-400/40 bg-orange-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-300 uppercase tracking-widest font-mono">
-                  ਨਿਵਾਰਣ • निवारण
+                  N • N
                 </span>
               </div>
               <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold flex items-center gap-1.5">
                 <span>National Civic Issue Resolution Platform</span>
                 <span className="text-orange-400">·</span>
-                <span className="text-emerald-400">RTS Act</span>
+                <span className="text-emerald-400">SLA</span>
               </p>
             </div>
           </Link>
@@ -1189,11 +1200,11 @@ export default function Landing() {
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-white">National Civic Redressal Infrastructure (Punjab Right to Service Act Enforced)</span>
+            <span className="text-white">National Civic Redressal Infrastructure (India Right to Service Act Enforced)</span>
           </div>
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5 text-amber-300">
-              <Activity className="h-3.5 w-3.5" /> 80 Wards Active
+              <Activity className="h-3.5 w-3.5" /> Live City Grid
             </span>
             <span className="flex items-center gap-1.5 text-slate-200">
               <Users2 className="h-3.5 w-3.5" /> 8,420 Citizens Registered
@@ -1241,7 +1252,7 @@ export default function Landing() {
                 </span>
                 <CyclingStatus />
                 <span className="rounded-full bg-orange-600/30 px-2.5 py-0.5 text-[9px] font-mono font-bold text-amber-200 border border-orange-500/40">
-                  RTS-2026
+                  SLA-2026
                 </span>
               </div>
 
@@ -1257,14 +1268,14 @@ export default function Landing() {
                 </span>
               </h1>
 
-              {/* Multilingual Subtitle */}
+              {/* English Subtitle */}
               <p className="mt-4 text-sm sm:text-base font-bold text-amber-400 font-mono">
-                ਨਾਗਰਿਕ ਸਮੱਸਿਆ ਰਿਪੋਰਟਿੰਗ ਅਤੇ ਨਿਪਟਾਰਾ • राष्ट्रीय नागरिक समस्या निवारਣ पोर्टल
+                Report, Track & Resolve
               </p>
 
               {/* Mission Statement */}
               <p className="mt-6 max-w-xl text-base leading-8 text-slate-300 sm:text-lg font-normal">
-                A multi-tenant municipal platform for Indian citizens to report broken roads, garbage dumps, contaminated water lines, and dark streetlights with photo proof and GPS coordinates. Directly connected to ward engineers with legally enforceable RTS Act resolution deadlines.
+                A multi-tenant municipal platform for Indian citizens to report broken roads, garbage dumps, contaminated water lines, and dark streetlights with photo proof and GPS coordinates. Directly connected to cities engineers with legally enforceable SLA resolution deadlines.
               </p>
 
               {/* Action Buttons */}
@@ -1276,8 +1287,8 @@ export default function Landing() {
                   <MapPin className="h-4 w-4" />
                   <span>
                     {isUserLoggedIn
-                      ? (user.role === 'citizen' ? 'Report An Issue (ਫਰਿਆਦ ਦਰਜ ਕਰੋ)' : `Enter ${userRoleLabel}`)
-                      : 'Report An Issue (ਫਰਿਆਦ ਦਰਜ ਕਰੋ)'}
+                      ? (user.role === 'citizen' ? 'Report An Issue' : `Enter ${userRoleLabel}`)
+                      : 'Report An Issue'}
                   </span>
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1.5" />
                 </Link>
@@ -1295,7 +1306,7 @@ export default function Landing() {
                   className="hidden sm:inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-amber-300 transition ml-2"
                 >
                   <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>View Public Ward Ledger</span>
+                  <span>View Public City Ledger</span>
                 </Link>
               </div>
 
@@ -1303,7 +1314,7 @@ export default function Landing() {
               <HeroStats />
             </div>
 
-            {/* Right Column: Ward GIS Radar HUD */}
+            {/* Right Column: City GIS Radar HUD */}
             <div className="relative lg:col-span-5">
               <div className="relative h-[530px] w-full overflow-hidden rounded-[2.5rem] glass-elevated specular-rim border border-orange-500/30">
                 <CivicRadarMap />
@@ -1315,7 +1326,7 @@ export default function Landing() {
                       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
                       <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400" />
                     </span>
-                    <span>Municipal Ward GIS Monitor</span>
+                    <span>Municipal City GIS Monitor</span>
                   </div>
 
                   <div className="flex items-center gap-1.5 rounded-full glass-pill border-emerald-400/40 px-3 py-1 text-[9px] font-mono font-medium text-emerald-300">
@@ -1333,7 +1344,7 @@ export default function Landing() {
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className={`block h-1.5 w-6 rounded-full ${signal.color}`} />
-                        <span className="font-mono text-[9px] text-slate-300 uppercase font-bold">WARD 12</span>
+                        <span className="font-mono text-[9px] text-slate-300 uppercase font-bold">CITY GRID</span>
                       </div>
                       <strong className="block text-xl font-bold font-display text-white tracking-tight">
                         {signal.value}
@@ -1373,13 +1384,13 @@ export default function Landing() {
       {/* ── Statutory Sovereign Banner Strip ────────────────── */}
       <div className="overflow-hidden border-y border-white/10 bg-[#07111f] py-3.5 text-[10px] font-bold uppercase tracking-[.25em] text-slate-300">
         <div className="landing-ticker-track flex min-w-max gap-12">
-          <span className="text-amber-400">PUNJAB RIGHT TO SERVICE ACT 2011</span>
+          <span className="text-amber-400">Municipal SLA & Accountability Framework</span>
           <span>•</span>
           <span className="text-white">TIME-BOUND GRIEVANCE REDRESSAL (SEC-7)</span>
           <span>•</span>
           <span className="text-emerald-400">GEO-TAGGED BEFORE & AFTER PHOTO AUDIT</span>
           <span>•</span>
-          <span className="text-amber-400">AI DUPLICATE SUPPRESSION</span>
+          <span className="text-amber-400">Rule-Based DUPLICATE SUPPRESSION</span>
           <span>•</span>
           <span className="text-white">PUBLIC CITIZEN CHARTER COMPLIANCE</span>
           <span>•</span>
@@ -1411,7 +1422,7 @@ export default function Landing() {
               </h2>
             </div>
             <p className="max-w-md text-sm sm:text-base text-slate-600 leading-relaxed font-medium">
-              We eliminate administrative black holes. Every issue is logged with verified GPS, matched by AI, and audited through statutory municipal workflows under the Right to Service Act.
+              We eliminate administrative black holes. Every issue is logged with verified GPS, matched by Rule-Based, and audited through statutory municipal workflows under the Right to Service Act.
             </p>
           </div>
 
@@ -1429,11 +1440,11 @@ export default function Landing() {
                     </div>
                   </div>
                   <h3 className="font-display text-2xl font-bold text-[#0F172A] mb-1">{st.title}</h3>
-                  <p className="text-xs font-bold text-[#EA580C] font-mono mb-4">{st.punjabi}</p>
+                  <p className="text-xs font-bold text-[#EA580C] font-mono mb-4">{st.Indiai}</p>
                   <p className="text-sm text-slate-600 leading-relaxed font-normal">{st.body}</p>
                 </div>
                 <div className="mt-8 pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs font-semibold text-slate-500 group-hover:text-[#EA580C] transition">
-                  <span>Guaranteed RTS SLA Timeline</span>
+                  <span>Tracked SLA Timeline</span>
                   <ChevronRight className="h-4 w-4" />
                 </div>
               </TiltGlassCard>
@@ -1455,7 +1466,7 @@ export default function Landing() {
                 <span>Ground Truth Verification</span>
               </div>
               <h2 className="font-display text-4xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                Inspect Real Civic Work in Your Ward.
+                Inspect Real Civic Work in your city.
               </h2>
               <p className="mt-6 text-base text-slate-300 leading-relaxed">
                 Slide to compare the citizen's initial damage report against the verified completion photograph submitted by the municipal field squad. In Nivaran, tickets cannot be closed without an audited after-photo and GPS verification.
@@ -1524,7 +1535,7 @@ export default function Landing() {
                 Real-Time City Redressal Stream
               </h2>
               <p className="mt-3 text-base text-slate-600 max-w-xl">
-                Real-time telemetric dispatch link streaming live field triage, automated route assignments, and Ward-level SLA resolution updates.
+                Real-time telemetric dispatch link streaming live field triage, automated route assignments, and city-level SLA resolution updates.
               </p>
             </div>
             <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-3.5 py-1.5 rounded-full border border-emerald-200 shadow-sm w-fit">
@@ -1550,7 +1561,7 @@ export default function Landing() {
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-4 mb-4">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-cyan-500 animate-ping" />
-                    <p className="text-sm font-bold text-slate-900">Active Ward Triage Stream</p>
+                    <p className="text-sm font-bold text-slate-900">Active City Triage Stream</p>
                   </div>
                   <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">
                     REAL-TIME UPDATES
@@ -1614,7 +1625,7 @@ export default function Landing() {
                 to={userReportPath}
                 className="mt-6 flex items-center justify-between rounded-xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-orange-300/40 px-4 py-3 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 shadow-sm"
               >
-                <span>{isUserLoggedIn ? 'Open your live dashboard' : 'Report an issue in your ward'}</span>
+                <span>{isUserLoggedIn ? 'Open your live dashboard' : 'Report an issue in your city'}</span>
                 <ArrowRight className="h-4 w-4 text-orange-600" />
               </Link>
             </div>
@@ -1916,7 +1927,7 @@ export default function Landing() {
             </h2>
 
             <p className="mt-6 max-w-lg text-base text-slate-600 leading-relaxed">
-              Built on Punjab's Right to Service Act — every complaint carries legal weight, a binding 48-hour SLA clock, and a public resolution trail.
+              Built on India's Right to Service Act — every complaint carries legal weight, a binding 48-hour SLA clock, and a public resolution trail.
             </p>
           </div>
 
@@ -1954,7 +1965,7 @@ export default function Landing() {
 
           {/* ── Statutory footnote ── */}
           <p className="mt-8 text-center text-[11px] text-slate-400 font-mono tracking-wider">
-            Punjab Right to Service Act 2011 · Section 7 Compliant · AI-Assisted Deduplication · Zero Tolerance SLA
+            Municipal SLA & Accountability Framework · Location-Based Deduplication · Zero Tolerance SLA
           </p>
 
         </div>
@@ -1966,13 +1977,13 @@ export default function Landing() {
 
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E65100] font-display font-black text-white border border-amber-300/40">
-              ਨ
+              N
             </div>
             <div>
               <span className="font-display text-lg font-bold text-white tracking-tight">
                 Nivaran<span className="text-[#FF7A00]">.</span>
               </span>
-              <p className="text-[11px] text-slate-400">National Civic Issue Reporting & Resolution Platform · Punjab RTS Act 2011</p>
+              <p className="text-[11px] text-slate-400">National Civic Issue Reporting & Resolution Platform · Municipal SLA & Accountability Framework</p>
             </div>
           </div>
 
@@ -2015,7 +2026,7 @@ export default function Landing() {
           </div>
 
           <p className="text-xs text-slate-500 font-mono">
-            Punjab RTS Act 2011 · Section 7 Compliant · © {new Date().getFullYear()} Nivaran
+            Municipal SLA & Accountability Framework · © {new Date().getFullYear()} Nivaran
           </p>
         </div>
       </footer>

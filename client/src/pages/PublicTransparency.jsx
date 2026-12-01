@@ -325,7 +325,7 @@ export default function PublicTransparency() {
           <Link to="/" className="flex items-center gap-3.5 group" aria-label="Nivaran National Portal">
             {/* Ashoka Chakra Motif Emblem */}
             <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E65100] via-[#FF7A00] to-[#E65100] font-display text-2xl font-black text-white shadow-[0_0_25px_rgba(230,81,0,0.5)] group-hover:scale-105 transition-transform border border-amber-300/40">
-              <span>ਨ</span>
+              <span>N</span>
               <span className="absolute -top-1 -right-1 flex h-3 w-3">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-[#060911]" />
@@ -338,13 +338,13 @@ export default function PublicTransparency() {
                   Nivaran<span className="text-[#FF7A00]">.</span>
                 </span>
                 <span className="rounded-md border border-orange-400/40 bg-orange-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-300 uppercase tracking-widest font-mono">
-                  ਨਿਵਾਰਣ • निवारण
+                  N • N
                 </span>
               </div>
               <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold flex items-center gap-1.5">
                 <span>National Civic Issue Resolution Platform</span>
                 <span className="text-orange-400">·</span>
-                <span className="text-emerald-400">RTS Act</span>
+                <span className="text-emerald-400">SLA</span>
               </p>
             </div>
           </Link>
@@ -555,7 +555,7 @@ export default function PublicTransparency() {
                 <Shield className="h-3.5 w-3.5 text-[#78716C]" />
                 <span>Statutory Civic Auditing</span>
                 <span className="h-1 w-1 rounded-full bg-[#C8C2B5]" />
-                <span className="text-[10px] text-[#78716C] font-mono">ALL WARDS STREAMED</span>
+                <span className="text-[10px] text-[#78716C] font-mono">ALL cities STREAMED</span>
               </div>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#1F2937] tracking-tight leading-[1.08]">
@@ -567,7 +567,7 @@ export default function PublicTransparency() {
 
               <p className="mt-4 text-base text-[#4B5563] leading-relaxed font-normal">
                 Verifiable aggregate metrics on civic grievance resolution across municipal departments under the{' '}
-                <strong className="text-[#1F2937] font-semibold">Punjab Right to Service Act 2011</strong>.
+                <strong className="text-[#1F2937] font-semibold">Municipal SLA & Accountability Framework</strong>.
                 Raw telemetry updated in real time with complete public accessibility.
               </p>
             </div>
@@ -792,13 +792,13 @@ export default function PublicTransparency() {
                     Statutory Transparency Guarantee
                   </h3>
                   <p className="text-[11px] text-[#78716C] font-mono mt-0.5">
-                    Punjab Right to Service Act 2011 · Section 7
+                    Municipal SLA & Accountability Framework
                   </p>
                 </div>
               </div>
 
               <p className="text-xs text-[#4B5563] leading-relaxed font-normal mb-6">
-                Under the sovereign mandate of Punjab Right to Service Act 2011, municipal authorities are statutory-bound to resolve notified civic issues within defined turnaround limits (24h to 72h). Nivaran provides an open verifiable audit trail without exposing citizen personal identifiable information (PII).
+                Under the sovereign mandate of Municipal SLA & Accountability Framework, municipal authorities are statutory-bound to resolve notified civic issues within defined turnaround limits (24h to 72h). Nivaran provides an open verifiable audit trail without exposing citizen personal identifiable information (PII).
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -842,11 +842,11 @@ export default function PublicTransparency() {
               </div>
 
               <h3 className="font-display font-bold text-[#1F2937] text-lg leading-tight mb-2">
-                Encountering an issue in your ward?
+                Encountering an issue in your city?
               </h3>
 
               <p className="text-xs text-[#6B7280] leading-relaxed font-normal mb-6">
-                Capture photo evidence with GPS coordinates. Your grievance is automatically routed to the responsible ward engineer with statutory resolution deadlines.
+                Capture photo evidence with GPS coordinates. Your grievance is automatically routed to the responsible cities engineer with statutory resolution deadlines.
               </p>
             </div>
 
@@ -878,14 +878,14 @@ export default function PublicTransparency() {
 
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#C25E00] font-display font-black text-white text-xs">
-              ਨ
+              N
             </div>
             <div>
               <span className="font-display text-base font-bold text-[#1F2937] tracking-tight">
                 Nivaran<span className="text-[#C25E00]">.</span>
               </span>
               <p className="text-[11px] text-[#78716C]">
-                National Civic Redressal & Public Transparency Platform · Punjab RTS Act 2011
+                National Civic Redressal & Public Transparency Platform · Municipal SLA & Accountability Framework
               </p>
             </div>
           </div>

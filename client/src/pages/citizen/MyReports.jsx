@@ -14,11 +14,11 @@ import {
 
 /* ── Status config for filter tabs ── */
 const STATUS_TABS = [
-  { key: 'all',         label: 'All',         labelHi: 'ਸਭ',     color: '#0B2545' },
-  { key: 'reported',    label: 'Pending',      labelHi: 'ਲੰਬਿਤ',  color: '#F59E0B' },
-  { key: 'in_progress', label: 'In Progress',  labelHi: 'ਕਾਰਵਾਈ', color: '#E65100' },
-  { key: 'resolved',    label: 'Resolved',     labelHi: 'ਹੱਲ',    color: '#00875A' },
-  { key: 'disputed',    label: 'Disputed',     labelHi: 'ਵਿਵਾਦ',  color: '#DC2626' },
+  { key: 'all',         label: 'All',         color: '#0B2545' },
+  { key: 'reported',    label: 'Pending',      color: '#F59E0B' },
+  { key: 'in_progress', label: 'In Progress',  color: '#E65100' },
+  { key: 'resolved',    label: 'Resolved',     color: '#00875A' },
+  { key: 'disputed',    label: 'Disputed',     color: '#DC2626' },
 ]
 
 const STATUS_GLOW = {
@@ -173,12 +173,12 @@ function EmptyState() {
         boxShadow: '0 4px 24px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,1)',
       }}
     >
-      <div className="absolute top-6 right-8 text-6xl opacity-5 select-none font-display font-black">ਨਿਵਾਰਣ</div>
+      
       <div className="w-20 h-20 mx-auto mb-5 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, rgba(230,81,0,0.1) 0%, rgba(255,122,0,0.07) 100%)', border: '1px solid rgba(230,81,0,0.15)' }}>
         <FileText size={32} className="text-[#E65100] opacity-70" />
       </div>
       <h3 className="font-display font-bold text-[#0B2545] text-xl mb-2">No reports yet</h3>
-      <p className="text-xs text-gray-400 mb-1">ਅਜੇ ਕੋਈ ਸ਼ਿਕਾਇਤ ਦਰਜ ਨਹੀਂ</p>
+      
       <p className="text-sm text-gray-500 mb-6 max-w-xs mx-auto leading-relaxed">Start by filing your first civic complaint. Your voice matters for a better city.</p>
       <button
         onClick={() => navigate('/citizen/report')}
@@ -257,7 +257,7 @@ function MyReports() {
             </div>
             <div className="text-center">
               <p className="text-sm font-semibold text-[#0B2545]">Loading your reports…</p>
-              <p className="text-xs text-gray-400 mt-0.5">ਤੁਹਾਡੀਆਂ ਸ਼ਿਕਾਇਤਾਂ ਲੋਡ ਹੋ ਰਹੀਆਂ ਹਨ</p>
+              
             </div>
           </div>
         </div>
@@ -273,9 +273,9 @@ function MyReports() {
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }} className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold tracking-widest uppercase text-[#E65100] mb-1">ਮੇਰੀਆਂ ਸ਼ਿਕਾਇਤਾਂ</p>
+            
             <h1 className="font-display text-3xl font-bold text-[#0B2545]">My Reports</h1>
-            <p className="text-sm text-gray-400 mt-1">{pagination.total} report{pagination.total !== 1 ? 's' : ''} filed · Punjab RTS Act 2011</p>
+            <p className="text-sm text-gray-400 mt-1">{pagination.total} report{pagination.total !== 1 ? 's' : ''} filed · Municipal SLA & Accountability Framework</p>
           </div>
           <button
             onClick={() => navigate('/citizen/report')}

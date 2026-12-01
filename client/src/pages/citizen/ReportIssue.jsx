@@ -65,10 +65,10 @@ const RADAR_STYLE = `
 
 /* ── Step config ── */
 const STEPS = [
-  { id: 1, label: 'Category',  labelHi: 'ਸ਼੍ਰੇਣੀ',  icon: Tag },
-  { id: 2, label: 'Photo',     labelHi: 'ਫ਼ੋਟੋ',      icon: Camera },
-  { id: 3, label: 'Location',  labelHi: 'ਸਥਾਨ',      icon: MapPin },
-  { id: 4, label: 'Submit',    labelHi: 'ਜਮ੍ਹਾਂ',    icon: Send },
+  { id: 1, label: 'Category',  icon: Tag },
+  { id: 2, label: 'Photo',     icon: Camera },
+  { id: 3, label: 'Location',  icon: MapPin },
+  { id: 4, label: 'Submit',    icon: Send },
 ]
 
 function ReportIssue() {
@@ -302,7 +302,7 @@ function ReportIssue() {
 
         {/* Page header */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }} className="mb-8">
-          <p className="text-xs font-semibold tracking-widest uppercase text-[#E65100] mb-1">ਸ਼ਿਕਾਇਤ ਦਰਜ ਕਰੋ</p>
+          
           <h1 className="font-display text-3xl font-bold text-[#0B2545]">Report a Civic Issue</h1>
           <p className="text-sm text-gray-400 mt-1">Pin the location, attach a photo, and our team will address it.</p>
         </motion.div>
@@ -368,7 +368,7 @@ function ReportIssue() {
           )}
         </AnimatePresence>
 
-        {/* AI Duplicate warning */}
+        {/* Rule-Based Duplicate warning */}
         <AnimatePresence>
           {showDuplicateConfirm && possibleDuplicate && (
             <motion.div
@@ -385,7 +385,7 @@ function ReportIssue() {
                   <AlertTriangle size={15} className="text-amber-600" />
                 </div>
                 <div>
-                  <h3 className="font-display font-bold text-amber-900 text-sm">🤖 AI Detected: Similar Issue Nearby</h3>
+                  <h3 className="font-display font-bold text-amber-900 text-sm">🤖 Rule-Based Detected: Similar Issue Nearby</h3>
                   <p className="text-xs text-amber-700 mt-0.5">A recent report nearby matches your category</p>
                 </div>
               </div>
@@ -529,7 +529,7 @@ function ReportIssue() {
                     </div>
                     <p className="text-sm font-semibold text-[#0B2545] mb-1">Upload a geo-tagged photo *</p>
                     <p className="text-xs text-gray-400">JPEG with GPS location metadata — up to 5 MB</p>
-                    <p className="text-[10px] text-[#E65100] mt-2 font-medium">ਫ਼ੋਟੋ ਦਰਜ ਕਰੋ · Geo-tagged visual evidence is required</p>
+                    <p className="text-[10px] text-[#E65100] mt-2 font-medium">Geo-tagged visual evidence is required</p>
                   </>
                 )}
                 <input id="photo" ref={fileRef} type="file" onChange={handlePhotoChange} accept="image/jpeg,image/jpg" className="sr-only" />
@@ -621,7 +621,7 @@ function ReportIssue() {
                   type="text"
                   value={formData.addressText}
                   onChange={(e) => setFormData((prev) => ({ ...prev, addressText: e.target.value }))}
-                  placeholder="e.g., Model Town, Jalandhar, Punjab"
+                  placeholder="e.g., Model Town, Jalandhar, India"
                   maxLength={240}
                   className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-white/80 border border-black/10 text-[#0B2545] placeholder-gray-400 focus:outline-none focus:border-[#E65100] focus:ring-2 focus:ring-[#E65100]/15 transition"
                 />
@@ -732,10 +732,10 @@ function ReportIssue() {
                 </button>
               </div>
 
-              {/* RTS note */}
+              {/* SLA note */}
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl" style={{ background: 'rgba(0,135,90,0.06)', border: '1px solid rgba(0,135,90,0.12)' }}>
                 <Shield size={13} className="text-[#00875A] flex-shrink-0" />
-                <p className="text-xs text-[#00875A] font-medium">Punjab RTS Act 2011 — time-bound resolution guarantee applies</p>
+                <p className="text-xs text-[#00875A] font-medium">Municipal SLA & Accountability Framework — time-bound resolution guarantee applies</p>
               </div>
 
               <div className="flex gap-3">

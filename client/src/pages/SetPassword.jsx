@@ -100,7 +100,7 @@ function SetPassword() {
       {/* Brand Header */}
       <Link to="/" className="flex items-center gap-3 mb-8 group">
         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#E65100] via-[#FF7A00] to-[#E65100] text-white font-bold text-lg flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
-          <span style={{ fontFamily: 'serif' }}>ਨ</span>
+          <span style={{ fontFamily: 'serif' }}>N</span>
         </div>
         <div className="leading-none">
           <span className="font-display font-extrabold text-[#0B2545] text-xl tracking-tight block">

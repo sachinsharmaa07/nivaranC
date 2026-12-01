@@ -4,25 +4,21 @@
 const STATUS_CONFIG = {
   reported: {
     label: 'Reported',
-    hi: 'दर्ज',
     icon: '📋',
     className: 'bg-amber-50 text-amber-800 border border-amber-300',
   },
   acknowledged: {
     label: 'Acknowledged',
-    hi: 'स्वीकृत',
     icon: '👁️',
     className: 'bg-blue-50 text-blue-800 border border-blue-300',
   },
   in_progress: {
     label: 'In Progress',
-    hi: 'जारी है',
     icon: '⚙️',
     className: 'bg-violet-50 text-violet-800 border border-violet-300',
   },
   resolved: {
     label: 'Resolved',
-    hi: 'निवारण',
     icon: '✦',
     // Uses .stamp-resolved utility class defined in index.css
     className: 'stamp-resolved',
@@ -30,13 +26,11 @@ const STATUS_CONFIG = {
   },
   disputed: {
     label: 'Disputed',
-    hi: 'विवादित',
     icon: '⚠️',
     className: 'bg-orange-50 text-orange-800 border border-orange-300',
   },
   escalated: {
     label: 'Escalated',
-    hi: 'वृद्धि',
     icon: '🚨',
     className: 'bg-red-50 text-terracotta-alert border border-red-300 animate-pulse',
   },

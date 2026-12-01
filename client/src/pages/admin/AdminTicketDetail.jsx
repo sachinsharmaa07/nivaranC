@@ -649,7 +649,7 @@ export default function AdminTicketDetail() {
                     Official Incident Audit Log ({report.comments?.length || 0})
                   </h3>
                 </div>
-                <span className="text-[10px] font-mono text-gray-400">RTS Compliance Trail</span>
+                <span className="text-[10px] font-mono text-gray-400">SLA Compliance Trail</span>
               </div>
 
               <div className="space-y-3 max-h-64 overflow-y-auto pr-1 mb-4">
