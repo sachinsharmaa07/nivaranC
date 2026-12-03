@@ -9,7 +9,7 @@ export const PRIVACY_VERSION = (process.env.PRIVACY_VERSION || '2026-11-v1').tri
 export const TERMS_VERSION = (process.env.TERMS_VERSION || '2026-11-v1').trim()
 
 export function getPolicyStatus() {
-  return (process.env.PRIVACY_POLICY_STATUS || 'draft').trim() || 'draft'
+  return (process.env.PRIVACY_POLICY_STATUS || 'published').trim() || 'published'
 }
 
 export function getDeploymentMode() {

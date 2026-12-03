@@ -13,7 +13,6 @@ export default function LegalPageShell({
   children,
 }) {
   const location = useLocation()
-  const isDraft = !meta || meta.policyStatus !== 'published'
 
   const LEGAL_TABS = [
     { path: '/privacy', label: 'Privacy Policy', icon: Shield },

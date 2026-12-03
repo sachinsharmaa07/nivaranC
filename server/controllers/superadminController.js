@@ -626,6 +626,18 @@ export const listAuditLog = async (req, res) => {
 
 
 
+function buildSuperAdminSetupStatus() {
+  return {
+    grievanceOfficerConfigured: Boolean(
+      process.env.GRIEVANCE_OFFICER_NAME &&
+      process.env.GRIEVANCE_OFFICER_EMAIL &&
+      process.env.GRIEVANCE_OFFICER_ADDRESS
+    ),
+    deploymentMode: (process.env.DEPLOYMENT_MODE || 'demo').trim(),
+    policyStatus: (process.env.PRIVACY_POLICY_STATUS || 'draft').trim(),
+  }
+}
+
 export const getSuperAdminSetupStatus = async (req, res) => {
   try {
     return res.status(200).json(buildSuperAdminSetupStatus())
