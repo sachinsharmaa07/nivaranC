@@ -369,7 +369,7 @@ cd server && npm run dev
 cd client && npm run dev
 ```
 
-Or, with Docker Desktop installed, run the whole stack via `docker compose up` — see `docker-compose.yml`. This is for local development convenience only.
+Or run the whole stack from the published Docker Hub images: `cp .env.example .env`, then `docker compose up -d --wait`, and open http://localhost. The same `docker-compose.yml` is used on EC2; see `HOSTING.md`. For local development with `npm run dev`, `docker compose up -d mongo` (after creating `.env`) gives you a MongoDB on `127.0.0.1:27017`.
 
 ### Run Tests
 

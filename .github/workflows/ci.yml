@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 22
       - run: npm install
         working-directory: server
 
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 22
       - run: npm install
         working-directory: client
       - run: npm run build
@@ -32,12 +32,14 @@ jobs:
     needs: build-frontend
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t nivaran-backend ./server
+      # Same Node 22 base override as the Docker Hub publish (see docker-push.yml)
+      - run: docker build --build-context node:18-alpine=docker-image://node:22-alpine -t nivaran-backend ./server
 
   docker-build-frontend:
     runs-on: ubuntu-latest
     needs: docker-build-backend
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t nivaran-frontend ./client
+      # Same Node 22 base override as the Docker Hub publish (see docker-push.yml)
+      - run: docker build --build-context node:18-alpine=docker-image://node:22-alpine -t nivaran-frontend ./client
 

@@ -744,7 +744,7 @@ flowchart LR
 ```
 
 ```
-Reference: HOSTING.md, docker-compose.ec2.yml, docker-compose.yml
+Reference: HOSTING.md, docker-compose.yml, deploy/Caddyfile
 ```
 
 ---

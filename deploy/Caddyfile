@@ -1,0 +1,19 @@
+# SITE_ADDRESS comes from docker-compose (.env). A hostname turns on automatic HTTPS.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# API, realtime and legacy static uploads go to the Node backend
+	@backend path /api/* /socket.io/* /uploads/*
+	handle @backend {
+		reverse_proxy backend:5000
+	}
+
+	# Everything else is the built React app (SPA fallback to index.html)
+	handle {
+		root * /srv
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
