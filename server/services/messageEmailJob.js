@@ -157,11 +157,11 @@ export const processUnreadMessageEmails = async ({ overrideNow = null, transport
 }
 
 /**
- * Initializes the recurring node-cron scheduler (runs every 5 minutes)
+ * Initializes the recurring node-cron scheduler (runs once daily at 9:00 AM)
  */
 export const initMessageEmailCron = () => {
-  cron.schedule('*/5 * * * *', async () => {
+  cron.schedule('0 9 * * *', async () => {
     await processUnreadMessageEmails()
   })
-  console.log('âœ… Unread Message Email Cron scheduled (every 5 minutes)')
+  console.log('✅ Unread Message Email Cron scheduled (daily at 9:00 AM)')
 }

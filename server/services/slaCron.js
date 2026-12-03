@@ -55,26 +55,6 @@ export const checkSlaEscalations = async () => {
           message: `🚨 Ticket ${report.ticketId} has breached its SLA and auto-escalated (+50 Priority)`,
         })
       }
-
-      // Admin email notification fallback scoped to this municipality (production or explicit dev opt-in)
-      if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_SLA_EMAILS === 'true') {
-        const User = (await import('../models/User.js')).default
-        const admins = await User.find({
-          role: 'admin',
-          municipality: report.municipality,
-        }).select('email')
-
-        const { sendEscalationEmail } = await import('../utils/sendEmail.js')
-        for (const admin of admins) {
-          if (admin.email) {
-            sendEscalationEmail(admin.email, {
-              ticketId: report.ticketId,
-              category: report.category?.name || 'Civic Issue',
-              priorityScore: report.priorityScore,
-            }).catch(() => {})
-          }
-        }
-      }
     }
   } catch (error) {
     console.error('[SLA Escalation] Error checking SLA escalations:', error)
