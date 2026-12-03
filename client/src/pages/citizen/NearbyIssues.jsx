@@ -9,16 +9,22 @@ import StatusBadge from '../../components/StatusBadge'
 import CitizenNavbar from '../../components/CitizenNavbar'
 import { getDeptColor } from '../../utils/deptColors'
 import { useAuth } from '../../context/AuthContext'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  MapPin, List, Map, ThumbsUp, AlertTriangle, CheckCircle,
+  SlidersHorizontal, Navigation, Loader2
+} from 'lucide-react'
 
 L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
 
+/* ── Custom coloured map markers ── */
 function makePriorityIcon(color) {
   return L.divIcon({
-    html: `<div style="width:18px;height:18px;border-radius:50%;background:${color};border:2.5px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.4)"></div>`,
+    html: `<div style="width:20px;height:20px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3)"><div style="position:absolute;inset:0;border-radius:50%;background:${color};opacity:0.4;animation:nearby-ping 1.8s cubic-bezier(0,0,0.2,1) infinite"></div></div>`,
     className: '',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    popupAnchor: [0, -12],
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
+    popupAnchor: [0, -14],
   })
 }
 
@@ -37,7 +43,81 @@ function formatDistance(meters) {
   return `${(meters / 1000).toFixed(1)} km`
 }
 
-const RADIUS_OPTIONS = [500, 1000, 2000, 5000]
+const RADIUS_OPTIONS = [
+  { value: 500,  label: '500 m' },
+  { value: 1000, label: '1 km' },
+  { value: 2000, label: '2 km' },
+  { value: 5000, label: '5 km' },
+]
+
+const PRIORITY_DOT = (score) => {
+  if (score >= 50) return { dot: 'bg-red-500', label: 'High', color: '#DC2626' }
+  if (score >= 25) return { dot: 'bg-amber-400', label: 'Med', color: '#F59E0B' }
+  return               { dot: 'bg-[#00875A]', label: 'Low', color: '#00875A' }
+}
+
+/* ── Nearby issue list card ── */
+function IssueCard({ report, index, onUpvote, isUpvoted }) {
+  const priority = PRIORITY_DOT(report.priorityScore || 0)
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 22, delay: index * 0.05 }}
+      className="rounded-2xl p-4 relative overflow-hidden"
+      style={{
+        background: 'rgba(255,255,255,0.78)',
+        backdropFilter: 'blur(22px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(22px) saturate(160%)',
+        border: '1px solid rgba(255,255,255,0.95)',
+        boxShadow: '0 4px 16px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,1)',
+      }}
+    >
+      {/* Priority left accent */}
+      <div className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full" style={{ background: priority.color }} />
+
+      <div className="pl-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] font-bold text-[#0B2545]">{report.ticketId}</span>
+            <StatusBadge status={report.status} size="sm" />
+            <span className="flex items-center gap-1 text-[10px] text-gray-400">
+              <Navigation size={9} />
+              {formatDistance(report.distanceMeters)} away
+            </span>
+          </div>
+          <p className="font-display font-semibold text-[#0B2545] text-sm truncate">{report.category}</p>
+          <p className="text-xs text-gray-500 line-clamp-1 leading-relaxed">{report.description}</p>
+          <div className="flex items-center gap-1.5">
+            <span className={`w-1.5 h-1.5 rounded-full ${priority.dot}`} />
+            <span className="text-[9px] text-gray-400 font-medium">{priority.label} priority</span>
+          </div>
+        </div>
+
+        <button
+          onClick={() => onUpvote(report.id)}
+          disabled={isUpvoted}
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-70 flex-shrink-0 self-start sm:self-auto"
+          style={isUpvoted ? {
+            background: 'rgba(0,135,90,0.1)', color: '#00875A', border: '1px solid rgba(0,135,90,0.2)',
+          } : {
+            background: 'rgba(230,81,0,0.08)', color: '#E65100', border: '1px solid rgba(230,81,0,0.2)',
+          }}
+        >
+          {isUpvoted ? <CheckCircle size={12} /> : <ThumbsUp size={12} />}
+          {report.upvoteCount}
+        </button>
+      </div>
+    </motion.div>
+  )
+}
+
+/* ── Radar CSS ── */
+const RADAR_STYLE = `
+  @keyframes nearby-ping { 0%{transform:scale(1);opacity:0.6} 100%{transform:scale(2.5);opacity:0} }
+  .nb-radar-ring { animation: nearby-ping 1.8s cubic-bezier(0,0,0.2,1) infinite; }
+  .nb-radar-ring2 { animation: nearby-ping 1.8s cubic-bezier(0,0,0.2,1) infinite 0.9s; }
+`
 
 function NearbyIssues() {
   const { user } = useAuth()
@@ -49,19 +129,11 @@ function NearbyIssues() {
   const [upvotedIds, setUpvotedIds] = useState(new Set())
   const [radius, setRadius] = useState(2000)
 
-  // Map center hierarchy:
-  // 1. User's GPS position
-  // 2. Municipality centroid and defaultZoom
-  // 3. India's centroid
   const muniCentroid = user?.municipality?.centroid
-  const fallbackCenter = muniCentroid
-    ? [muniCentroid.lat, muniCentroid.lng]
-    : [20.5937, 78.9629]
+  const fallbackCenter = muniCentroid ? [muniCentroid.lat, muniCentroid.lng] : [20.5937, 78.9629]
   const fallbackZoom = user?.municipality?.defaultZoom || 13
 
-  useEffect(() => {
-    getUserLocation()
-  }, [])
+  useEffect(() => { getUserLocation() }, [])
 
   const getUserLocation = () => {
     if (!navigator.geolocation) {
@@ -74,7 +146,6 @@ function NearbyIssues() {
       }
       return
     }
-
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords
@@ -122,14 +193,39 @@ function NearbyIssues() {
     } catch { /* ignore */ }
   }
 
-  if (loading) {
+  const bgStyle = {
+    background: '#FDFBF7',
+    backgroundImage: 'radial-gradient(circle at 20% 20%, rgba(2,119,189,0.04) 0%, transparent 50%), radial-gradient(rgba(11,37,69,0.04) 1px, transparent 1px)',
+    backgroundSize: 'auto, 28px 28px',
+  }
+
+  const glassCard = {
+    background: 'rgba(255,255,255,0.80)',
+    backdropFilter: 'blur(28px) saturate(160%)',
+    WebkitBackdropFilter: 'blur(28px) saturate(160%)',
+    border: '1px solid rgba(255,255,255,0.95)',
+    boxShadow: '0 8px 32px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,1)',
+  }
+
+  if (loading && !reports.length) {
     return (
-      <div className="page-shell">
+      <div style={bgStyle} className="min-h-screen">
+        <style>{RADAR_STYLE}</style>
         <CitizenNavbar />
         <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-4 border-sovereign-indigo border-t-transparent rounded-full animate-spin" />
-            <p className="text-gray-400 text-sm">Finding nearby issues…</p>
+          <div className="flex flex-col items-center gap-4">
+            {/* Radar animation */}
+            <div className="relative w-16 h-16 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full border-2 border-[#0277BD]/30 nb-radar-ring" />
+              <div className="absolute inset-0 rounded-full border-2 border-[#0277BD]/20 nb-radar-ring2" />
+              <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #0277BD 0%, #0288D1 100%)' }}>
+                <MapPin size={14} className="text-white" />
+              </div>
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-semibold text-[#0B2545]">Finding nearby issues…</p>
+              
+            </div>
           </div>
         </div>
       </div>
@@ -137,159 +233,186 @@ function NearbyIssues() {
   }
 
   return (
-    <div className="page-shell">
+    <div style={bgStyle} className="min-h-screen">
+      <style>{RADAR_STYLE}</style>
       <CitizenNavbar />
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-sovereign-indigo">
-              Nearby Issues
-            </h1>
-            <p className="text-gray-500 text-sm mt-0.5">
-              Open civic issues in your municipality within {formatDistance(radius)}
-            </p>
-          </div>
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 24 }}>
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+            <div>
+              
+              <h1 className="font-display text-3xl font-bold text-[#0B2545]">Nearby Issues</h1>
+              <p className="text-sm text-gray-400 mt-1">
+                {reports.length} open issue{reports.length !== 1 ? 's' : ''} within {formatDistance(radius)}
+              </p>
+            </div>
 
-          <div className="flex items-center gap-2">
-            {/* Radius select */}
-            <select
-              value={radius}
-              onChange={(e) => handleRadiusChange(Number(e.target.value))}
-              className="text-xs border border-earthen-slate rounded px-2.5 py-1.5 bg-white text-gray-700 focus:outline-none focus:border-sovereign-indigo"
-            >
-              {RADIUS_OPTIONS.map(r => (
-                <option key={r} value={r}>{formatDistance(r)}</option>
-              ))}
-            </select>
+            {/* Controls */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Radar indicator */}
+              <div className="relative w-8 h-8 flex items-center justify-center mr-1">
+                <div className="absolute inset-0 rounded-full border-2 border-[#0277BD]/25 nb-radar-ring" />
+                <div className="w-4 h-4 rounded-full flex items-center justify-center" style={{ background: 'rgba(2,119,189,0.15)', border: '1px solid rgba(2,119,189,0.3)' }}>
+                  <Navigation size={8} className="text-[#0277BD]" />
+                </div>
+              </div>
 
-            {/* View toggle */}
-            <div className="flex border border-earthen-slate rounded overflow-hidden">
-              <button
-                onClick={() => setView('list')}
-                className={`px-3 py-1.5 text-xs font-semibold transition ${
-                  view === 'list'
-                    ? 'bg-sovereign-indigo text-white'
-                    : 'bg-white text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                List ({reports.length})
-              </button>
-              <button
-                onClick={() => setView('map')}
-                className={`px-3 py-1.5 text-xs font-semibold transition ${
-                  view === 'map'
-                    ? 'bg-sovereign-indigo text-white'
-                    : 'bg-white text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                Map
-              </button>
+              {/* Radius pills */}
+              <div className="flex items-center gap-1">
+                {RADIUS_OPTIONS.map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => handleRadiusChange(opt.value)}
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold transition-all duration-200"
+                    style={radius === opt.value ? {
+                      background: 'linear-gradient(135deg, #0277BD 0%, #0288D1 100%)',
+                      color: '#fff',
+                      boxShadow: '0 2px 8px rgba(2,119,189,0.3)',
+                    } : {
+                      background: 'rgba(255,255,255,0.72)',
+                      color: '#6B7280',
+                      border: '1px solid rgba(0,0,0,0.07)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* View toggle */}
+              <div className="flex rounded-xl overflow-hidden" style={{ border: '1px solid rgba(0,0,0,0.08)', background: 'rgba(255,255,255,0.72)' }}>
+                <button
+                  onClick={() => setView('list')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all"
+                  style={view === 'list' ? { background: '#0B2545', color: '#fff' } : { color: '#6B7280' }}
+                >
+                  <List size={12} /><span className="hidden sm:inline">List</span> ({reports.length})
+                </button>
+                <button
+                  onClick={() => setView('map')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-all"
+                  style={view === 'map' ? { background: '#0B2545', color: '#fff' } : { color: '#6B7280' }}
+                >
+                  <Map size={12} /><span className="hidden sm:inline">Map</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </motion.div>
 
+        {/* Error */}
         {error && (
-          <div className="alert-error mb-5 flex items-start gap-2">
-            <span>⚠️</span>
-            <span>{error}</span>
+          <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium" style={{ background: 'rgba(220,38,38,0.08)', color: '#DC2626', border: '1px solid rgba(220,38,38,0.15)' }}>
+            <AlertTriangle size={14} />{error}
+          </div>
+        )}
+
+        {/* Loading spinner (refresh) */}
+        {loading && reports.length > 0 && (
+          <div className="flex items-center gap-2 text-sm text-gray-400">
+            <Loader2 size={13} className="animate-spin" />Refreshing…
           </div>
         )}
 
         {/* LIST VIEW */}
-        {view === 'list' && (
-          <div className="space-y-3">
-            {reports.length === 0 ? (
-              <div className="card-nivaran p-12 text-center">
-                <span className="text-4xl">🎉</span>
-                <h3 className="font-display font-bold text-sovereign-indigo text-lg mt-3">
-                  No open issues nearby
-                </h3>
-                <p className="text-gray-400 text-sm mt-1 max-w-sm mx-auto">
-                  No issues found within {formatDistance(radius)}. Try expanding your radius.
-                </p>
-              </div>
-            ) : (
-              reports.map((report) => {
-                const isUpvoted = upvotedIds.has(report.id)
-                return (
-                  <div key={report.id} className="card-nivaran p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-sovereign-indigo">{report.ticketId}</span>
-                        <StatusBadge status={report.status} />
-                        <span className="text-xs text-gray-400">📍 {formatDistance(report.distanceMeters)} away</span>
-                      </div>
-                      <p className="font-semibold text-gray-900 text-sm">{report.category}</p>
-                      <p className="text-xs text-gray-500 line-clamp-1">{report.description}</p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => handleUpvote(report.id)}
-                        disabled={isUpvoted}
-                        className={`btn-sm flex items-center gap-1.5 text-xs ${
-                          isUpvoted ? 'bg-jan-kalyan-green/10 text-jan-kalyan-green' : 'btn-secondary'
-                        }`}
-                      >
-                        <span>👍</span>
-                        <span>{report.upvoteCount}</span>
-                      </button>
+        <AnimatePresence mode="wait">
+          {view === 'list' && (
+            <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
+              {reports.length === 0 ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-3xl p-14 text-center"
+                  style={glassCard}
+                >
+                  <div className="relative w-16 h-16 mx-auto mb-5 flex items-center justify-center">
+                    <div className="absolute inset-0 rounded-full nb-radar-ring" style={{ border: '2px solid rgba(0,135,90,0.3)' }} />
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, rgba(0,135,90,0.1) 0%, rgba(0,135,90,0.06) 100%)', border: '1px solid rgba(0,135,90,0.2)' }}>
+                      <CheckCircle size={18} className="text-[#00875A]" />
                     </div>
                   </div>
-                )
-              })
-            )}
-          </div>
-        )}
+                  <h3 className="font-display font-bold text-[#0B2545] text-xl mb-2">No open issues nearby!</h3>
+                  
+                  <p className="text-sm text-gray-500 max-w-sm mx-auto">Your area looks clean 🎉 — no civic issues found within {formatDistance(radius)}. Try a larger radius.</p>
+                </motion.div>
+              ) : (
+                reports.map((report, i) => (
+                  <IssueCard key={report.id} report={report} index={i} onUpvote={handleUpvote} isUpvoted={upvotedIds.has(report.id)} />
+                ))
+              )}
+            </motion.div>
+          )}
 
-        {/* MAP VIEW */}
-        {view === 'map' && (
-          <div className="card-nivaran overflow-hidden">
-            <div style={{ height: '520px' }}>
-              <MapContainer
-                center={position || fallbackCenter}
-                zoom={fallbackZoom}
-                style={{ height: '100%', width: '100%' }}
-              >
-                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap" />
-
-                {position && (
-                  <Marker position={position}>
-                    <Popup><strong>Your Location</strong></Popup>
-                  </Marker>
-                )}
-
-                {reports.map(report => (
-                  <Marker
-                    key={report.id}
-                    position={[report.location.lat, report.location.lng]}
-                    icon={getPriorityIcon(report.priorityScore)}
-                  >
-                    <Popup>
-                      <div className="text-sm min-w-[180px]">
-                        <p className="font-bold text-sovereign-indigo">{report.ticketId}</p>
-                        <p className="text-gray-500 text-xs">{report.category}</p>
-                        <p className="mt-1 text-gray-700 text-xs line-clamp-3">{report.description}</p>
-                        <div className="mt-2 flex items-center justify-between">
-                          <span className="text-xs text-gray-400">📍 {formatDistance(report.distanceMeters)}</span>
-                          <button
-                            onClick={() => handleUpvote(report.id)}
-                            disabled={upvotedIds.has(report.id)}
-                            className="text-xs text-kesariya hover:underline disabled:text-gray-400"
-                          >
-                            👍 {report.upvoteCount}
-                          </button>
-                        </div>
-                      </div>
-                    </Popup>
-                  </Marker>
+          {/* MAP VIEW */}
+          {view === 'map' && (
+            <motion.div key="map" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="rounded-3xl overflow-hidden" style={{ ...glassCard, padding: 0 }}>
+              {/* Map legend */}
+              <div className="flex items-center gap-4 px-5 py-3 border-b border-black/06">
+                <SlidersHorizontal size={12} className="text-gray-400" />
+                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Priority</span>
+                {[
+                  { color: '#B84A39', label: 'High' },
+                  { color: '#F59E0B', label: 'Med' },
+                  { color: '#00875A', label: 'Low' },
+                ].map(p => (
+                  <div key={p.label} className="flex items-center gap-1.5">
+                    <div className="w-3 h-3 rounded-full" style={{ background: p.color }} />
+                    <span className="text-[10px] text-gray-500 font-medium">{p.label}</span>
+                  </div>
                 ))}
-              </MapContainer>
-            </div>
-          </div>
-        )}
+                <span className="ml-auto text-[10px] text-gray-400">{reports.length} issue{reports.length !== 1 ? 's' : ''}</span>
+              </div>
+
+              <div style={{ height: '520px' }}>
+                <MapContainer center={position || fallbackCenter} zoom={fallbackZoom} style={{ height: '100%', width: '100%' }}>
+                  <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap" />
+
+                  {/* Your location marker */}
+                  {position && (
+                    <Marker position={position} icon={L.divIcon({
+                      html: `<div style="width:16px;height:16px;border-radius:50%;background:#0277BD;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.3)"></div>`,
+                      className: '', iconSize: [16, 16], iconAnchor: [8, 8],
+                    })}>
+                      <Popup>
+                        <div className="text-sm font-semibold text-[#0B2545]">📍 Your Location</div>
+                      </Popup>
+                    </Marker>
+                  )}
+
+                  {/* Issue markers */}
+                  {reports.map(report => (
+                    <Marker
+                      key={report.id}
+                      position={[report.location.lat, report.location.lng]}
+                      icon={getPriorityIcon(report.priorityScore)}
+                    >
+                      <Popup>
+                        <div className="text-sm min-w-[200px] p-1">
+                          <p className="font-bold text-[#0B2545] mb-0.5">{report.ticketId}</p>
+                          <p className="text-gray-500 text-xs mb-1">{report.category}</p>
+                          <p className="text-gray-700 text-xs line-clamp-2 mb-2">{report.description}</p>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-gray-400 flex items-center gap-1"><Navigation size={9} />{formatDistance(report.distanceMeters)}</span>
+                            <button
+                              onClick={() => handleUpvote(report.id)}
+                              disabled={upvotedIds.has(report.id)}
+                              className="text-xs font-semibold text-[#E65100] hover:underline disabled:text-gray-400 flex items-center gap-1"
+                            >
+                              <ThumbsUp size={10} /> {report.upvoteCount}
+                            </button>
+                          </div>
+                        </div>
+                      </Popup>
+                    </Marker>
+                  ))}
+                </MapContainer>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
       </main>
     </div>
   )

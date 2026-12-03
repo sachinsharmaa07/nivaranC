@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useState, useRef } from 'react'
+import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react'
 import { io } from 'socket.io-client'
 import { useAuth } from './AuthContext'
+import api from '../utils/api'
 
 const SocketContext = createContext(null)
 
@@ -9,7 +10,22 @@ export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null)
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
+  // Shared message unread count — single source of truth for all badge components
+  const [msgUnreadCount, setMsgUnreadCount] = useState(0)
   const socketRef = useRef(null)
+
+  // One shared fetch used by FloatingMessageButton, UnreadBadge, etc.
+  const refreshMsgUnread = useCallback(async () => {
+    if (!isAuthenticated()) return
+    try {
+      const res = await api.get('/api/messages/unread-count')
+      if (res.data) {
+        setMsgUnreadCount(res.data.unreadCount ?? res.data.total ?? 0)
+      }
+    } catch {
+      // silent — 401/403 means logged out or no consent yet, leave at 0
+    }
+  }, [isAuthenticated])
 
   useEffect(() => {
     const token = localStorage.getItem('token')
@@ -24,11 +40,17 @@ export const SocketProvider = ({ children }) => {
 
       newSocket.on('connect', () => {
         console.log('[Socket] Connected to server with auth token for user:', user.id || user._id)
+        // Refresh message badge on (re)connect
+        refreshMsgUnread()
       })
 
       newSocket.on('connect_error', (err) => {
         console.warn('[Socket] Connection error:', err.message)
       })
+
+      // Keep message badge in sync via socket events (no polling needed)
+      newSocket.on('message:new', refreshMsgUnread)
+      newSocket.on('messages:read', refreshMsgUnread)
 
       // Generic notification handler
       const handleIncomingNotification = (type, data) => {
@@ -74,8 +96,13 @@ export const SocketProvider = ({ children }) => {
       socketRef.current = newSocket
       setSocket(newSocket)
 
+      // Initial fetch on mount
+      refreshMsgUnread()
+
       return () => {
         console.log('[Socket] Disconnecting socket on cleanup/logout')
+        newSocket.off('message:new', refreshMsgUnread)
+        newSocket.off('messages:read', refreshMsgUnread)
         newSocket.disconnect()
         socketRef.current = null
         setSocket(null)
@@ -90,8 +117,9 @@ export const SocketProvider = ({ children }) => {
       }
       setNotifications([])
       setUnreadCount(0)
+      setMsgUnreadCount(0)
     }
-  }, [user])
+  }, [user, refreshMsgUnread])
 
   const markAllAsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
@@ -111,6 +139,9 @@ export const SocketProvider = ({ children }) => {
         unreadCount,
         markAllAsRead,
         clearNotifications,
+        // Shared message unread count — consume this instead of fetching independently
+        msgUnreadCount,
+        refreshMsgUnread,
       }}
     >
       {children}

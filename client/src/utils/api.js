@@ -22,6 +22,11 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (error.response?.status === 403 && error.response?.data?.code === 'CONSENT_REQUIRED') {
+      window.dispatchEvent(
+        new CustomEvent('nivaran:consent-required', { detail: error.response.data })
+      )
+    }
     const message =
       error.response?.data?.message ||
       error.response?.data?.error ||

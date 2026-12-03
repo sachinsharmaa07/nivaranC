@@ -3,7 +3,9 @@ import Department from '../models/Department.js'
 import Category from '../models/Category.js'
 import User from '../models/User.js'
 import Municipality from '../models/Municipality.js'
+import CivicUpdate from '../models/CivicUpdate.js'
 import { scopeFilter } from '../utils/scope.js'
+import { sendControllerError } from '../utils/redact.js'
 
 /**
  * 1. GET /api/analytics/overview (admin only)
@@ -12,9 +14,11 @@ import { scopeFilter } from '../utils/scope.js'
 export const getOverviewAnalytics = async (req, res) => {
   try {
     const filter = scopeFilter(req)
+    // Phase 8a: Exclude rejected from all dashboard metrics; report flagged as its own count
+    const nonRejectedFilter = { ...filter, 'moderation.state': { $ne: 'rejected' } }
 
     const [stats] = await Report.aggregate([
-      { $match: filter },
+      { $match: nonRejectedFilter },
       {
         $facet: {
           totals: [
@@ -27,6 +31,10 @@ export const getOverviewAnalytics = async (req, res) => {
                 },
               },
             },
+          ],
+          flagged: [
+            { $match: { 'moderation.state': 'flagged' } },
+            { $count: 'count' },
           ],
           avgResolution: [
             {
@@ -67,6 +75,7 @@ export const getOverviewAnalytics = async (req, res) => {
     const totalReports = stats?.totals?.[0]?.totalReports || 0
     const resolvedReportsCount = stats?.totals?.[0]?.resolvedReports || 0
     const openReportsCount = totalReports - resolvedReportsCount
+    const flaggedReports = stats?.flagged?.[0]?.count || 0
     const avgResolutionHours = stats?.avgResolution?.[0]?.avgHours
       ? Number(stats.avgResolution[0].avgHours.toFixed(1))
       : 0
@@ -75,11 +84,11 @@ export const getOverviewAnalytics = async (req, res) => {
       totalReports,
       resolvedReports: resolvedReportsCount,
       openReports: openReportsCount,
+      flaggedReports,
       avgResolutionHours,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching analytics overview' })
+    return sendControllerError(res, error, 'Server error fetching analytics overview', 'getOverviewAnalytics error:')
   }
 }
 
@@ -94,7 +103,7 @@ export const getCategoryAnalytics = async (req, res) => {
     const [categories, reportStats] = await Promise.all([
       Category.find().select('name').lean(),
       Report.aggregate([
-        { $match: filter },
+        { $match: { ...filter, 'moderation.state': { $ne: 'rejected' } } },
         {
           $group: {
             _id: '$category',
@@ -125,8 +134,7 @@ export const getCategoryAnalytics = async (req, res) => {
     result.sort((a, b) => b.total - a.total)
     res.status(200).json({ categories: result })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching category analytics' })
+    return sendControllerError(res, error, 'Server error fetching category analytics', 'getCategoryAnalytics error:')
   }
 }
 
@@ -138,7 +146,7 @@ export const getDepartmentAnalytics = async (req, res) => {
   try {
     const filter = scopeFilter(req)
     const departments = await Department.find(filter).select('name')
-    const reports = await Report.find(filter).select('department status createdAt resolvedAt updatedAt rating isDisputed')
+    const reports = await Report.find({ ...filter, 'moderation.state': { $ne: 'rejected' } }).select('department status createdAt resolvedAt updatedAt rating isDisputed')
 
     const deptMap = {}
     departments.forEach((d) => {
@@ -215,8 +223,7 @@ export const getDepartmentAnalytics = async (req, res) => {
 
     res.status(200).json({ departments: result })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching department analytics' })
+    return sendControllerError(res, error, 'Server error fetching department analytics', 'getDepartmentAnalytics error:')
   }
 }
 
@@ -245,6 +252,7 @@ export const getTrendAnalytics = async (req, res) => {
 
     const reports = await Report.find({
       ...filter,
+      'moderation.state': { $ne: 'rejected' },
       $or: [
         { createdAt: { $gte: startDate } },
         { resolvedAt: { $gte: startDate } },
@@ -274,8 +282,7 @@ export const getTrendAnalytics = async (req, res) => {
     const trends = Object.values(trendMap).sort((a, b) => a.date.localeCompare(b.date))
     res.status(200).json({ trends })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching trend analytics' })
+    return sendControllerError(res, error, 'Server error fetching trend analytics', 'getTrendAnalytics error:')
   }
 }
 
@@ -296,6 +303,7 @@ export const getStaffLeaderboard = async (req, res) => {
           municipality: filter.municipality,
           assignedTo: staff._id,
           status: 'resolved',
+          'moderation.state': { $ne: 'rejected' },
         }).select('rating')
 
         const totalResolved = resolvedReports.length
@@ -308,6 +316,7 @@ export const getStaffLeaderboard = async (req, res) => {
           municipality: filter.municipality,
           assignedTo: staff._id,
           status: { $ne: 'resolved' },
+          'moderation.state': { $nin: ['flagged', 'rejected'] },
         })
 
         return {
@@ -324,8 +333,7 @@ export const getStaffLeaderboard = async (req, res) => {
     leaderboard.sort((a, b) => b.totalResolved - a.totalResolved || (b.avgRating || 0) - (a.avgRating || 0))
     res.status(200).json({ leaderboard })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff leaderboard' })
+    return sendControllerError(res, error, 'Server error fetching staff leaderboard', 'getStaffLeaderboard error:')
   }
 }
 
@@ -336,7 +344,7 @@ export const getStaffLeaderboard = async (req, res) => {
 export const getZoneAnalytics = async (req, res) => {
   try {
     const filter = scopeFilter(req)
-    const openReports = await Report.find({ ...filter, status: { $ne: 'resolved' } })
+    const openReports = await Report.find({ ...filter, status: { $ne: 'resolved' }, 'moderation.state': { $ne: 'rejected' } })
       .populate('department', 'name')
       .select('location status ticketId')
 
@@ -366,8 +374,7 @@ export const getZoneAnalytics = async (req, res) => {
     const zones = Object.values(zoneMap).sort((a, b) => b.openCount - a.openCount)
     res.status(200).json({ zones })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching zone analytics' })
+    return sendControllerError(res, error, 'Server error fetching zone analytics', 'getZoneAnalytics error:')
   }
 }
 
@@ -378,8 +385,8 @@ export const getZoneAnalytics = async (req, res) => {
 export const getPublicTransparency = async (req, res) => {
   try {
     let muniFilter = {}
-    if (req.query.municipality) {
-      muniFilter.municipality = req.query.municipality
+    if (typeof req.query.municipality === 'string' && req.query.municipality.trim()) {
+      muniFilter.municipality = req.query.municipality.trim()
     } else {
       const defaultMuni = await Municipality.findOne({ isActive: true }).sort({ name: 1 })
       if (defaultMuni) {
@@ -388,7 +395,11 @@ export const getPublicTransparency = async (req, res) => {
     }
 
     const departments = await Department.find(muniFilter).select('name description')
-    const reports = await Report.find(muniFilter).select('department status createdAt resolvedAt updatedAt')
+    // Phase 8a: exclude flagged and rejected reports from public stats
+    const reports = await Report.find({
+      ...muniFilter,
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
+    }).select('department status createdAt resolvedAt updatedAt')
 
     const deptMap = {}
     departments.forEach((d) => {
@@ -468,3 +479,195 @@ export const getPublicTransparency = async (req, res) => {
     res.status(500).json({ message: 'Server error fetching transparency data' })
   }
 }
+
+/**
+ * 8. GET /api/public/resolved-showcase (public)
+ * Returns the latest resolved reports that have both citizen photoUrl and resolutionPhotoUrl
+ * for the Ground Truth Verification carousel on the Landing page.
+ */
+export const getPublicResolvedShowcase = async (req, res) => {
+  try {
+    const limit = Math.min(10, Math.max(1, parseInt(req.query.limit, 10) || 5))
+
+    const query = {
+      status: 'resolved',
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
+    }
+
+    const resolvedReports = await Report.find(query)
+      .populate('municipality', 'name state')
+      .populate('department', 'name')
+      .populate('category', 'name')
+      .sort({ resolvedAt: -1, updatedAt: -1, _id: -1 })
+      .limit(limit)
+      .select('ticketId title description address ward resolutionNote resolvedAt createdAt municipality department category photoUrl resolutionPhotoUrl moderation.showcaseApproved moderation.photoHidden')
+      .lean()
+
+    const formatted = resolvedReports.map((r) => {
+      let slaHoursText = 'Verified SLA'
+      if (r.createdAt && r.resolvedAt) {
+        const diffHrs = Math.round((new Date(r.resolvedAt) - new Date(r.createdAt)) / (1000 * 60 * 60))
+        if (diffHrs > 0) {
+          slaHoursText = `${diffHrs}h SLA`
+        }
+      }
+
+      const wardDisplay = r.address?.locality || 'City Verified'
+
+      const cityName = r.municipality?.name || 'Municipal'
+      const deptName = r.department?.name || r.category?.name || 'Civic Infrastructure'
+
+      // Phase 8b: Public endpoints hide photos by default; only return them if explicitly approved by City Admin
+      const canShowPhotos = Boolean(
+        r.moderation?.showcaseApproved === true &&
+        r.moderation?.photoHidden !== true &&
+        r.photoUrl &&
+        r.resolutionPhotoUrl
+      )
+
+      return {
+        id: r._id,
+        ticketId: r.ticketId,
+        title: r.title,
+        cityName,
+        wardDisplay,
+        deptName,
+        beforeLabel: `Reported Issue · ${wardDisplay}`,
+        afterLabel: `Resolved & Audited · ${slaHoursText}`,
+        resolutionNote: r.resolutionNote || 'Photographic completion certified by Municipal Assistant Engineer.',
+        resolvedAt: r.resolvedAt || r.createdAt,
+        ...(canShowPhotos ? { beforePhoto: r.photoUrl, afterPhoto: r.resolutionPhotoUrl } : {}),
+      }
+    })
+
+    res.status(200).json({ reports: formatted })
+  } catch (error) {
+    console.error('Error fetching public resolved showcase:', error)
+    res.status(500).json({ message: 'Server error fetching resolved showcase' })
+  }
+}
+
+/**
+ * 8. GET /api/public/live-feed
+ * Returns latest active reports for public landing telemetry and live GIS map pins across all municipalities.
+ * Strictly non-PII, sanitised.
+ */
+export const getPublicLiveFeed = async (req, res) => {
+  try {
+    const [recentReports, mapPoints, totalActiveCount] = await Promise.all([
+      // 1. Latest 6 reports for triage stream (exclude flagged & rejected)
+      Report.find({
+        status: { $ne: 'deleted' },
+        'moderation.state': { $nin: ['flagged', 'rejected'] },
+      })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .limit(6)
+        .select('ticketId description status location priorityScore createdAt updatedAt municipality department category')
+        .populate('municipality', 'name state')
+        .populate('department', 'name')
+        .populate('category', 'name')
+        .lean(),
+
+      // 2. Light map pins across all municipalities (exclude flagged & rejected)
+      Report.find({
+        status: { $in: ['reported', 'acknowledged', 'in_progress', 'resolved'] },
+        'location.lat': { $exists: true, $ne: null },
+        'moderation.state': { $nin: ['flagged', 'rejected'] },
+      })
+        .sort({ updatedAt: -1 })
+        .limit(60)
+        .select('ticketId status location priorityScore category municipality')
+        .populate('category', 'name')
+        .populate('municipality', 'name')
+        .lean(),
+
+      // 3. Count of active issues (exclude flagged & rejected)
+      Report.countDocuments({
+        status: { $in: ['reported', 'acknowledged', 'in_progress'] },
+        'moderation.state': { $nin: ['flagged', 'rejected'] },
+      }),
+    ])
+
+    const formattedTriage = recentReports.map((r) => {
+      // Status to tone
+      let tone = 'orange'
+      let statusLabel = 'Reported'
+      if (r.status === 'in_progress') {
+        tone = 'orange'
+        statusLabel = 'Crew Assigned'
+      } else if (r.status === 'acknowledged') {
+        tone = 'cyan'
+        statusLabel = 'Under Review'
+      } else if (r.status === 'resolved') {
+        tone = 'green'
+        statusLabel = 'Verified Resolved'
+      } else if (r.status === 'disputed') {
+        tone = 'orange'
+        statusLabel = 'Dispute Escalated'
+      }
+
+      return {
+        id: r.ticketId || `CIV-${r._id.toString().slice(-5).toUpperCase()}`,
+        title: r.category?.name || 'Civic Infrastructure Issue',
+        description: r.description || '',
+        location: r.municipality?.name ? `${r.municipality.name} Municipal Corp` : 'Civic Sector',
+        status: statusLabel,
+        rawStatus: r.status,
+        tone,
+        time: r.updatedAt || r.createdAt,
+        ulb: r.department?.name || r.municipality?.name || 'Municipal Corp',
+        priorityScore: r.priorityScore || 0,
+      }
+    })
+
+    const formattedMapPins = mapPoints
+      .filter((p) => p.location && typeof p.location.lat === 'number' && typeof p.location.lng === 'number')
+      .map((p) => {
+        let tone = '#f59e0b' // amber
+        if (p.status === 'in_progress') tone = '#ea580c' // orange
+        else if (p.status === 'resolved') tone = '#10b981' // emerald
+        else if (p.priorityScore >= 50) tone = '#dc2626' // red high priority
+
+        return {
+          id: p._id,
+          ticketId: p.ticketId,
+          lat: p.location.lat,
+          lng: p.location.lng,
+          label: p.category?.name || 'Civic Incident',
+          city: p.municipality?.name || 'Municipal Sector',
+          tone,
+          status: p.status,
+          priorityScore: p.priorityScore || 0,
+        }
+      })
+
+    res.status(200).json({
+      triage: formattedTriage,
+      mapPins: formattedMapPins,
+      activeCount: totalActiveCount,
+    })
+  } catch (error) {
+    console.error('Error fetching public live feed:', error)
+    res.status(500).json({ message: 'Server error fetching live feed' })
+  }
+}
+
+/**
+ * 9. GET /api/public/civic-updates
+ * Returns active updates for the landing page Civic Atelier carousel.
+ */
+export const getPublicCivicUpdates = async (req, res) => {
+  try {
+    const updates = await CivicUpdate.find({ isActive: true, isDeleted: { $ne: true } })
+      .sort({ order: 1, createdAt: -1 })
+      .select('title label body image link linkText tag createdAt')
+      .lean()
+
+    res.status(200).json({ updates })
+  } catch (error) {
+    console.error('Error fetching public civic updates:', error)
+    res.status(500).json({ message: 'Server error fetching civic updates' })
+  }
+}
+
+

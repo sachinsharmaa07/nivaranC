@@ -1,9 +1,16 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Users2, Search, Filter, ShieldCheck, UserCheck, UserX,
+  Mail, Phone, Building2, Edit3, X, Check, Award, AlertOctagon, KeyRound
+} from 'lucide-react'
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
+import PaginationControls from '../../components/PaginationControls'
+import UserAvatar from '../../components/UserAvatar'
 
-function SuperAdminAdmins() {
+export default function SuperAdminAdmins() {
   const [admins, setAdmins] = useState([])
   const [cities, setCities] = useState([])
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 })
@@ -13,6 +20,7 @@ function SuperAdminAdmins() {
   // Filters
   const [cityFilter, setCityFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
 
   // Action Modals
   const [editingAdmin, setEditingAdmin] = useState(null)
@@ -90,299 +98,451 @@ function SuperAdminAdmins() {
     }
   }
 
-  const handleReactivate = async (adminId) => {
-    if (!window.confirm('Reactivate this administrator account?')) return
-    try {
-      await api.post(`/api/superadmin/admins/${adminId}/reactivate`)
-      fetchAdmins(pagination.page)
-    } catch (err) {
-      alert(err.response?.data?.message || 'Failed to reactivate admin')
-    }
-  }
-
-  const handleResendInvite = async (admin) => {
-    if (!window.confirm('Resend invite/password setup link to this admin?')) return
-    try {
-      const muniId = admin.municipality?._id || admin.municipality
-      const res = await api.post(`/api/superadmin/municipalities/${muniId}/admins/${admin._id}/reset-password`)
-      alert(res.data.message)
-      fetchAdmins(pagination.page)
-    } catch (err) {
-      alert(err.response?.data?.message || 'Failed to resend invite')
-    }
-  }
-
   const handleDeactivate = async (e) => {
     e.preventDefault()
     if (!deactivateReason.trim()) {
-      setDeactivateError('Reason is required')
+      setDeactivateError('Please state statutory administrative reason for suspension')
       return
     }
     setDeactivateLoading(true)
     setDeactivateError('')
     try {
-      const muniId = deactivatingAdmin.municipality?._id || deactivatingAdmin.municipality
-      await api.delete(`/api/superadmin/municipalities/${muniId}/admins/${deactivatingAdmin._id}`, {
-        data: { reason: deactivateReason.trim() },
+      await api.post(`/api/superadmin/admins/${deactivatingAdmin._id}/deactivate`, {
+        reason: deactivateReason.trim(),
       })
       setDeactivatingAdmin(null)
       setDeactivateReason('')
       fetchAdmins(pagination.page)
     } catch (err) {
-      setDeactivateError(err.response?.data?.message || 'Failed to deactivate admin')
+      setDeactivateError(err.response?.data?.message || 'Suspension failed')
     } finally {
       setDeactivateLoading(false)
     }
   }
 
+  const handleReactivate = async (adminId) => {
+    if (!window.confirm('Restore administrative access for this user?')) return
+    try {
+      await api.post(`/api/superadmin/admins/${adminId}/reactivate`)
+      fetchAdmins(pagination.page)
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to reactivate')
+    }
+  }
+
+  const filteredAdmins = admins.filter((a) => {
+    if (!searchTerm.trim()) return true
+    const term = searchTerm.toLowerCase()
+    return (
+      a.name?.toLowerCase().includes(term) ||
+      a.email?.toLowerCase().includes(term) ||
+      a.municipality?.name?.toLowerCase().includes(term)
+    )
+  })
+
   return (
-    <SuperAdminLayout title="City Administrators">
-      {/* ── Toolbar ──────────────────────── */}
-      <div className="flex flex-wrap items-center gap-3 mb-5">
-        <select
-          id="admin-city-filter"
-          value={cityFilter}
-          onChange={(e) => setCityFilter(e.target.value)}
-          className="input-nivaran w-auto flex-1 min-w-48"
+    <SuperAdminLayout title="Municipal Administrators">
+      <div className="space-y-6">
+
+        {/* ── TOP HEADER BANNER ── */}
+        <div 
+          className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(28, 53, 87, 0.95) 0%, rgba(29, 111, 164, 0.92) 50%, rgba(184, 134, 11, 0.88) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)'
+          }}
         >
-          <option value="">All Cities</option>
-          {cities.map((c) => (
-            <option key={c._id} value={c._id}>
-              {c.name} ({c.state})
-            </option>
-          ))}
-        </select>
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-white/8 rounded-full blur-3xl pointer-events-none" />
 
-        <select
-          id="admin-status-filter"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="input-nivaran w-auto"
-        >
-          <option value="">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="pending">Pending Invite</option>
-          <option value="inactive">Deactivated</option>
-        </select>
-      </div>
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[10.5px] font-bold tracking-widest uppercase">
+                <span>👥 Municipal Authority Registry</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-display">
+                City Administrators & Officers
+              </h1>
+              <p className="text-xs sm:text-sm text-white/80 max-w-xl">
+                Accredit municipal commissioners, designate primary dispatch nodal officers, monitor executive activity, and manage statutory credentials.
+              </p>
+            </div>
 
-      {error && <div className="alert-error mb-4">{error}</div>}
-
-      {/* ── Admins Table ─────────────────── */}
-      {loading ? (
-        <div className="flex items-center justify-center h-40 text-gray-400">Loading administrators…</div>
-      ) : admins.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center text-gray-400">
-          No administrators found.
+            <div className="flex items-center gap-2">
+              <span className="px-3.5 py-1.5 rounded-2xl bg-white/15 text-white text-xs font-mono font-bold border border-white/20 backdrop-blur-md">
+                {pagination.total} Accredited Admins
+              </span>
+            </div>
+          </div>
         </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 text-gray-500 border-b border-gray-100 font-medium">
-                <tr>
-                  <th className="px-5 py-3">Administrator</th>
-                  <th className="px-5 py-3">City</th>
-                  <th className="px-5 py-3">Designation</th>
-                  <th className="px-5 py-3">Primary</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {admins.map((admin) => (
-                  <tr key={admin._id} className="hover:bg-gray-50/50">
-                    <td className="px-5 py-3.5">
-                      <div className="font-semibold text-gray-900">{admin.name}</div>
-                      <div className="text-xs text-gray-400">{admin.email} {admin.phone ? `· ${admin.phone}` : ''}</div>
-                    </td>
-                    <td className="px-5 py-3.5 font-medium text-gray-800">
-                      {admin.municipality?.name ? (
-                        <Link to={`/superadmin/municipalities/${admin.municipality._id}`} className="hover:underline text-sovereign-indigo">
-                          {admin.municipality.name}
-                        </Link>
-                      ) : (
-                        <span className="text-gray-400">Unassigned</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 text-gray-600">
-                      {admin.designation || <span className="text-gray-300 italic">None</span>}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {admin.isPrimaryAdmin ? (
-                        <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
-                          ★ Primary
+{/* ── SEARCH & FILTER CONTROLS ── */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="relative flex-1 w-full sm:max-w-sm">
+            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search by admin name, email, or city…"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#1C3557] bg-slate-50 border border-slate-200 focus:outline-none focus:bg-white focus:border-[#1C3557]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+            <select
+              value={cityFilter}
+              onChange={(e) => setCityFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] bg-slate-50 focus:outline-none"
+            >
+              <option value="">All Municipalities</option>
+              {cities.map((c) => (
+                <option key={c._id} value={c._id}>{c.name}</option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] bg-slate-50 focus:outline-none"
+            >
+              <option value="">All Statuses</option>
+              <option value="active">Active Authority</option>
+              <option value="deactivated">Suspended / Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        {error && (
+          <div className="p-4 bg-rose-50 text-rose-700 text-xs rounded-2xl font-bold border border-rose-200">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* ── ADMINS TABLE ── */}
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+          {loading ? (
+            <div className="py-20 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
+              <div className="w-6 h-6 border-2 border-[#1C3557] border-t-transparent rounded-full animate-spin" />
+              <span>Querying municipal administrators directory…</span>
+            </div>
+          ) : filteredAdmins.length === 0 ? (
+            <div className="py-20 text-center space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                <Users2 size={24} />
+              </div>
+              <p className="text-sm font-bold text-[#1C3557]">No municipal administrators found.</p>
+              <p className="text-xs text-slate-400">Invite new administrators from their city profile dossier.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3.5">Administrator</th>
+                    <th className="px-5 py-3.5">Assigned City</th>
+                    <th className="px-5 py-3.5">Authority Tier</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5">Accredited On</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                  {filteredAdmins.map((admin) => (
+                    <tr key={admin._id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <UserAvatar
+                            src={admin.profilePhoto}
+                            name={admin.name}
+                            size={36}
+                            className="flex-shrink-0 shadow-sm"
+                          />
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-[#1C3557]">{admin.name}</span>
+                              {admin.isPrimary && (
+                                <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-black uppercase bg-[#B8860B]/15 text-[#B8860B] border border-[#B8860B]/30 flex items-center gap-0.5">
+                                  <Award size={9} /> Primary
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-400 font-mono mt-0.5">{admin.email}</p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {admin.municipality ? (
+                          <Link
+                            to={`/superadmin/municipalities/${admin.municipality._id}`}
+                            className="font-bold text-[#1D6FA4] hover:underline"                          >
+                            📍 {admin.municipality.name}
+                          </Link>
+                        ) : (
+                          <span className="text-slate-400">Unassigned</span>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span className="text-xs font-semibold text-slate-700">
+                          {admin.designation || 'Municipal Administrator'}
                         </span>
-                      ) : (
-                        <span className="text-xs text-gray-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          admin.isVerified ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold ${
+                          admin.isActive !== false ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}>
-                          {admin.isVerified ? 'Active' : 'Pending'}
+                          <span className={`w-1.5 h-1.5 rounded-full ${admin.isActive !== false ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+                          {admin.isActive !== false ? 'AUTHORIZED' : 'SUSPENDED'}
                         </span>
-                        {!admin.isActive && (
-                          <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">
-                            Deactivated
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div className="flex items-center justify-end gap-2 flex-wrap">
-                        <button
-                          onClick={() => {
-                            setEditingAdmin(admin)
-                            setEditForm({
-                              name: admin.name,
-                              phone: admin.phone || '',
-                              designation: admin.designation || '',
-                            })
-                          }}
-                          className="text-xs text-gray-600 hover:underline font-medium"
-                        >
-                          Edit
-                        </button>
-                        {admin.isActive && !admin.isPrimaryAdmin && (
-                          <button
-                            onClick={() => handleMakePrimary(admin._id)}
-                            className="text-xs text-amber-600 hover:underline font-medium"
-                          >
-                            Make Primary
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleResendInvite(admin)}
-                          className="text-xs text-blue-600 hover:underline font-medium"
-                        >
-                          Resend Link
-                        </button>
-                        {admin.isActive ? (
+                      </td>
+
+                      <td className="px-5 py-4 font-mono text-xs text-slate-500">
+                        {new Date(admin.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </td>
+
+                      <td className="px-5 py-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {!admin.isPrimary && admin.isActive !== false && (
+                            <button
+                              onClick={() => handleMakePrimary(admin._id)}
+                              className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-[#B8860B] hover:text-white text-[#B8860B] text-xs font-bold transition border border-amber-200"
+                              title="Designate as Primary Officer"
+                            >
+                              Make Primary
+                            </button>
+                          )}
+
                           <button
                             onClick={() => {
-                              setDeactivatingAdmin(admin)
-                              setDeactivateReason('')
-                              setDeactivateError('')
+                              setEditingAdmin(admin)
+                              setEditForm({
+                                name: admin.name,
+                                phone: admin.phone || '',
+                                designation: admin.designation || '',
+                              })
+                              setEditError('')
                             }}
-                            className="text-xs text-red-500 hover:underline font-medium"
+                            className="p-2 rounded-xl bg-slate-100 hover:bg-[#1C3557] hover:text-white text-slate-600 transition"
+                            title="Edit Credentials"
                           >
-                            Deactivate
+                            <Edit3 size={14} />
                           </button>
-                        ) : (
-                          <button
-                            onClick={() => handleReactivate(admin._id)}
-                            className="text-xs text-green-600 hover:underline font-medium"
-                          >
-                            Reactivate
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
 
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between text-sm text-gray-500">
-              <span>
-                Showing {(pagination.page - 1) * pagination.limit + 1}–{Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => fetchAdmins(pagination.page - 1)}
-                  disabled={pagination.page === 1}
-                  className="px-3 py-1 rounded border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-                >
-                  ← Prev
-                </button>
-                <button
-                  onClick={() => fetchAdmins(pagination.page + 1)}
-                  disabled={pagination.page === pagination.totalPages}
-                  className="px-3 py-1 rounded border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-                >
-                  Next →
-                </button>
-              </div>
+                          {admin.isActive !== false ? (
+                            <button
+                              onClick={() => {
+                                setDeactivatingAdmin(admin)
+                                setDeactivateReason('')
+                                setDeactivateError('')
+                              }}
+                              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-600 transition"
+                              title="Revoke / Suspend Authority"
+                            >
+                              <UserX size={14} />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleReactivate(admin._id)}
+                              className="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-600 transition"
+                              title="Restore Authority"
+                            >
+                              <UserCheck size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
-        </div>
-      )}
 
-      {/* ── Edit Admin Modal ── */}
-      {editingAdmin && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-            <h3 className="font-display font-bold text-xl text-gray-900 mb-1">Edit Administrator</h3>
-            <p className="text-xs text-gray-400 mb-4">{editingAdmin.email}</p>
-            {editError && <div className="alert-error mb-3 text-sm">{editError}</div>}
-            <form onSubmit={handleEditSubmit} className="space-y-4">
-              <div>
-                <label className="label-nivaran text-xs" htmlFor="ea-name-all">Full Name *</label>
-                <input id="ea-name-all" required className="input-nivaran" value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
-              </div>
-              <div>
-                <label className="label-nivaran text-xs" htmlFor="ea-phone-all">Phone</label>
-                <input id="ea-phone-all" className="input-nivaran" value={editForm.phone}
-                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} placeholder="+919876543210" />
-              </div>
-              <div>
-                <label className="label-nivaran text-xs" htmlFor="ea-desig-all">Designation</label>
-                <input id="ea-desig-all" className="input-nivaran" value={editForm.designation}
-                  onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })} />
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setEditingAdmin(null)} className="btn-secondary flex-1 py-2">Cancel</button>
-                <button type="submit" disabled={editLoading} className="btn-primary flex-1 py-2">
-                  {editLoading ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
+          <div className="p-4 border-t border-slate-100">
+            <PaginationControls
+              pagination={pagination}
+              onPageChange={(p) => fetchAdmins(p)}
+            />
           </div>
         </div>
-      )}
 
-      {/* ── Deactivate Admin Confirm Modal (Required Reason) ── */}
-      {deactivatingAdmin && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-            <div className="text-3xl text-center mb-2">⚠️</div>
-            <h3 className="font-display font-bold text-lg text-gray-900 text-center mb-1">Deactivate Administrator?</h3>
-            <p className="text-xs text-gray-500 text-center mb-4">
-              All active sessions for <strong>{deactivatingAdmin.email}</strong> will be revoked immediately.
-            </p>
-            {deactivateError && <div className="alert-error mb-3 text-sm">{deactivateError}</div>}
-            <form onSubmit={handleDeactivate} className="space-y-4">
-              <div>
-                <label className="label-nivaran text-xs" htmlFor="da-reason-all">Reason for deactivation *</label>
-                <textarea
-                  id="da-reason-all"
-                  required
-                  rows={3}
-                  className="input-nivaran text-sm"
-                  placeholder="e.g. Resigned / Transferred"
-                  value={deactivateReason}
-                  onChange={(e) => setDeactivateReason(e.target.value)}
-                />
-              </div>
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setDeactivatingAdmin(null)} className="btn-secondary flex-1 py-2">Cancel</button>
-                <button type="submit" disabled={deactivateLoading} className="btn-danger flex-1 py-2">
-                  {deactivateLoading ? 'Deactivating…' : 'Confirm Deactivation'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        {/* ── MODAL: EDIT ADMIN ── */}
+        <AnimatePresence>
+          {editingAdmin && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+                onClick={() => setEditingAdmin(null)}
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-10"
+              >
+                <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-display font-black text-base text-[#1C3557]">
+                      Edit Admin Credentials
+                    </h3>
+                    <p className="text-[11px] text-slate-400">{editingAdmin.email}</p>
+                  </div>
+                  <button onClick={() => setEditingAdmin(null)} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100">
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {editError && (
+                  <div className="mx-6 mt-4 p-3 bg-rose-50 text-rose-700 text-xs rounded-xl font-bold border border-rose-200">
+                    ⚠️ {editError}
+                  </div>
+                )}
+
+                <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+                  <div>
+                    <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                      Full Legal Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.name}
+                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                      Official Designation / Title
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.designation}
+                      onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
+                      placeholder="e.g. Joint Municipal Commissioner"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                      Contact Phone
+                    </label>
+                    <input
+                      type="tel"
+                      value={editForm.phone}
+                      onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                      placeholder="+91 98765 43210"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setEditingAdmin(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={editLoading}
+                      className="px-5 py-2 rounded-xl bg-[#1C3557] hover:bg-[#2D5078] text-white text-xs font-bold transition shadow-sm"
+                    >
+                      {editLoading ? 'Saving…' : 'Update Credentials'}
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* ── MODAL: SUSPEND ADMIN ── */}
+        <AnimatePresence>
+          {deactivatingAdmin && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+                onClick={() => setDeactivatingAdmin(null)}
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="relative w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 z-10 space-y-4"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <UserX size={22} />
+                </div>
+
+                <div>
+                  <h3 className="font-display font-black text-base text-[#1C3557]">
+                    Suspend Administrator Access
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Suspending <strong className="text-[#1C3557]">{deactivatingAdmin.name}</strong> will revoke access to the Municipal Admin Console for {deactivatingAdmin.municipality?.name}.
+                  </p>
+                </div>
+
+                {deactivateError && (
+                  <div className="p-3 bg-rose-50 text-rose-700 text-xs rounded-xl font-bold border border-rose-200">
+                    ⚠️ {deactivateError}
+                  </div>
+                )}
+
+                <form onSubmit={handleDeactivate} className="space-y-4">
+                  <div>
+                    <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                      Statutory Suspension Reason *
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={deactivateReason}
+                      onChange={(e) => setDeactivateReason(e.target.value)}
+                      placeholder="e.g. Officer transferred to State Vigilance Wing. Access revoked per department order #492."
+                      className="w-full p-3 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setDeactivatingAdmin(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={deactivateLoading}
+                      className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-sm"
+                    >
+                      {deactivateLoading ? 'Suspending…' : 'Confirm Suspension'}
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+      </div>
     </SuperAdminLayout>
   )
 }
-
-export default SuperAdminAdmins

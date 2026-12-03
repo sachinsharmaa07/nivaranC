@@ -4,6 +4,8 @@ import Report from '../models/Report.js'
 import AuditLog from '../models/AuditLog.js'
 import { scopeFilter, findInScope } from '../utils/scope.js'
 import { SECTORS, isValidSector } from '../constants/sectors.js'
+import { validateText } from '../utils/sanitizeText.js'
+import { sendControllerError } from '../utils/redact.js'
 
 const VALID_AGENCY_TYPES = ['municipal', 'state_dept', 'utility', 'police', 'other']
 const AGENCY_CODE_REGEX = /^[A-Z0-9-]+$/
@@ -102,13 +104,14 @@ export const listAdminDepartments = async (req, res) => {
       { $group: { _id: '$department', count: { $sum: 1 } } },
     ])
 
-    // Open report count per department (status != resolved)
+    // Open report count per department (status != resolved, exclude flagged/rejected)
     const openReportCounts = await Report.aggregate([
       {
         $match: {
           municipality: filter.municipality,
           department: { $in: deptIds },
           status: { $ne: 'resolved' },
+          'moderation.state': { $nin: ['flagged', 'rejected'] },
         },
       },
       { $group: { _id: '$department', count: { $sum: 1 } } },
@@ -154,8 +157,7 @@ export const listAdminDepartments = async (req, res) => {
       total,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error listing departments' })
+    return sendControllerError(res, error, 'Server error listing departments', 'listAdminDepartments error:')
   }
 }
 
@@ -187,6 +189,7 @@ export const getAdminDepartmentById = async (req, res) => {
         municipality: filter.municipality,
         department: dept._id,
         status: { $ne: 'resolved' },
+        'moderation.state': { $nin: ['flagged', 'rejected'] },
       }),
     ])
 
@@ -219,8 +222,7 @@ export const getAdminDepartmentById = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching department' })
+    return sendControllerError(res, error, 'Server error fetching department', 'getAdminDepartmentById error:')
   }
 }
 
@@ -234,7 +236,12 @@ export const createAdminDepartment = async (req, res) => {
     const { name, sector, agencyType, agencyCode, contact, notes, description } = req.body
 
     // 1. Validation
-    if (!name || typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) {
+    const { value: cleanName, error: nameErr } = validateText(name, 'name', {
+      required: true,
+      minLength: 2,
+      label: 'Department name',
+    })
+    if (nameErr) {
       return res.status(400).json({ message: 'Department name is required and must be between 2 and 80 characters' })
     }
 
@@ -249,8 +256,8 @@ export const createAdminDepartment = async (req, res) => {
     }
 
     let cleanAgencyCode = null
-    if (agencyCode !== undefined && agencyCode !== null && agencyCode.trim() !== '') {
-      cleanAgencyCode = agencyCode.trim().toUpperCase()
+    if (agencyCode !== undefined && agencyCode !== null && String(agencyCode).trim() !== '') {
+      cleanAgencyCode = String(agencyCode).trim().toUpperCase()
       if (cleanAgencyCode.length > 40 || !AGENCY_CODE_REGEX.test(cleanAgencyCode)) {
         return res.status(400).json({
           message: 'agencyCode may only contain uppercase letters, numbers, and hyphens (max 40 chars)',
@@ -258,14 +265,19 @@ export const createAdminDepartment = async (req, res) => {
       }
     }
 
-    if (notes !== undefined && notes !== null && typeof notes === 'string' && notes.length > 500) {
+    const { value: cleanNotes, error: notesErr } = validateText(notes, 'notes', { maxLength: 500, label: 'notes' })
+    if (notesErr) {
       return res.status(400).json({ message: 'notes cannot exceed 500 characters' })
+    }
+    const { value: cleanDesc, error: descErr } = validateText(description, 'description', { label: 'description' })
+    if (descErr) {
+      return res.status(400).json({ message: descErr })
     }
 
     // 2. Uniqueness checks in the same city
     const existingName = await Department.findOne({
       municipality: filter.municipality,
-      name: { $regex: new RegExp(`^${name.trim()}$`, 'i') },
+      name: { $regex: new RegExp(`^${cleanName}$`, 'i') },
     })
     if (existingName) {
       return res.status(409).json({ message: 'A department with this name already exists in this municipality' })
@@ -283,11 +295,11 @@ export const createAdminDepartment = async (req, res) => {
 
     // 3. Derived fields
     const isExternal = agencyType !== 'municipal'
-    const key = await generateUniqueKey(name.trim(), filter.municipality)
+    const key = await generateUniqueKey(cleanName, filter.municipality)
 
     // 4. Create document
     const deptData = {
-      name: name.trim(),
+      name: cleanName,
       key,
       municipality: filter.municipality,
       sector,
@@ -297,8 +309,8 @@ export const createAdminDepartment = async (req, res) => {
       isPrimary: false,
       isActive: true,
       verified: false,
-      notes: notes ? notes.trim() : '',
-      description: description ? description.trim() : '',
+      notes: cleanNotes,
+      description: cleanDesc,
       contact: contact || {},
     }
 
@@ -329,8 +341,7 @@ export const createAdminDepartment = async (req, res) => {
     if (error.name === 'ValidationError') {
       return res.status(400).json({ message: error.message })
     }
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error creating department' })
+    return sendControllerError(res, error, 'Server error creating department', 'createAdminDepartment error:')
   }
 }
 
@@ -351,10 +362,14 @@ export const updateAdminDepartment = async (req, res) => {
 
     // Name update
     if (name !== undefined) {
-      if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) {
+      const { value: trimmedName, error: nameErr } = validateText(name, 'name', {
+        required: true,
+        minLength: 2,
+        label: 'Department name',
+      })
+      if (nameErr) {
         return res.status(400).json({ message: 'Department name must be between 2 and 80 characters' })
       }
-      const trimmedName = name.trim()
       const duplicate = await Department.findOne({
         _id: { $ne: department._id },
         municipality: filter.municipality,
@@ -369,16 +384,19 @@ export const updateAdminDepartment = async (req, res) => {
 
     // Notes update
     if (notes !== undefined) {
-      if (notes !== null && typeof notes === 'string' && notes.length > 500) {
+      const { value: cleanNotes, error: notesErr } = validateText(notes, 'notes', { maxLength: 500, label: 'notes' })
+      if (notesErr) {
         return res.status(400).json({ message: 'notes cannot exceed 500 characters' })
       }
-      changes.notes = { from: department.notes, to: notes ? notes.trim() : '' }
-      department.notes = notes ? notes.trim() : ''
+      changes.notes = { from: department.notes, to: cleanNotes }
+      department.notes = cleanNotes
     }
 
     // Description update
     if (description !== undefined) {
-      department.description = description ? description.trim() : ''
+      const { value: cleanDesc, error: descErr } = validateText(description, 'description', { label: 'description' })
+      if (descErr) return res.status(400).json({ message: descErr })
+      department.description = cleanDesc
     }
 
     // Contact update
@@ -485,8 +503,7 @@ export const updateAdminDepartment = async (req, res) => {
     if (error.name === 'ValidationError') {
       return res.status(400).json({ message: error.message })
     }
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error updating department' })
+    return sendControllerError(res, error, 'Server error updating department', 'updateAdminDepartment error:')
   }
 }
 
@@ -562,8 +579,7 @@ export const setPrimaryDepartment = async (req, res) => {
       previousPrimary: previousPrimary ? previousPrimary._id : null,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error setting primary department' })
+    return sendControllerError(res, error, 'Server error setting primary department', 'setPrimaryDepartment error:')
   }
 }
 
@@ -634,8 +650,7 @@ export const deactivateDepartment = async (req, res) => {
       department,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error deactivating department' })
+    return sendControllerError(res, error, 'Server error deactivating department', 'deactivateDepartment error:')
   }
 }
 
@@ -676,8 +691,7 @@ export const activateDepartment = async (req, res) => {
       department,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error activating department' })
+    return sendControllerError(res, error, 'Server error activating department', 'activateDepartment error:')
   }
 }
 
@@ -725,7 +739,6 @@ export const verifyDepartment = async (req, res) => {
       department,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error verifying department' })
+    return sendControllerError(res, error, 'Server error verifying department', 'verifyDepartment error:')
   }
 }

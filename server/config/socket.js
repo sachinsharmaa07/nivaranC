@@ -65,6 +65,12 @@ export const initSocket = (httpServer) => {
       console.log(`[Socket.io] Admin ${_id} joined room: ${muniAdminRoom}`)
     }
 
+    // If superadmin, join dedicated superadmins room
+    if (role === 'superadmin') {
+      socket.join('superadmins')
+      console.log(`[Socket.io] Superadmin ${_id} joined room: superadmins`)
+    }
+
     socket.on('disconnect', (reason) => {
       console.log(`[Socket.io] Client disconnected: ${socket.id} (${reason})`)
     })
@@ -78,4 +84,17 @@ export const getIO = () => {
     throw new Error('Socket.io has not been initialized!')
   }
   return io
+}
+
+/**
+ * Phase 8c: Forcibly disconnect any active Socket.io sessions for a user
+ * (called on explicit logout and account deletion).
+ */
+export const disconnectUserSockets = (userId) => {
+  if (!io || !userId) return
+  try {
+    io.in(`user:${userId.toString()}`).disconnectSockets(true)
+  } catch (err) {
+    console.warn('[Socket.io] Could not disconnect user sockets:', err.message)
+  }
 }

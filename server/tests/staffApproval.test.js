@@ -15,7 +15,7 @@
 
 // ── IMPORTANT: testDb must be imported FIRST so it overrides process.env.MONGO_URI
 // before any other module that touches mongoose is imported.
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent, testConsentRegisterFields } from './helpers/testDb.js'
 
 import http from 'http'
 import express from 'express'
@@ -23,6 +23,8 @@ import cors from 'cors'
 import dotenv from 'dotenv'
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
+import sharp from 'sharp'
+import { setPhotoStorageAdapter } from '../services/photoStorage.js'
 
 // Load .env so JWT_SECRET and other vars are available (MONGO_URI already overridden by testDb)
 dotenv.config()
@@ -71,6 +73,23 @@ const request = async (method, path, token, body = null) => {
   const opts = { method, headers }
   if (body) opts.body = JSON.stringify(body)
   const res = await fetch(`http://127.0.0.1:${PORT}${path}`, opts)
+  let data
+  try { data = await res.json() } catch { data = {} }
+  return { status: res.status, data }
+}
+
+// Staff registration requires a profile photo, so it is sent as multipart with a generated JPEG.
+let testPhotoJpeg = null
+const registerStaff = async (fields) => {
+  if (!testPhotoJpeg) {
+    testPhotoJpeg = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: { r: 200, g: 120, b: 40 } },
+    }).jpeg().toBuffer()
+  }
+  const form = new FormData()
+  for (const [k, v] of Object.entries(fields)) form.append(k, String(v))
+  form.append('photo', new Blob([testPhotoJpeg], { type: 'image/jpeg' }), 'photo.jpg')
+  const res = await fetch(`http://127.0.0.1:${PORT}/api/auth/register`, { method: 'POST', body: form })
   let data
   try { data = await res.json() } catch { data = {} }
   return { status: res.status, data }
@@ -151,6 +170,12 @@ const run = async () => {
   // Connect to the TEST database (guard aborts if MONGO_URI_TEST is invalid)
   await connectTestDB()
 
+  // In-memory photo storage so tests never call ImageKit
+  setPhotoStorageAdapter({
+    async uploadPhoto() { return { url: 'https://example.com/test-photo.jpg', publicId: null, provider: 'fake' } },
+    async deletePhoto() { return { deleted: true } },
+  })
+
   await cleanSlate()
 
   // Start server first before making any requests
@@ -191,7 +216,7 @@ const run = async () => {
   await User.findOneAndUpdate(
     { email: ADMIN_EMAIL },
     {
-      $set: {
+      $set: withConsent({
         name: 'Test City Admin',
         email: ADMIN_EMAIL,
         passwordHash: adminHash,
@@ -200,7 +225,7 @@ const run = async () => {
         isVerified: true,
         isActive: true,
         tokenVersion: 0,
-      },
+      }),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   )
@@ -216,7 +241,7 @@ const run = async () => {
   await User.findOneAndUpdate(
     { email: CITIZEN_EMAIL },
     {
-      $set: {
+      $set: withConsent({
         name: 'Test Citizen',
         email: CITIZEN_EMAIL,
         passwordHash: citizenHash,
@@ -224,7 +249,7 @@ const run = async () => {
         municipality: testMuniId,
         isVerified: true,
         isActive: true,
-      },
+      }),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   )
@@ -245,7 +270,7 @@ const run = async () => {
 
     // ── 2. Staff registration sets pending ────────────────────────────────
     await test('2. Staff registration sets applicationStatus to pending', async () => {
-      const { status, data } = await request('POST', '/api/auth/register', null, {
+      const { status, data } = await registerStaff({
         name: 'Test Staff',
         email: STAFF_EMAIL,
         password: STAFF_PASS,
@@ -254,6 +279,7 @@ const run = async () => {
         department: testDeptId.toString(),
         employeeId: `EMP-TEST-${TEST_TIMESTAMP}`,
         designation: 'Field Officer',
+        ...testConsentRegisterFields(),
       })
       assert(status === 201, `Expected 201, got ${status}: ${JSON.stringify(data)}`)
       assert(data.role === 'staff', 'Expected role=staff in response')
@@ -268,7 +294,7 @@ const run = async () => {
 
     // ── 3. Duplicate employeeId returns 409 ───────────────────────────────
     await test('3. Duplicate employeeId returns 409', async () => {
-      const { status } = await request('POST', '/api/auth/register', null, {
+      const { status } = await registerStaff({
         name: 'Another Staff',
         email: `another.staff.${Date.now()}@nivaran.gov`,
         password: 'Another@123',
@@ -277,6 +303,7 @@ const run = async () => {
         department: testDeptId.toString(),
         employeeId: `EMP-TEST-${TEST_TIMESTAMP}`,
         designation: 'Officer',
+        ...testConsentRegisterFields(),
       })
       assert(status === 409, `Expected 409 for duplicate employeeId, got ${status}`)
     })
@@ -564,6 +591,7 @@ const run = async () => {
         password: 'Citizen@123',
         role: 'citizen',
         municipality: testMuniId.toString(),
+        ...testConsentRegisterFields(),
       })
       assert(status === 201, `Expected 201, got ${status}`)
       assert(data.role === 'citizen', 'Expected role=citizen')
@@ -577,6 +605,7 @@ const run = async () => {
         password: 'Invalid@123',
         role: 'admin',
         municipality: testMuniId.toString(),
+        ...testConsentRegisterFields(),
       })
       assert(status === 400, `Expected 400 for invalid role, got ${status}`)
     })
@@ -587,7 +616,7 @@ const run = async () => {
       const otherDept = await Department.findOne({ municipality: otherMuni?._id })
 
       if (otherDept) {
-        const { status } = await request('POST', '/api/auth/register', null, {
+        const { status } = await registerStaff({
           name: 'Invalid Dept Staff',
           email: `invalid.dept.${Date.now()}@nivaran.gov`,
           password: 'Invalid@123',
@@ -596,6 +625,7 @@ const run = async () => {
           department: otherDept._id.toString(),
           employeeId: 'EMP-INVALID-001',
           designation: 'Officer',
+          ...testConsentRegisterFields(),
         })
         assert(status === 400, `Expected 400 for mismatched department, got ${status}`)
       }

@@ -1,1444 +1,2036 @@
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState, useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion'
+import confetti from 'canvas-confetti'
+import { Circle, CircleMarker, MapContainer, Polygon, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import {
+  ShieldCheck,
+  Sparkles,
+  MapPin,
+  ArrowRight,
+  Radio,
+  Activity,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  Building2,
+  Eye,
+  Layers,
+  ChevronRight,
+  ChevronLeft,
+  Cpu,
+  SlidersHorizontal,
+  Compass,
+  Users2,
+  BookOpen,
+  Truck,
+  FileCheck,
+  Scale,
+  Landmark,
+  Check,
+  Flame,
+  AlertCircle,
+  LogOut,
+  User,
+  Camera
+} from 'lucide-react'
+import api from '../utils/api'
+import { useAuth } from '../context/AuthContext'
+import { getRoleDashboard, getRoleDisplayName } from '../utils/roleUtils'
 
-export default function Landing() {
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('nivaran_auth_theme') || 'dark'
-  })
-
+/* ── Count Up Hook ────────────────────────────────────── */
+function useCountUp(target, duration = 2000, delay = 300) {
+  const [count, setCount] = useState(0)
+  const [started, setStarted] = useState(false)
   useEffect(() => {
-    localStorage.setItem('nivaran_auth_theme', theme)
-  }, [theme])
+    const t = setTimeout(() => setStarted(true), delay)
+    return () => clearTimeout(t)
+  }, [delay])
+  useEffect(() => {
+    if (!started) return
+    let start = null
+    const step = (timestamp) => {
+      if (!start) start = timestamp
+      const progress = Math.min((timestamp - start) / duration, 1)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setCount(Math.floor(eased * target))
+      if (progress < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }, [started, target, duration])
+  return count
+}
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+/* ── Interactive 3D Tilt Glass Card ───────────────────── */
+function TiltGlassCard({ children, className = '', glowColor = 'rgba(230, 81, 0, 0.2)', lightTheme = false }) {
+  const cardRef = useRef(null)
+  const [rotateX, setRotateX] = useState(0)
+  const [rotateY, setRotateY] = useState(0)
+  const [glare, setGlare] = useState({ x: 50, y: 50, opacity: 0 })
+
+  const handleMouseMove = (e) => {
+    if (!cardRef.current) return
+    const rect = cardRef.current.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const centerX = rect.width / 2
+    const centerY = rect.height / 2
+    const rotX = ((y - centerY) / centerY) * -6
+    const rotY = ((x - centerX) / centerX) * 6
+    setRotateX(rotX)
+    setRotateY(rotY)
+    setGlare({
+      x: (x / rect.width) * 100,
+      y: (y / rect.height) * 100,
+      opacity: lightTheme ? 0.22 : 0.35,
+    })
   }
 
-  const isDark = theme === 'dark'
+  const handleMouseLeave = () => {
+    setRotateX(0)
+    setRotateY(0)
+    setGlare((prev) => ({ ...prev, opacity: 0 }))
+  }
 
-  // Interactive Live Feed Simulator
-  const [activeTab, setActiveTab] = useState('all')
-  const [ticketSearch, setTicketSearch] = useState('')
-  const [activeIncident, setActiveIncident] = useState(0)
+  return (
+    <div style={{ perspective: '1000px' }} className="relative transition-transform duration-200">
+      <div
+        ref={cardRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{
+          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+          transition: 'transform 0.15s ease-out, box-shadow 0.25s ease-out',
+        }}
+        className={`relative overflow-hidden rounded-3xl transition-all duration-300 ${lightTheme
+          ? 'landing-light-surface hover:border-orange-500/50 hover:shadow-[0_25px_50px_-10px_rgba(230,81,0,0.18)]'
+          : 'glass-surface specular-rim hover:border-orange-500/40 hover:shadow-[0_25px_60px_rgba(0,0,0,0.7),0_0_30px_rgba(230,81,0,0.15)]'
+          } ${className}`}
+      >
+        <div
+          className="pointer-events-none absolute inset-0 transition-opacity duration-300 mix-blend-overlay"
+          style={{
+            background: `radial-gradient(circle 320px at ${glare.x}% ${glare.y}%, rgba(255,255,255,${lightTheme ? '0.6' : '0.4'}), transparent 75%)`,
+            opacity: glare.opacity,
+          }}
+        />
+        <div className={`pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent ${lightTheme ? 'via-orange-300/60' : 'via-amber-200/50'} to-transparent`} />
+        <div
+          className="pointer-events-none absolute -inset-1 opacity-35 blur-2xl"
+          style={{ background: `radial-gradient(circle at 50% 0%, ${glowColor}, transparent 70%)` }}
+        />
+        <div className="relative z-10">{children}</div>
+      </div>
+    </div>
+  )
+}
 
-  // Real-time counter animation
-  const [activeCitizens, setActiveCitizens] = useState(84290)
+/* ── Interactive Before / After Resolution Evidence Carousel ──── */
+const DEFAULT_SHOWCASE_ITEM = {
+  id: 'default-demo',
+  ticketId: 'CIV-JAL-0014',
+  title: 'Pothole & Surface Resurfacing',
+  cityName: 'Municipal Corporation',
+  wardDisplay: 'City Center',
+  deptName: 'Roads & Infrastructure',
+  beforePhoto: '/pothole_before.jpg',
+  afterPhoto: '/pothole_after.jpg',
+  beforeLabel: 'Reported Issue · City Center',
+  afterLabel: 'Resolved & Audited · 36h SLA',
+  resolutionNote: 'Geo-tagged photographic evidence certified by Municipal Assistant Engineer.',
+}
+
+function BeforeAfterSlider() {
+  const [items, setItems] = useState([DEFAULT_SHOWCASE_ITEM])
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [sliderPos, setSliderPos] = useState(50)
+  const [isPaused, setIsPaused] = useState(false)
+  const containerRef = useRef(null)
+  const isDragging = useRef(false)
+
+  // Fetch real resolved reports from the public showcase endpoint
   useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveCitizens((prev) => prev + Math.floor(Math.random() * 3))
-    }, 4000)
-    return () => clearInterval(interval)
+    let isMounted = true
+    const fetchRealShowcase = async () => {
+      try {
+        const res = await api.get('/api/public/resolved-showcase?limit=5')
+        if (isMounted && res.data?.reports && res.data.reports.length > 0) {
+          // Always keep the original / default image at position 0, followed by real reports
+          setItems([DEFAULT_SHOWCASE_ITEM, ...res.data.reports])
+        }
+      } catch (err) {
+        console.warn('Using default showcase items:', err.message)
+      }
+    }
+    fetchRealShowcase()
+    return () => { isMounted = false }
   }, [])
 
-  // Ward Radar HUD Ward selector
-  const [selectedWard, setSelectedWard] = useState('Central Zone (Ward 14)')
-  const wards = [
-    { name: 'Central Zone (Ward 14)', active: 14, latency: '1.2m', status: 'Optimal', crews: 5 },
-    { name: 'North Metro (Ward 22)', active: 28, latency: '2.4m', status: 'High Traffic', crews: 8 },
-    { name: 'South Ring (Ward 07)', active: 9, latency: '0.8m', status: 'Fast Response', crews: 4 },
-  ]
-
-  // Interactive Sandbox Simulator State
-  const [simCategory, setSimCategory] = useState('pothole')
-  const [simState, setSimState] = useState('idle') // 'idle', 'generating', 'generated'
-  const [simVotes, setSimVotes] = useState(24)
-  const [simUpvoted, setSimUpvoted] = useState(false)
-
-  const handleSimulate = () => {
-    setSimState('generating')
-    setTimeout(() => {
-      setSimState('generated')
-    }, 900)
-  }
-
-  const handleSimVote = () => {
-    if (!simUpvoted) {
-      setSimVotes((v) => v + 1)
-      setSimUpvoted(true)
-    } else {
-      setSimVotes((v) => v - 1)
-      setSimUpvoted(false)
-    }
-  }
-
-  // Audio simulation state
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false)
-  const [audioProgress, setAudioProgress] = useState(0)
-
+  // Auto-advancing carousel interval (6 seconds, pauses on hover / drag)
   useEffect(() => {
-    let timer
-    if (isPlayingAudio) {
-      timer = setInterval(() => {
-        setAudioProgress((prev) => {
-          if (prev >= 100) {
-            setIsPlayingAudio(false)
-            return 0
-          }
-          return prev + 5
-        })
-      }, 200)
-    } else {
-      clearInterval(timer)
-    }
+    if (items.length <= 1 || isPaused) return
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % items.length)
+      setSliderPos(50) // Reset partition line for fresh view
+    }, 6000)
     return () => clearInterval(timer)
-  }, [isPlayingAudio])
+  }, [items.length, isPaused])
 
-  // Live Incident Feed
-  const liveIncidents = [
-    {
-      id: 'NIV-9824',
-      category: 'Pothole & Surface Breakdown',
-      icon: '🛣️',
-      location: 'Ring Road, Sector 18 Outer Crossing',
-      zone: 'Zone 03 • Central',
-      reportedTime: '4 mins ago',
-      slaRemaining: '43h 56m',
-      status: 'Crew En Route',
-      statusColor: 'emerald',
-      upvotes: 42,
-      progress: 65,
-      dept: 'Roads & Surface Works (B&R)',
-      officer: 'Er. Sandeep Rawat (JE)',
-    },
-    {
-      id: 'NIV-9821',
-      category: 'Pipeline Burst & Sewage Backflow',
-      icon: '💧',
-      location: 'Gandhi Chowk, Near Post Office Market',
-      zone: 'Zone 01 • North',
-      reportedTime: '18 mins ago',
-      slaRemaining: '23h 42m',
-      status: 'Excavation Active',
-      statusColor: 'sky',
-      upvotes: 89,
-      progress: 80,
-      dept: 'Water Supply & Sewerage Board',
-      officer: 'Er. Meenakshi Sundaram (AE)',
-    },
-    {
-      id: 'NIV-9818',
-      category: 'High-Tension Sparking Transformer',
-      icon: '⚡',
-      location: 'Adarsh Nagar Lane 4, Behind School',
-      zone: 'Zone 02 • South',
-      reportedTime: '32 mins ago',
-      slaRemaining: '03h 28m',
-      status: 'Power Isolated',
-      statusColor: 'amber',
-      upvotes: 114,
-      progress: 90,
-      dept: 'State Power Distribution Grid',
-      officer: 'Er. Rajesh K. Varma (SDO)',
-    },
-    {
-      id: 'NIV-9812',
-      category: 'Overflowing Community Garbage Dump',
-      icon: '🗑️',
-      location: 'Railway Colony Road, Gate 3',
-      zone: 'Zone 04 • West',
-      reportedTime: '1 hr ago',
-      slaRemaining: '11h 00m',
-      status: 'Compactor Deployed',
-      statusColor: 'emerald',
-      upvotes: 31,
-      progress: 75,
-      dept: 'Municipal Solid Waste & Sanitation',
-      officer: 'Inspector Harish Chandra',
-    },
-  ]
+  const currentItem = items[currentIndex] || DEFAULT_SHOWCASE_ITEM
 
-  // Filtered incidents
-  const filteredIncidents = liveIncidents.filter((inc) => {
-    if (activeTab === 'pothole' && !inc.category.includes('Surface')) return false
-    if (activeTab === 'water' && !inc.category.includes('Pipeline')) return false
-    if (activeTab === 'electricity' && !inc.category.includes('Transformer')) return false
-    if (activeTab === 'sanitation' && !inc.category.includes('Garbage')) return false
-    if (ticketSearch) {
-      const q = ticketSearch.toLowerCase()
-      return (
-        inc.id.toLowerCase().includes(q) ||
-        inc.location.toLowerCase().includes(q) ||
-        inc.category.toLowerCase().includes(q)
-      )
-    }
-    return true
-  })
+  const handlePrev = (e) => {
+    e.stopPropagation()
+    setCurrentIndex((prev) => (prev === 0 ? items.length - 1 : prev - 1))
+    setSliderPos(50)
+  }
 
-  // Compare slider for audit photo
-  const [sliderPos, setSliderPos] = useState(50)
+  const handleNext = (e) => {
+    e.stopPropagation()
+    setCurrentIndex((prev) => (prev + 1) % items.length)
+    setSliderPos(50)
+  }
+
+  const handleMove = (clientX) => {
+    if (!containerRef.current) return
+    const rect = containerRef.current.getBoundingClientRect()
+    const rawX = clientX - rect.left
+    const percentage = Math.max(0, Math.min(100, (rawX / rect.width) * 100))
+    setSliderPos(percentage)
+  }
+
+  const handlePointerDown = (e) => {
+    isDragging.current = true
+    handleMove(e.clientX)
+  }
+
+  const triggerCelebration = () => {
+    confetti({
+      particleCount: 90,
+      spread: 75,
+      origin: { y: 0.65 },
+      colors: ['#E65100', '#00875A', '#FFB300', '#0B2545', '#FFFFFF'],
+    })
+  }
 
   return (
     <div
-      className={`min-h-screen transition-colors duration-300 font-body relative overflow-x-hidden ${isDark
-          ? 'bg-[#050811] text-slate-100 selection:bg-orange-600 selection:text-white'
-          : 'bg-[#F8F9FA] text-slate-900 selection:bg-orange-500 selection:text-white'
-        }`}
+      className="space-y-4"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
     >
-      {/* ── Background Glow & Grid Canvas ─────────────────────────── */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div
-          className={`absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[640px] rounded-full blur-3xl opacity-20 ${isDark ? 'bg-gradient-to-b from-orange-600 via-amber-500 to-transparent' : 'bg-gradient-to-b from-orange-400/40 via-amber-200/30 to-transparent'
-            }`}
-        />
-        <div
-          className="absolute inset-0 opacity-[0.03] dark:opacity-[0.04]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
-          }}
-        />
-      </div>
-
-      {/* ── Official Sovereign Top Ribbon ─────────────────────────── */}
+      {/* ── Carousel Card Frame ── */}
       <div
-        className={`w-full py-1.5 px-4 sm:px-8 border-b text-[11px] font-mono transition-colors relative z-50 flex items-center justify-between ${isDark
-            ? 'bg-[#080D18]/90 border-slate-800/80 text-slate-400'
-            : 'bg-[#0F172A] border-slate-900 text-slate-300 shadow-xs'
-          }`}
+        ref={containerRef}
+        onMouseDown={currentItem.beforePhoto && currentItem.afterPhoto ? handlePointerDown : undefined}
+        onMouseUp={() => (isDragging.current = false)}
+        onMouseLeave={() => (isDragging.current = false)}
+        onMouseMove={(e) => isDragging.current && currentItem.beforePhoto && currentItem.afterPhoto && handleMove(e.clientX)}
+        onTouchMove={(e) => e.touches[0] && currentItem.beforePhoto && currentItem.afterPhoto && handleMove(e.touches[0].clientX)}
+        className={`group relative h-[420px] sm:h-[480px] w-full select-none overflow-hidden rounded-3xl glass-surface specular-rim ${currentItem.beforePhoto && currentItem.afterPhoto ? 'cursor-ew-resize' : ''} border border-white/20 shadow-2xl`}
       >
-        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="font-bold text-white flex items-center gap-1.5">
-              <span>🏛️</span>
-              <span>भारत सरकार | Government of India</span>
-            </span>
-            <span className="opacity-30 hidden sm:inline">•</span>
-            <span className="hidden sm:inline font-sans text-slate-300">
-              National Smart Municipal Governance Framework (Right to Service Act)
-            </span>
-          </div>
+        {currentItem.beforePhoto && currentItem.afterPhoto ? (
+          <>
+            {/* Resolved / After layer (underneath base) */}
+            <img
+              key={`after-${currentItem.id}`}
+              src={currentItem.afterPhoto}
+              alt={currentItem.title ? `Resolved: ${currentItem.title}` : "Civic issue repaired and verified"}
+              className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500"
+            />
 
-          <div className="flex items-center gap-4 text-[10px]">
-            <span className="hidden md:inline font-mono text-emerald-400 font-bold flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-              7,800+ ULBs Synchronized
-            </span>
-            <span className="hidden md:inline opacity-30">•</span>
-            <span className="text-slate-300 font-semibold font-sans">
-              PRAGATI & MyGov Aligned
-            </span>
+            {/* Top-Right Badge: RESOLVED */}
+            <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 border border-emerald-400/50 bg-[#00875A]/60 text-emerald-100 shadow-xl backdrop-blur-md">
+              <CheckCircle2 className="h-4 w-4 text-emerald-300 flex-shrink-0" />
+              <span className="text-[11px] font-bold uppercase tracking-wider">
+                {currentItem.afterLabel || 'Resolved & Audited'}
+              </span>
+            </div>
+
+            {/* Reported / Before layer (clipped by sliderPos width) */}
+            <div
+              className="absolute inset-0 overflow-hidden"
+              style={{ width: `${sliderPos}%` }}
+            >
+              <img
+                key={`before-${currentItem.id}`}
+                src={currentItem.beforePhoto}
+                alt={currentItem.title ? `Reported: ${currentItem.title}` : "Citizen reported issue"}
+                className="absolute inset-0 h-full w-full max-w-none object-cover transition-opacity duration-500"
+                style={{ width: containerRef.current ? `${containerRef.current.offsetWidth}px` : '100%' }}
+              />
+
+              {/* Top-Left Badge: REPORTED ISSUE */}
+              <div className="absolute top-4 left-4 z-20 flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 border border-amber-400/50 bg-black/80 text-amber-200 shadow-xl backdrop-blur-md">
+                <AlertTriangle className="h-4 w-4 text-amber-400 flex-shrink-0" />
+                <span className="text-[11px] font-bold uppercase tracking-wider">
+                  {currentItem.beforeLabel || 'Reported Issue'}
+                </span>
+              </div>
+            </div>
+
+            {/* Partitioning Effect / Frosted Handle Bar */}
+            <div
+              className="absolute top-0 bottom-0 z-30 w-1 bg-gradient-to-b from-orange-400 via-white to-emerald-400 shadow-[0_0_20px_rgba(255,255,255,0.95)]"
+              style={{ left: `${sliderPos}%` }}
+            >
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex h-12 w-12 items-center justify-center rounded-full glass-elevated specular-rim text-white shadow-2xl group-hover:scale-110 transition-transform border border-amber-300/40">
+                <SlidersHorizontal className="h-5 w-5 text-orange-400" />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-[#0B2545] via-[#13335d] to-[#0d4a3a] flex flex-col items-center justify-center p-8 text-center">
+            <div className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-4">
+              <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+              <span>{currentItem.afterLabel || 'Resolved & Audited'}</span>
+            </div>
+            <h4 className="font-display text-2xl sm:text-3xl font-bold text-white max-w-lg">
+              {currentItem.title || currentItem.deptName || 'Civic Issue Resolved'}
+            </h4>
+            <p className="text-sm text-slate-300 mt-2 max-w-md">
+              {currentItem.beforeLabel} · Privacy-protected public ledger (citizen photos remain restricted to municipal review).
+            </p>
           </div>
+        )}
+
+        {/* Bottom Action & Certification Strip */}
+        <div className="absolute bottom-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-elevated p-3.5 sm:p-4 border border-white/15 backdrop-blur-xl">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/20 text-orange-400 border border-orange-500/30 flex-shrink-0">
+              <Radio className="h-4 w-4 animate-pulse" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-white flex items-center gap-2 truncate">
+                <span>{currentItem.cityName} • {currentItem.deptName || 'Public Works'}</span>
+                <span className="text-[9px] font-mono text-emerald-400 border border-emerald-500/40 px-1.5 py-0.2 rounded bg-emerald-500/10 flex-shrink-0">
+                  SLA VERIFIED
+                </span>
+              </p>
+              <p className="text-[10px] text-slate-300 truncate mt-0.5">
+                {currentItem.resolutionNote || 'Geo-tagged photographic evidence certified by Municipal Assistant Engineer'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              triggerCelebration()
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/40 bg-gradient-to-r from-orange-500/30 to-amber-500/20 px-3.5 py-1.5 text-xs font-bold text-orange-200 transition hover:bg-orange-500/40 hover:scale-105 active:scale-95 shadow-lg flex-shrink-0"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            <span>Celebrate Resolution</span>
+          </button>
         </div>
       </div>
 
-      {/* ── Floating Modern Glass Header ───────────────────────────── */}
-      <header className="sticky top-3 z-40 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-2">
-        <div
-          className={`w-full h-18 px-5 rounded-2xl border backdrop-blur-xl transition-all flex items-center justify-between shadow-2xl ${isDark
-              ? 'bg-[#0B111E]/80 border-slate-800/80 shadow-black/60'
-              : 'bg-white/85 border-slate-200/90 shadow-slate-200/50'
-            }`}
-        >
-          {/* Logo Brand Emblem */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-orange-600 via-amber-600 to-orange-400 p-[1px] shadow-lg shadow-orange-600/20 group-hover:scale-105 transition-transform">
-              <div className="w-full h-full bg-[#0B111E] rounded-[11px] flex items-center justify-center text-xl">
-                🏛️
-              </div>
+      {/* ── Carousel Bottom Navigation Indicators & Controls ── */}
+      {items.length > 1 && (
+        <div className="flex items-center justify-between px-2 pt-1">
+          {/* Slide Indicator Pills */}
+          <div className="flex items-center gap-2">
+            {items.map((it, idx) => (
+              <button
+                key={it.id || idx}
+                onClick={() => {
+                  setCurrentIndex(idx)
+                  setSliderPos(50)
+                }}
+                className={`transition-all duration-300 rounded-full ${idx === currentIndex
+                  ? 'w-8 h-2.5 bg-gradient-to-r from-[#E65100] to-amber-400 shadow-[0_0_12px_rgba(230,81,0,0.8)]'
+                  : 'w-2.5 h-2.5 bg-white/20 hover:bg-white/40'
+                  }`}
+                title={`Resolution proof #${idx + 1}`}
+              />
+            ))}
+          </div>
+
+          {/* Quick Counter & Manual Navigation Pills */}
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-mono text-slate-400 font-semibold">
+              <span className="text-amber-400 font-bold">{currentIndex + 1}</span> / {items.length} Proofs
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handlePrev}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition border border-white/10"
+                title="Previous"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition border border-white/10"
+                title="Next"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
             </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ── Live Status Cycling Text ───────────────────────── */
+const liveStatuses = [
+  'India Public Service Guarantee Commission Online',
+  'Real-Time Municipal Telemetry Active Across Active Cities',
+  'Citizen Grievance Resolution Under Statutory SLA',
+  'Rule-Based Duplicate Issue Grouping Active Across ULBs',
+]
+
+function CyclingStatus() {
+  const [index, setIndex] = useState(0)
+  const [fade, setFade] = useState(true)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setFade(false)
+      setTimeout(() => {
+        setIndex((i) => (i + 1) % liveStatuses.length)
+        setFade(true)
+      }, 300)
+    }, 3500)
+    return () => clearInterval(interval)
+  }, [])
+  return (
+    <span
+      className={`text-xs font-bold uppercase tracking-[.2em] text-amber-200 transition-all duration-300 ${fade ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1'
+        }`}
+    >
+      {liveStatuses[index]}
+    </span>
+  )
+}
+
+/* ── Civic Hero Metrics ─────────────────────────────── */
+function HeroStats() {
+  const [liveStats, setLiveStats] = useState({ totalReports: null, resolutionRate: null })
+
+  useEffect(() => {
+    let active = true
+    api.get('/api/public/transparency')
+      .then((res) => {
+        if (!active || !res.data) return
+        const total = res.data.summary?.totalReports ?? res.data.totalReports ?? 0
+        const resolved = res.data.summary?.resolvedReports ?? res.data.resolvedReports ?? 0
+        const rate = total > 0 ? Math.round((resolved / total) * 100) : 0
+        setLiveStats({ totalReports: total, resolutionRate: rate })
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  const totalReports = liveStats.totalReports
+  const resolutionRate = liveStats.resolutionRate
+
+  return (
+    <div className="mt-12 grid max-w-xl grid-cols-3 rounded-3xl glass-surface specular-rim p-5 shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-white/15">
+      <div className="pr-3 sm:pr-4">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+          </span>
+          <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">Live</p>
+        </div>
+        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Civic Portal</p>
+      </div>
+
+      <div className="border-l border-white/15 px-3 sm:px-5">
+        <div className="flex items-center gap-0.5">
+          <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+            {totalReports !== null ? totalReports.toLocaleString('en-IN') : '—'}
+          </p>
+        </div>
+        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Total Reports</p>
+      </div>
+
+      <div className="border-l border-white/15 pl-3 sm:pl-5">
+        <div className="flex items-center gap-0.5">
+          <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white tabular-nums">
+            {resolutionRate !== null ? `${resolutionRate}%` : '—'}
+          </p>
+        </div>
+        <div className="mt-1.5 h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-orange-500 transition-all duration-[1.2s] ease-out shadow-[0_0_10px_rgba(0,135,90,0.6)]"
+            style={{ width: `${resolutionRate ?? 0}%` }}
+          />
+        </div>
+        <p className="mt-1 text-[10px] font-bold uppercase tracking-[.18em] text-slate-300">Resolution Rate</p>
+      </div>
+    </div>
+  )
+}
+
+const signals = [
+  { label: 'Road Hazards', value: '142', color: 'bg-orange-400' },
+  { label: 'Water & Leaks', value: '68', color: 'bg-cyan-400' },
+  { label: 'Sanitation & Solid Waste', value: '91', color: 'bg-emerald-400' },
+]
+
+const steps = [
+  {
+    number: '01',
+    title: 'Spot & Geo-Tag',
+    body: 'Notice a pothole, overflow dump, or broken streetlight? Capture a geo-tagged photograph and pin the location. Location-based duplicate detection checks nearby open reports of the same category in your city.',
+    icon: <MapPin className="h-6 w-6 text-orange-400" />,
+  },
+  {
+    number: '02',
+    title: 'Municipal SLA Routing',
+    body: 'The report is automatically routed to your Urban Local Body (ULB) department with strict SLA binding clock timers (48–72 hours).',
+    icon: <Building2 className="h-6 w-6 text-amber-400" />,
+  },
+  {
+    number: '03',
+    title: 'Photo Verification & Closure',
+    body: 'Field staff upload timestamped completion evidence. If unsatisfied, citizens hold statutory rights to dispute and escalate directly to the Zonal Commissioner.',
+    icon: <CheckCircle2 className="h-6 w-6 text-emerald-400" />,
+  },
+]
+
+const DEFAULT_LIVE_REPORTS = [
+  {
+    id: 'CIV-JAL-DUP-1',
+    title: 'Pothole breakdown',
+    location: 'Jalandhar Municipal Corp',
+    status: 'Reported',
+    rawStatus: 'reported',
+    tone: 'orange',
+    time: 'Just now',
+    ulb: 'Roads Dept',
+  },
+  {
+    id: 'CIV-LUD-DUP-2',
+    title: 'Commercial sanitation overflow',
+    location: 'Ludhiana Municipal Corp',
+    status: 'Crew Assigned',
+    rawStatus: 'in_progress',
+    tone: 'orange',
+    time: '14 mins ago',
+    ulb: 'Sanitation Dept',
+  },
+  {
+    id: 'CIV-2026-20226',
+    title: 'Illegal dumping',
+    location: 'Jalandhar Municipal Corp',
+    status: 'Verified Resolved',
+    rawStatus: 'resolved',
+    tone: 'green',
+    time: '38 mins ago',
+    ulb: 'Sanitation Dept',
+  },
+]
+
+function formatRelativeTime(dateString) {
+  if (!dateString) return 'Recent'
+  const diffMs = Date.now() - new Date(dateString).getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  if (diffMins < 1) return 'Just now'
+  if (diffMins < 60) return `${diffMins}m ago`
+  const diffHrs = Math.floor(diffMins / 60)
+  if (diffHrs < 24) return `${diffHrs}h ago`
+  return `${Math.floor(diffHrs / 24)}d ago`
+}
+
+function MapWheelHandler() {
+  const map = useMap()
+
+  useEffect(() => {
+    const container = map.getContainer()
+    if (!container) return
+
+    let isThrottled = false
+
+    const handleWheel = (e) => {
+      // Always prevent page zoom (Ctrl + wheel) or page scrolling when over the map
+      e.preventDefault()
+      e.stopPropagation()
+
+      if (isThrottled) return
+      isThrottled = true
+
+      // Detect zoom direction:
+      // Note: On pinch-to-zoom (trackpads), browsers set e.ctrlKey=true and deltaY reflects pinch direction.
+      // deltaY < 0 is zoom in (pinch out / scroll up)
+      // deltaY > 0 is zoom out (pinch in / scroll down)
+      const currentZoom = map.getZoom()
+      const minZoom = map.getMinZoom() || 3
+      const maxZoom = map.getMaxZoom() || 18
+
+      if (e.deltaY < 0) {
+        if (currentZoom < maxZoom) {
+          map.setZoom(Math.min(maxZoom, currentZoom + 1), { animate: true })
+        }
+      } else if (e.deltaY > 0) {
+        if (currentZoom > minZoom) {
+          map.setZoom(Math.max(minZoom, currentZoom - 1), { animate: true })
+        }
+      }
+
+      setTimeout(() => {
+        isThrottled = false
+      }, 100)
+    }
+
+    // Attach non-passive wheel listener directly to map container
+    container.addEventListener('wheel', handleWheel, { passive: false, capture: true })
+
+    return () => {
+      container.removeEventListener('wheel', handleWheel, { capture: true })
+    }
+  }, [map])
+
+  return null
+}
+
+function LiveTelemetryMap({ mapPins, activePoint }) {
+  // Center roughly on active cluster
+  const center = [31.15, 75.75]
+
+  return (
+    <div className="absolute inset-0 select-none" style={{ touchAction: 'none' }}>
+      <MapContainer
+        center={center}
+        zoom={9}
+        minZoom={3}
+        maxZoom={18}
+        zoomControl={false}
+        attributionControl={false}
+        scrollWheelZoom={false}
+        dragging={true}
+        touchZoom={true}
+        doubleClickZoom={true}
+        className="h-full w-full cursor-grab active:cursor-grabbing"
+      >
+        <MapWheelHandler />
+        <ZoomControl position="bottomright" />
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          className="map-dark-tiles"
+        />
+
+        {mapPins.map((pin) => {
+          const isSelected = activePoint && activePoint.id === pin.ticketId
+          return (
+            <CircleMarker
+              key={pin.id || pin.ticketId}
+              center={[pin.lat, pin.lng]}
+              radius={isSelected ? 9 : 5}
+              pathOptions={{
+                color: isSelected ? '#ffffff' : (pin.tone || '#f59e0b'),
+                fillColor: pin.tone || '#f59e0b',
+                fillOpacity: 0.9,
+                weight: isSelected ? 3 : 1.5,
+              }}
+            >
+              <Tooltip direction="top" offset={[0, -6]} opacity={0.95}>
+                <div className="text-xs font-sans">
+                  <div className="font-bold text-slate-900">{pin.ticketId}</div>
+                  <div className="text-slate-600">{pin.label} · {pin.city}</div>
+                </div>
+              </Tooltip>
+            </CircleMarker>
+          )
+        })}
+      </MapContainer>
+    </div>
+  )
+}
+
+
+const pathways = [
+  {
+    id: 'citizen',
+    number: '01',
+    roleTag: 'Citizen Experience',
+    title: 'Citizen Redressal',
+    tagline: 'Direct municipal agency with photo proof & statutory sign-off.',
+    link: '/register',
+    action: 'Enter Portal',
+    stat: '100% Geo-Verified',
+    statSub: 'Tamper-evident camera logs',
+    icon: User,
+    features: [
+      'Pinpoint GPS logging with live camera capture',
+      'Rule-Based duplicate grouping to fast-track municipal action',
+      'Statutory 48-hour citizen dispute & escalation window',
+    ],
+  },
+  {
+    id: 'ledger',
+    number: '02',
+    roleTag: 'Public Transparency',
+    title: 'Independent Ledger',
+    tagline: 'Real-time telemetry, city SLAs & unfiltered municipal audit.',
+    link: '/transparency',
+    action: 'View Ledger',
+    stat: 'Live City Telemetry',
+    statSub: 'Live telemetry & SLA timers',
+    icon: Activity,
+    features: [
+      'Unrestricted public inspection of active city SLA timers',
+      'Metropolitan GIS heatmaps of localized civic friction',
+      'Full open data transparency under Municipal SLA Framework',
+    ],
+  },
+  {
+    id: 'municipal',
+    number: '03',
+    roleTag: 'Field Operations',
+    title: 'Municipal Command',
+    tagline: 'Dispatch workflows for field teams, JEs & Commissioners.',
+    link: '/login',
+    action: 'Officer Access',
+    stat: '48h Statutory SLA',
+    statSub: 'Enforced SLA turnaround',
+    icon: Building2,
+    features: [
+      'Automated zone routing and work-order assignment',
+      'Verified before-and-after photo audit for ticket closure',
+      'Automatic escalation to commissioner upon breach warnings',
+    ],
+  },
+]
+
+const chapters = [
+  {
+    label: 'The Signal',
+    title: 'Notice the details.',
+    body: 'A cracked manhole on GT Road. A quiet streetlight near a girls’ school. The everyday hazards that shape an Indian city are often the easiest for bureaucracy to neglect.',
+    image: '/pothole_before.jpg',
+  },
+  {
+    label: 'The Response',
+    title: 'Make the invisible visible.',
+    body: 'Nivaran gives every complaint an immutable geo-coordinate, an location-deduplicated urgency score, and statutory SLA accountability—so municipal teams must act.',
+    image: '/hero_city_grid.jpg',
+  },
+  {
+    label: 'The Outcome',
+    title: 'Leave a better trace.',
+    body: 'When a repair finishes, the resolution record remains public on the ledger. Progress transforms from an empty official promise into tangible, verified neighborhood proof.',
+    image: '/pothole_after.jpg',
+  },
+]
+
+const mapIncidents = [
+  { position: [28.6358, 77.2249], label: 'Road hazard · Sector 18', tone: '#E65100' },
+  { position: [28.6129, 77.2295], label: 'Main pipe surge · Zone 4', tone: '#06b6d4' },
+  { position: [28.6042, 77.1911], label: 'Dark streetlight junction', tone: '#f59e0b' },
+  { position: [28.6517, 77.1881], label: 'Solid waste overflow alert', tone: '#00875A' },
+  { position: [28.5755, 77.2073], label: 'Storm drainage obstruction', tone: '#E65100' },
+  { position: [28.6262, 77.2089], label: 'Open electrical feeder box', tone: '#dc2626' },
+]
+
+function CivicRadarMap() {
+  return (
+    <div className="landing-map-shell absolute inset-0">
+      <MapContainer
+        center={[28.6139, 77.209]}
+        zoom={12}
+        minZoom={11}
+        maxZoom={14}
+        zoomControl={false}
+        attributionControl={false}
+        dragging={false}
+        scrollWheelZoom={false}
+        doubleClickZoom={false}
+        touchZoom={false}
+        keyboard={false}
+        className="h-full w-full"
+      >
+        <TileLayer
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          className="map-dark-tiles"
+        />
+        <Polygon
+          positions={[
+            [28.668, 77.154],
+            [28.674, 77.262],
+            [28.594, 77.274],
+            [28.558, 77.186],
+          ]}
+          pathOptions={{
+            color: '#E65100',
+            weight: 1.5,
+            opacity: 0.8,
+            fillColor: '#FF7A00',
+            fillOpacity: 0.15,
+          }}
+        />
+        <Circle
+          center={[28.6139, 77.209]}
+          radius={4400}
+          pathOptions={{
+            color: '#38bdf8',
+            weight: 1,
+            opacity: 0.45,
+            fillOpacity: 0.05,
+            fillColor: '#38bdf8',
+          }}
+        />
+        <Circle
+          center={[28.6139, 77.209]}
+          radius={2200}
+          pathOptions={{
+            color: '#fb923c',
+            weight: 1.2,
+            opacity: 0.55,
+            fillOpacity: 0.08,
+            fillColor: '#fb923c',
+          }}
+        />
+        {mapIncidents.map((incident) => (
+          <CircleMarker
+            key={incident.label + incident.position.join('-')}
+            center={incident.position}
+            radius={7}
+            pathOptions={{
+              color: '#ffffff',
+              fillColor: incident.tone,
+              fillOpacity: 1,
+              weight: 2,
+            }}
+          >
+            <Tooltip direction="top" offset={[0, -6]} opacity={0.95}>
+              {incident.label}
+            </Tooltip>
+          </CircleMarker>
+        ))}
+      </MapContainer>
+
+      {/* Map FX */}
+      <div className="landing-map-vignette pointer-events-none absolute inset-0" />
+      <div className="landing-map-scan pointer-events-none absolute left-1/2 top-1/2 h-[140%] w-[140%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-orange-400/30" />
+
+      {/* Telemetry Capsule */}
+      <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-[10px] font-bold uppercase tracking-[.18em] text-white/90">
+        <span className="flex items-center gap-2 rounded-full glass-kesariya px-3.5 py-1.5 shadow-xl text-orange-200">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400" />
+          </span>
+          <span>6 Active Signals In City Grid</span>
+        </span>
+        <span className="rounded-full glass-pill px-3.5 py-1.5 font-mono text-cyan-300 shadow-xl border border-cyan-400/30">
+          28.6139° N · 77.2090° E
+        </span>
+      </div>
+    </div>
+  )
+}
+
+export default function Landing() {
+  const { user, isAuthenticated, logout } = useAuth()
+  const navigate = useNavigate()
+  const [scrolled, setScrolled] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [activeReport, setActiveReport] = useState(0)
+  const [activePathway, setActivePathway] = useState(0)
+  const [activeChapter, setActiveChapter] = useState(0)
+  const [civicUpdates, setCivicUpdates] = useState([])
+
+  // Real live telemetry feed
+  const [liveStream, setLiveStream] = useState(DEFAULT_LIVE_REPORTS)
+  const [mapPins, setMapPins] = useState([])
+  const [activeIncidentCount, setActiveIncidentCount] = useState(48)
+
+  const isUserLoggedIn = Boolean(isAuthenticated() && user)
+  const userPortalPath = isUserLoggedIn ? getRoleDashboard(user.role) : '/register'
+  const userReportPath = isUserLoggedIn
+    ? (user.role === 'citizen' ? '/citizen/report' : getRoleDashboard(user.role))
+    : '/register'
+  const userRoleLabel = isUserLoggedIn ? getRoleDisplayName(user.role) : ''
+
+  const { scrollYProgress } = useScroll()
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001,
+  })
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Fetch real live telemetry feed
+  useEffect(() => {
+    let isMounted = true
+    const fetchLiveFeed = async () => {
+      try {
+        const res = await api.get('/api/public/live-feed')
+        if (isMounted && res.data) {
+          if (Array.isArray(res.data.triage) && res.data.triage.length > 0) {
+            setLiveStream(res.data.triage.slice(0, 3))
+          }
+          if (Array.isArray(res.data.mapPins)) {
+            setMapPins(res.data.mapPins)
+          }
+          if (typeof res.data.activeCount === 'number') {
+            setActiveIncidentCount(res.data.activeCount)
+          }
+        }
+      } catch (err) {
+        // Fallback silently to mock reports on network disconnect
+      }
+    }
+
+    fetchLiveFeed()
+    // Poll every 15 seconds for fresh municipal dispatches
+    const pollInterval = window.setInterval(fetchLiveFeed, 15000)
+    return () => {
+      isMounted = false
+      window.clearInterval(pollInterval)
+    }
+  }, [])
+
+  useEffect(() => {
+    const streamLen = liveStream.length || 1
+    const timer = window.setInterval(() => {
+      setActiveReport((current) => (current + 1) % streamLen)
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [liveStream.length])
+
+  // Fetch live Civic Atelier updates from DB (appended after static chapters)
+  useEffect(() => {
+    let isMounted = true
+    api.get('/api/public/civic-updates')
+      .then(res => {
+        if (isMounted && Array.isArray(res.data?.updates)) {
+          setCivicUpdates(res.data.updates)
+        }
+      })
+      .catch(() => { }) // fail silently — static chapters always show
+    return () => { isMounted = false }
+  }, [])
+
+  // DB-first: once defaults are seeded to DB, use DB records; fall back to static 3 only if DB is empty
+  const allChapters = civicUpdates.length > 0 ? civicUpdates : chapters
+
+  // Auto-rotate the Civic Atelier carousel every 6s
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const len = allChapters.length || 1
+    const timer = window.setInterval(() => {
+      setActiveChapter((prev) => (prev + 1) % len)
+    }, 6000)
+    return () => window.clearInterval(timer)
+    // We intentionally only re-create the interval when the chapter count changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allChapters.length])
+
+  return (
+    <main className="landing-page relative min-h-screen overflow-x-hidden bg-[#060911] text-slate-100 selection:bg-orange-600 selection:text-white font-body">
+
+      {/* ── Subtle Noise & Texture ─────────────────────────── */}
+      <div className="landing-noise opacity-30" />
+
+      {/* ── Top Sovereign Tricolor Accent Ribbon ───────────── */}
+      <div className="fixed top-0 left-0 right-0 z-[90] h-[3.5px] grid grid-cols-3">
+        <div className="bg-[#E65100]" />
+        <div className="bg-white/90" />
+        <div className="bg-[#00875A]" />
+      </div>
+
+      {/* ── Top Scroll Progress ────────────────────────────── */}
+      <motion.div
+        className="fixed top-[3.5px] left-0 right-0 z-[85] h-[2px] bg-gradient-to-r from-orange-500 via-amber-300 to-emerald-400 origin-left"
+        style={{ scaleX }}
+      />
+
+      {/* ── Sovereign National Civic Header ────────────────── */}
+      <header
+        className={`fixed inset-x-0 top-[3.5px] z-50 transition-all duration-300 ${scrolled
+          ? 'landing-nav-glass-scrolled py-3 shadow-[0_15px_40px_rgba(0,0,0,0.6)]'
+          : 'landing-nav-glass py-4.5'
+          }`}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
+
+          {/* Sovereign Brand Mark */}
+          <Link to="/" className="flex items-center gap-3.5 group" aria-label="Nivaran National Portal">
+            {/* Ashoka Chakra Motif Emblem */}
+            <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E65100] via-[#FF7A00] to-[#E65100] font-display text-2xl font-black text-white shadow-[0_0_25px_rgba(230,81,0,0.5)] group-hover:scale-105 transition-transform border border-amber-300/40">
+              <span>N</span>
+              <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-[#060911]" />
+              </span>
+            </div>
+
             <div>
               <div className="flex items-center gap-2">
-                <span className={`font-display font-black text-2xl tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  Nivaran
+                <span className="font-display text-2xl font-black tracking-tight text-white">
+                  Nivaran<span className="text-[#FF7A00]">.</span>
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono uppercase bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                  National OS
+                <span className="rounded-md border border-orange-400/40 bg-orange-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-300 uppercase tracking-widest font-mono">
+                  N • N
                 </span>
               </div>
-              <p className={`text-[10px] leading-tight font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Zero-Delay Civic Redressal & Field Telemetry
+              <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold flex items-center gap-1.5">
+                <span>National Civic Issue Resolution Platform</span>
+                <span className="text-orange-400">·</span>
+                <span className="text-emerald-400">SLA</span>
               </p>
             </div>
           </Link>
 
-          {/* Navigation Items */}
-          <nav className="hidden lg:flex items-center gap-1 text-xs font-semibold">
+          {/* Navigation Links */}
+          <nav className="hidden items-center gap-1 rounded-full glass-pill p-1.5 md:flex border border-white/15">
             <a
-              href="#sandbox"
-              className={`px-3.5 py-2 rounded-xl transition ${isDark ? 'text-slate-300 hover:text-white hover:bg-slate-800/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+              href="#how-it-works"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
             >
-              Interactive Simulator
+              How It Works
             </a>
             <a
-              href="#live-grid"
-              className={`px-3.5 py-2 rounded-xl transition ${isDark ? 'text-slate-300 hover:text-white hover:bg-slate-800/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+              href="#evidence"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
             >
-              Live Telemetry Grid
+              Ground Proof
             </a>
             <a
-              href="#smart-engine"
-              className={`px-3.5 py-2 rounded-xl transition ${isDark ? 'text-slate-300 hover:text-white hover:bg-slate-800/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+              href="#chapters"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
             >
-              Spatial Clustering
+              Civic Atelier
             </a>
             <a
-              href="#audit-proof"
-              className={`px-3.5 py-2 rounded-xl transition ${isDark ? 'text-slate-300 hover:text-white hover:bg-slate-800/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+              href="#pathways"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
             >
-              Photo Proof
+              ULB Portals
             </a>
             <Link
-              to="/transparency"
-              className={`px-3.5 py-2 rounded-xl transition ${isDark ? 'text-slate-300 hover:text-white hover:bg-slate-800/50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
+              to="/about"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
             >
-              Public Scorecard
+              About
+            </Link>
+            <Link
+              to="/contact"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
+            >
+              Contact
+            </Link>
+            <Link
+              to="/transparency"
+              className="rounded-full px-4 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 hover:text-amber-100 flex items-center gap-1.5"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              Public Ledger
             </Link>
           </nav>
 
-          {/* Header Action Buttons */}
+          {/* CTAs */}
           <div className="flex items-center gap-3">
-            {/* Theme Toggle */}
+            {isUserLoggedIn ? (
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Link
+                  to={userPortalPath}
+                  className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-[#E65100] via-[#FF7A00] to-[#E65100] px-4 sm:px-5 py-2 text-xs font-bold text-white shadow-[0_0_25px_rgba(230,81,0,0.4)] transition hover:scale-105 hover:shadow-[0_0_35px_rgba(230,81,0,0.6)] active:scale-95 border border-amber-300/40"
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>Go to {userRoleLabel}</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </Link>
+
+                <button
+                  onClick={() => {
+                    logout()
+                    navigate('/')
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-rose-400 hover:bg-rose-500/10 border border-white/10 transition"
+                  title="Sign Out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Logout</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="hidden sm:inline-flex rounded-full px-4 py-2 text-xs font-bold text-slate-200 transition hover:text-white hover:bg-white/10"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-[#E65100] via-[#FF7A00] to-[#E65100] px-5 py-2.5 text-xs font-bold text-white shadow-[0_0_25px_rgba(230,81,0,0.4)] transition hover:scale-105 hover:shadow-[0_0_35px_rgba(230,81,0,0.6)] active:scale-95 border border-amber-300/40"
+                >
+                  <span>Report Issue</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </>
+            )}
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${isDark
-                  ? 'bg-slate-900/90 border-slate-700 text-slate-200 hover:border-slate-500'
-                  : 'bg-slate-50 border-slate-300 text-slate-700 hover:border-slate-400'
-                }`}
+              aria-label="Toggle navigation menu"
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="flex h-10 w-10 flex-col items-center justify-center gap-1.5 rounded-2xl border border-white/20 bg-white/5 md:hidden"
             >
-              {isDark ? (
-                <>
-                  <span className="text-amber-400">🌙</span>
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              ) : (
-                <>
-                  <span className="text-amber-500">☀️</span>
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              )}
+              <span className={`h-0.5 w-4 bg-white transition ${menuOpen ? 'translate-y-1.5 rotate-45' : ''}`} />
+              <span className={`h-0.5 w-4 bg-white transition ${menuOpen ? 'opacity-0' : ''}`} />
+              <span className={`h-0.5 w-4 bg-white transition ${menuOpen ? '-translate-y-1.5 -rotate-45' : ''}`} />
             </button>
-
-            <Link
-              to="/login"
-              className={`hidden sm:inline-flex px-4 py-2 rounded-xl text-xs font-bold border transition ${isDark
-                  ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
-                  : 'border-slate-300 text-slate-700 hover:bg-slate-100'
-                }`}
-            >
-              Sign In
-            </Link>
-
-            <Link
-              to="/register"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-orange-600 via-amber-600 to-orange-500 hover:opacity-95 shadow-lg shadow-orange-600/30 active:scale-95 transition"
-            >
-              <span>🚨</span>
-              <span>Report Grievance</span>
-              <span className="text-[10px] font-mono bg-black/25 px-1.5 py-0.2 rounded font-bold">&lt;60s</span>
-            </Link>
           </div>
+
         </div>
+
+        {/* Mobile menu dropdown */}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden border-t border-white/10 bg-[#060911]/95 backdrop-blur-2xl md:hidden px-6 py-4 space-y-3"
+            >
+              <a
+                href="#how-it-works"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                How It Works
+              </a>
+              <a
+                href="#evidence"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                Resolution Ground Proof
+              </a>
+              <a
+                href="#chapters"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                Civic Atelier
+              </a>
+              <a
+                href="#pathways"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                Municipal & Citizen Portals
+              </a>
+              <Link
+                to="/about"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                About Nivaran
+              </Link>
+              <Link
+                to="/contact"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-slate-200 py-2 border-b border-white/10"
+              >
+                Contact & Inquiries
+              </Link>
+              <Link
+                to="/transparency"
+                onClick={() => setMenuOpen(false)}
+                className="block text-sm font-semibold text-amber-300 py-2 border-b border-white/10"
+              >
+                Public Transparency Ledger
+              </Link>
+              <div className="pt-2 flex items-center justify-between">
+                {isUserLoggedIn ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        logout()
+                        setMenuOpen(false)
+                        navigate('/')
+                      }}
+                      className="text-xs font-bold uppercase tracking-wider text-rose-400"
+                    >
+                      Sign Out
+                    </button>
+                    <Link
+                      to={userPortalPath}
+                      onClick={() => setMenuOpen(false)}
+                      className="rounded-full bg-[#E65100] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-orange-500/30"
+                    >
+                      My Dashboard →
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="text-xs font-bold uppercase tracking-wider text-slate-300"
+                    >
+                      Sign In
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setMenuOpen(false)}
+                      className="rounded-full bg-[#E65100] px-4 py-2 text-xs font-bold text-white"
+                    >
+                      Join Nivaran
+                    </Link>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      {/* ── HERO SECTION: REAL-TIME RADAR HUD + HIGH-TECH HERO ─────── */}
-      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 lg:pt-14 lg:pb-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          {/* Left Column: Bold Typography & National Mandate */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Live Counter Badge */}
-            <div
-              className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border text-xs font-semibold shadow-xs"
-              style={{
-                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.7)' : 'rgba(255, 255, 255, 0.9)',
-                borderColor: isDark ? 'rgba(234, 88, 12, 0.3)' : 'rgba(234, 88, 12, 0.25)',
-              }}
-            >
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span className="font-bold text-orange-600 dark:text-orange-400">
-                {activeCitizens.toLocaleString()} Citizens Protected
-              </span>
-              <span className="opacity-40">•</span>
-              <span className={`text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                Section 7 RTS Guarantee Enacted
-              </span>
-            </div>
+      {/* ── Sub-Header Sovereign Telemetry Ribbon ─────────────*/}
+      <div className={`fixed inset-x-0 z-40 hidden border-y border-white/10 bg-[#0B2545]/45 px-5 py-2 text-[10px] font-bold uppercase tracking-[.2em] text-slate-300 backdrop-blur-2xl lg:block transition-all duration-300 ${scrolled ? 'top-[64px] shadow-lg bg-[#0B2545]/60' : 'top-[76px] shadow-sm'
+        }`}>
+        <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="text-white">National Civic Redressal Infrastructure (India Right to Service Act Enforced)</span>
+          </div>
+          <div className="flex items-center gap-6">
+            <span className="flex items-center gap-1.5 text-amber-300">
+              <Activity className="h-3.5 w-3.5" /> Live City Grid
+            </span>
+            <span className="flex items-center gap-1.5 text-slate-200">
+              <Users2 className="h-3.5 w-3.5" /> Multi-City Citizen Portal
+            </span>
+            <span className="text-emerald-300 font-mono">SLA: 48–72H STATUTORY ESCALATION</span>
+          </div>
+        </div>
+      </div>
 
-            {/* Headline */}
-            <div className="space-y-3">
-              <h1
-                className={`font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.05] ${isDark ? 'text-white' : 'text-slate-900'
-                  }`}
-              >
-                Your city is listening. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600">
-                  Together, we resolve.
+      {/* ── Hero Section (Cinematic Indian Urban Context) ────── */}
+      <section id="top" className="relative isolate min-h-[900px] overflow-hidden pt-40 pb-24 lg:min-h-[960px] lg:pt-48">
+
+        {/* Real-World Background Imagery */}
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+          <img
+            src="/hero.jpg"
+            alt="Indian metropolitan civic infrastructure illuminated at dusk"
+            className="hero-bg-image h-full w-full object-cover object-center opacity-60 filter contrast-115 brightness-95"
+          />
+          {/* Deep Sovereign Scrims */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#060911]/98 via-[#060911]/85 to-[#060911]/50" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#060911] via-transparent to-[#060911]/70" />
+          <div className="hero-scanline absolute inset-0" />
+        </div>
+
+        {/* Ambient Warm Kesariya & Sovereign Glows */}
+        <div className="pointer-events-none absolute -top-40 left-[12%] h-[600px] w-[600px] rounded-full bg-gradient-to-br from-[#E65100]/25 via-amber-600/15 to-transparent blur-[140px]" />
+        <div className="pointer-events-none absolute top-20 right-[5%] h-[650px] w-[650px] rounded-full bg-gradient-to-bl from-[#00875A]/20 via-[#0B2545]/30 to-transparent blur-[140px]" />
+
+        {/* Grid Overlay */}
+        <div className="landing-grid absolute inset-0 opacity-20 pointer-events-none" />
+
+        {/* Hero Grid Container */}
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
+
+            {/* Left Content Column */}
+            <div className="lg:col-span-7">
+
+              {/* Sovereign National Pill */}
+              <div className="mb-7 inline-flex items-center gap-3 rounded-full glass-kesariya px-4 py-2 shadow-[0_0_30px_rgba(230,81,0,0.3)]">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-orange-500" />
+                </span>
+                <CyclingStatus />
+                <span className="rounded-full bg-orange-600/30 px-2.5 py-0.5 text-[9px] font-mono font-bold text-amber-200 border border-orange-500/40">
+                  SLA-2026
+                </span>
+              </div>
+
+              {/* Tagline Headline */}
+              <h1 className="font-display text-5xl font-extrabold leading-[.96] tracking-[-.04em] text-white sm:text-7xl lg:text-[6.2rem]">
+                Report it.<br />
+                <span className="bg-gradient-to-r from-slate-100 via-slate-300 to-slate-400 bg-clip-text text-transparent">
+                  Track it.{' '}
+                </span>
+                <span className="relative inline-block bg-gradient-to-r from-amber-300 via-orange-400 to-amber-200 bg-clip-text text-transparent drop-shadow-[0_0_40px_rgba(230,81,0,0.5)]">
+                  Nivaran — Resolved.
+                  <span className="absolute -bottom-2 left-0 right-0 h-1.5 bg-gradient-to-r from-[#E65100] to-transparent rounded-full" />
                 </span>
               </h1>
-              <p
-                className={`text-base sm:text-lg leading-relaxed max-w-2xl ${isDark ? 'text-slate-300' : 'text-slate-600'
-                  }`}
-              >
-                India's first real-time civic grid. Snap a photo, drop an auto-pinned ward geotag, or speak naturally in your mother tongue. No paper files, zero bureaucracy, guaranteed time-bound resolution under statutory state mandate.
+
+              {/* English Subtitle */}
+              <p className="mt-4 text-sm sm:text-base font-bold text-amber-400 font-mono">
+                Report, Track & Resolve
               </p>
-            </div>
 
-            {/* Quick Action CTAs */}
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-3 px-7 py-4 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 via-amber-600 to-orange-500 hover:from-orange-500 hover:to-amber-500 shadow-xl shadow-orange-600/30 active:scale-95 transition"
-              >
-                <span>📷 Report an Issue in 60s</span>
-                <span>→</span>
-              </Link>
-              <a
-                href="#live-grid"
-                className={`inline-flex items-center gap-2.5 px-6 py-4 rounded-2xl font-bold text-sm border transition ${isDark
-                    ? 'border-slate-700 bg-slate-900/60 hover:bg-slate-800 text-slate-200'
-                    : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-800 shadow-sm'
-                  }`}
-              >
-                <span>⚡ Explore Live Radar Grid</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              </a>
-            </div>
+              {/* Mission Statement */}
+              <p className="mt-6 max-w-xl text-base leading-8 text-slate-300 sm:text-lg font-normal">
+                A multi-tenant municipal platform for Indian citizens to report broken roads, garbage dumps, contaminated water lines, and dark streetlights with photo proof and GPS coordinates. Directly connected to cities engineers with legally enforceable SLA resolution deadlines.
+              </p>
 
-            {/* Multilingual Voice AI Card */}
-            <div
-              className={`p-4 rounded-2xl border transition-all ${isDark ? 'bg-[#0A101D] border-slate-800/80 shadow-md' : 'bg-white border-slate-200 shadow-xs'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2 text-xs font-bold">
-                  <span className="w-2 h-2 rounded-full bg-orange-500"></span>
-                  <span className={isDark ? 'text-slate-200' : 'text-slate-800'}>MULTILINGUAL SPEECH-TO-TEXT ENGINE</span>
-                </div>
-                <div className="flex items-center gap-2 text-[10px] font-mono">
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-bold">
-                    AI Auto-Triage Active
-                  </span>
-                  <span className="text-slate-400">40m Spatial Dedupe</span>
-                </div>
-              </div>
-
-              {/* Simulated Audio Player Waveform */}
-              <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsPlayingAudio(!isPlayingAudio)}
-                  className="w-8 h-8 rounded-full bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center flex-shrink-0 transition shadow-sm"
+              {/* Action Buttons */}
+              <div className="mt-10 flex flex-wrap items-center gap-4">
+                <Link
+                  to={userReportPath}
+                  className="group relative inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-gradient-to-r from-[#E65100] via-[#FF7A00] to-[#E65100] px-8 py-4 text-sm font-bold text-white shadow-[0_0_35px_rgba(230,81,0,0.5)] transition-all hover:scale-105 hover:shadow-[0_0_50px_rgba(230,81,0,0.7)] active:scale-95 border border-amber-300/40"
                 >
-                  {isPlayingAudio ? '⏸' : '▶'}
-                </button>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
-                    <span>Citizen Voice Dispatch Sample</span>
-                    <span>{isPlayingAudio ? `${Math.round((audioProgress / 100) * 4)}s / 4s` : '00:04'}</span>
-                  </div>
-                  {/* Waveform bars */}
-                  <div className="flex items-center gap-1 h-4">
-                    {[30, 60, 90, 45, 80, 100, 70, 40, 85, 60, 40, 75, 95, 50, 30, 65, 80, 50, 20].map((h, i) => (
-                      <div
-                        key={i}
-                        className={`flex-1 rounded-full transition-all duration-300 ${(i / 19) * 100 <= audioProgress ? 'bg-orange-500' : 'bg-slate-700'
-                          }`}
-                        style={{ height: `${h}%` }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
-                <p className="italic text-slate-300">
-                  "गली नंबर 4 के ट्रांसफॉर्मर में स्पार्क हो रहा है, तुरंत टीम भेजिए..."
-                </p>
-                <span className="font-mono text-emerald-400 font-bold text-[10px]">Confidence: 99.4%</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Ward Radar HUD Command Screen */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative rounded-3xl overflow-hidden border border-slate-700/80 shadow-2xl bg-[#070A12] group">
-              {/* Radar HUD Banner Header */}
-              <div className="p-4 bg-[#0A101D] border-b border-slate-800 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                  <span className="font-mono text-xs font-bold text-white tracking-wider">WARD RADAR HUD</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Live Mesh: 80 Wards
+                  <MapPin className="h-4 w-4" />
+                  <span>
+                    {isUserLoggedIn
+                      ? (user.role === 'citizen' ? 'Report An Issue' : `Enter ${userRoleLabel}`)
+                      : 'Report An Issue'}
                   </span>
-                </div>
-              </div>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1.5" />
+                </Link>
 
-              {/* Ward Selector Pills */}
-              <div className="px-4 py-2 bg-[#080D18] border-b border-slate-800/80 flex items-center gap-2 overflow-x-auto text-[11px]">
-                {wards.map((w) => (
-                  <button
-                    key={w.name}
-                    onClick={() => setSelectedWard(w.name)}
-                    className={`px-2.5 py-1 rounded-lg font-mono font-bold whitespace-nowrap transition ${selectedWard === w.name
-                        ? 'bg-orange-600 text-white'
-                        : 'bg-slate-900 text-slate-400 hover:text-slate-200'
-                      }`}
-                  >
-                    {w.name}
-                  </button>
-                ))}
-              </div>
-
-              {/* Radar Graphic View */}
-              <div className="relative h-[310px] overflow-hidden">
-                <img
-                  src="/ward_radar_hud.jpg"
-                  alt="Municipal Ward Radar HUD"
-                  className="w-full h-full object-cover scale-100 group-hover:scale-105 transition-transform duration-700"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#070A12] via-transparent to-transparent pointer-events-none" />
-
-                {/* Live Marker HUD overlay */}
-                <div className="absolute top-3 left-3 p-2 rounded-xl bg-black/80 backdrop-blur-md border border-slate-700 text-[10px] font-mono text-white flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
-                  <span>Centroid: 28.6139° N, 77.2090° E</span>
-                </div>
-
-                <div className="absolute bottom-3 left-3 right-3 p-3 rounded-xl bg-[#0A101D]/90 backdrop-blur-md border border-slate-700/80 text-white flex items-center justify-between text-xs">
-                  <div>
-                    <span className="text-[10px] font-mono text-emerald-400 font-bold block">
-                      FIELD SQUAD DISPATCH ACTIVE
-                    </span>
-                    <span className="text-[11px] font-semibold text-slate-200">
-                      14 crews in circulation across ward zones
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-lg font-black font-display text-emerald-400">88.4%</span>
-                    <span className="text-[9px] block text-slate-400 font-mono">Response Rate</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 2: INTERACTIVE CIVIC SANDBOX EXPERIMENT ────────── */}
-      <section id="sandbox" className={`py-16 border-y transition-colors relative z-10 ${isDark ? 'bg-[#080D18]' : 'bg-white'
-        } border-slate-200 dark:border-slate-800`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold font-mono uppercase bg-orange-500/10 text-orange-600 border border-orange-500/20 mb-2">
-                <span>⚡ INTERACTIVE EXPERIENCE SIMULATOR</span>
-              </div>
-              <h2 className={`font-display text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Test Nivaran in 30 Seconds
-              </h2>
-              <p className={`text-xs sm:text-sm mt-1 max-w-xl ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                Experience how frictionless civic reporting works before submitting your actual complaint. No account required in sandbox mode.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-mono text-emerald-500 font-bold">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Simulated Sandbox Node (Zero permanent record created)</span>
-            </div>
-          </div>
-
-          {/* Interactive Form & Live Ticket Preview Card */}
-          <div className={`p-6 sm:p-8 rounded-3xl border shadow-2xl ${isDark ? 'bg-[#0B111E] border-slate-800 text-white' : 'bg-[#FAFAFA] border-slate-200 text-slate-900'
-            }`}>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Left Column: Interactive Controls */}
-              <div className="lg:col-span-7 space-y-6">
-                <div>
-                  <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-                    Step 1: Choose Civic Issue Category
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {[
-                      { id: 'pothole', label: 'Pothole / Road', icon: '🛣️' },
-                      { id: 'light', label: 'Streetlight', icon: '💡' },
-                      { id: 'water', label: 'Water Leakage', icon: '💧' },
-                      { id: 'garbage', label: 'Garbage Dump', icon: '🗑️' },
-                    ].map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setSimCategory(c.id)}
-                        className={`p-3 rounded-2xl border text-center transition flex flex-col items-center gap-1.5 ${simCategory === c.id
-                            ? 'bg-orange-600 text-white border-orange-500 shadow-md shadow-orange-600/30'
-                            : isDark
-                              ? 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 shadow-xs'
-                          }`}
-                      >
-                        <span className="text-xl">{c.icon}</span>
-                        <span className="text-xs font-bold leading-tight">{c.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-                    Step 2: Sub-Meter Municipal Geotag Auto-Locked
-                  </label>
-                  <div className={`p-3.5 rounded-2xl border flex items-center justify-between text-xs font-mono ${isDark ? 'bg-slate-950/70 border-slate-800 text-slate-300' : 'bg-white border-slate-200 text-slate-800 shadow-xs'
-                    }`}>
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-lg">📍</span>
-                      <div>
-                        <p className="font-bold">Ward 14, Model Town Main Market</p>
-                        <p className="text-[11px] text-slate-400">28.6139° N, 77.2090° E • Accuracy ±1.1m</p>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-bold text-[10px]">
-                      ZONE 02
-                    </span>
-                  </div>
-                </div>
-
-                {/* Spatial Deduplication Node Banner */}
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-amber-500 flex items-center gap-1.5">
-                      <span>⚡</span>
-                      <span>SPATIAL DEDUPLICATION NODE</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-amber-500 font-bold">38m Distance Match</span>
-                  </div>
-                  <p className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    Similar issue already logged by a resident 14 minutes ago. Nivaran bundles votes rather than filing duplicate tickets.
-                  </p>
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleSimVote}
-                      className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition ${simUpvoted
-                          ? 'bg-emerald-600 text-white shadow-sm'
-                          : 'bg-amber-600 hover:bg-amber-700 text-white shadow-sm'
-                        }`}
-                    >
-                      <span>👍</span>
-                      <span>{simUpvoted ? 'Upvoted! Priority Boosted' : `Upvote Civic Priority (+${simVotes} neighbors)`}</span>
-                    </button>
-                    <span className="text-[10px] text-slate-400 font-mono">SLA drops to 24h</span>
-                  </div>
-                </div>
-
-                {/* Simulation Button */}
-                <button
-                  type="button"
-                  onClick={handleSimulate}
-                  className="w-full py-3.5 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2"
+                <a
+                  href="#evidence"
+                  className="inline-flex items-center gap-2 rounded-full glass-elevated px-7 py-4 text-sm font-semibold text-white transition hover:border-amber-400/60 hover:text-amber-200"
                 >
-                  {simState === 'generating' ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                      <span>Simulating Sub-Meter Routing…</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>⚡</span>
-                      <span>Simulate Live Ticket Generation</span>
-                    </>
-                  )}
-                </button>
+                  <Eye className="h-4 w-4 text-amber-300" />
+                  <span>Inspect Ground Evidence</span>
+                </a>
+
+                <Link
+                  to="/transparency"
+                  className="hidden sm:inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300 hover:text-amber-300 transition ml-2"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>View Public City Ledger</span>
+                </Link>
               </div>
 
-              {/* Right Column: Live Ticket Preview */}
-              <div className="lg:col-span-5">
-                <div className={`p-5 rounded-2xl border ${isDark ? 'bg-slate-950/80 border-slate-800' : 'bg-white border-slate-200 shadow-md'
-                  }`}>
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800 mb-3">
-                    <span className="text-xs font-mono uppercase text-slate-400">Live Ticket Preview</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                      Ready to Dispatch
+              {/* Hero Stats */}
+              <HeroStats />
+            </div>
+
+            {/* Right Column: City GIS Radar HUD */}
+            <div className="relative lg:col-span-5">
+              <div className="relative h-[530px] w-full overflow-hidden rounded-[2.5rem] glass-elevated specular-rim border border-orange-500/30">
+                <CivicRadarMap />
+
+                {/* Top Radar Bar */}
+                <div className="absolute left-5 right-5 top-5 flex items-center justify-between pointer-events-none z-10">
+                  <div className="flex items-center gap-2 rounded-full glass-kesariya px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-100 shadow-xl">
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-400" />
                     </span>
+                    <span>Municipal City GIS Monitor</span>
                   </div>
 
-                  <div className="relative h-44 rounded-xl overflow-hidden border border-slate-700 mb-3">
-                    <img
-                      src="/pothole_before.jpg"
-                      alt="Preview Incident"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 font-mono text-[9px] text-white">
-                      GPS: 28.6139° N, 77.2090° E
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <h4 className={`font-bold font-display text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        {simCategory === 'pothole' && 'Road Cavity / Asphalt Loss'}
-                        {simCategory === 'light' && 'Blacked-out Street Luminaire'}
-                        {simCategory === 'water' && 'Main Distribution Line Rupture'}
-                        {simCategory === 'garbage' && 'Overflowing Solid Waste Bin'}
-                      </h4>
-                      <span className="text-[10px] font-mono text-orange-500 font-bold">
-                        SLA: 48h Legal Max
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] text-slate-400">
-                      Auto-routed to Municipal Corporation Engineering Wing. Assigned automatically to Ward Junior Engineer.
-                    </p>
-
-                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-[10px] font-mono flex items-center justify-between text-slate-400">
-                      <span>Escalation: Level 1 (JE)</span>
-                      <span className="text-emerald-500 font-bold">RTS Statutory Form Ready</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 3: THREE PILLARS (CIVIC SPEED & DEDUPLICATION) ──── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className={`p-6 rounded-3xl border transition-all ${isDark ? 'bg-[#0B111E] border-slate-800 hover:border-slate-700' : 'bg-white border-slate-200 shadow-md'
-            }`}>
-            <div className="w-12 h-12 rounded-2xl bg-orange-500/10 text-orange-500 flex items-center justify-center text-2xl mb-4">
-              ⏱️
-            </div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-mono font-bold uppercase text-orange-500">PRAGATI & NATIONAL ALIGNMENT</span>
-            </div>
-            <h3 className={`font-display text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Real-Time Direct Oversight
-            </h3>
-            <p className={`text-xs mt-2 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Critical municipal escalations above 72 hours automatically flagged to central governance dashboards for transparent executive review.
-            </p>
-            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[10px] font-mono text-slate-400">
-              <span>Direct District Sync</span>
-              <span className="text-orange-500 font-bold">Statutory Act § 7</span>
-            </div>
-          </div>
-
-          <div className={`p-6 rounded-3xl border transition-all ${isDark ? 'bg-[#0B111E] border-slate-800 hover:border-slate-700' : 'bg-white border-slate-200 shadow-md'
-            }`}>
-            <div className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-500 flex items-center justify-center text-2xl mb-4">
-              🎯
-            </div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-mono font-bold uppercase text-sky-500">SMART CITIES 2.0</span>
-            </div>
-            <h3 className={`font-display text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              AI Spatial Deduplication
-            </h3>
-            <p className={`text-xs mt-2 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Sub-meter GPS locks municipal ward coordinates. Our 40-meter spatial clustering engine aggregates neighborhood grievances into one prioritized ticket.
-            </p>
-            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[10px] font-mono text-slate-400">
-              <span>40m Precision Grid</span>
-              <span className="text-sky-500 font-bold">Zero Duplicate Work</span>
-            </div>
-          </div>
-
-          <div className={`p-6 rounded-3xl border transition-all ${isDark ? 'bg-[#0B111E] border-slate-800 hover:border-slate-700' : 'bg-white border-slate-200 shadow-md'
-            }`}>
-            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-2xl mb-4">
-              🛡️
-            </div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-mono font-bold uppercase text-emerald-500">SEVA PARAMO DHARMA</span>
-            </div>
-            <h3 className={`font-display text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Mandatory Citizen Sign-Off
-            </h3>
-            <p className={`text-xs mt-2 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Good governance hallmark: No government officer can close a civic ticket without photo-proof and citizen OTP/SMS verification.
-            </p>
-            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[10px] font-mono text-slate-400">
-              <span>100% Verified Sign-Off</span>
-              <span className="text-emerald-500 font-bold">Zero Discretion</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 4: CIVIC SPEED & ACCOUNTABILITY METRICS ────────── */}
-      <section className={`py-14 border-y transition-colors relative z-10 ${isDark ? 'bg-[#070B14] border-slate-800/80' : 'bg-white border-slate-200'
-        }`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-            <div>
-              <span className="text-[10px] font-mono font-bold uppercase text-orange-500">LIVE MUNICIPAL LEDGER</span>
-              <h2 className={`font-display text-2xl sm:text-3xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Civic Speed & Accountability Metrics
-              </h2>
-              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                Immutable resolution performance updated every 15 minutes from civic telemetry.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-orange-500/10 text-orange-500 border border-orange-500/20">
-                All 80 Wards Unified
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#0A101D] border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}>
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>TOTAL REDRESSED</span>
-                <span>📋</span>
-              </div>
-              <p className="font-display text-3xl font-black text-orange-600 dark:text-orange-500">
-                18,940
-              </p>
-              <p className="text-[10px] font-mono text-emerald-500 mt-1">⚡ 12m triage WhatsApp & Voice</p>
-            </div>
-
-            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#0A101D] border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}>
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>RESOLVED (30 DAYS)</span>
-                <span>✅</span>
-              </div>
-              <p className="font-display text-3xl font-black text-emerald-600 dark:text-emerald-400">
-                2,104
-              </p>
-              <p className="text-[10px] font-mono text-slate-400 mt-1">94.2% rate across 80 wards</p>
-            </div>
-
-            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#0A101D] border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}>
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>AVERAGE RESOLUTION</span>
-                <span>⏱️</span>
-              </div>
-              <p className="font-display text-3xl font-black text-sky-600 dark:text-sky-400">
-                38.4 hrs
-              </p>
-              <p className="text-[10px] font-mono text-emerald-500 mt-1">↓ -33.6h vs historical 72h SLA</p>
-            </div>
-
-            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-[#0A101D] border-slate-800' : 'bg-slate-50 border-slate-200'
-              }`}>
-              <div className="flex items-center justify-between text-slate-400 text-xs mb-2">
-                <span>CITIZEN SIGN-OFF</span>
-                <span>⭐</span>
-              </div>
-              <p className="font-display text-3xl font-black text-amber-500">
-                4.8 / 5.0
-              </p>
-              <p className="text-[10px] font-mono text-slate-400 mt-1">8,240 mandatory closure audits</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 5: HOW CIVIC PROBLEMS GET RESOLVED IN HOURS ────── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 relative z-10">
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <span className="text-[10px] font-mono font-bold uppercase text-orange-500">ZERO RED TAPE WORKFLOW</span>
-          <h2 className={`font-display text-3xl sm:text-4xl font-black mt-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            How Civic Problems Get Resolved In Hours
-          </h2>
-          <p className={`text-xs sm:text-sm mt-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-            Built ground-up so no resident needs a computer degree or political contact to demand statutory public service.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Step 1 */}
-          <div className={`p-8 rounded-3xl border relative transition-all ${isDark ? 'bg-[#0B111E] border-slate-800' : 'bg-white border-slate-200 shadow-lg'
-            }`}>
-            <div className="flex items-center justify-between mb-6">
-              <span className="font-display text-5xl font-black text-slate-300 dark:text-slate-700">01</span>
-              <span className="w-12 h-12 rounded-2xl bg-orange-500/10 text-orange-500 flex items-center justify-center text-xl">
-                🎙️
-              </span>
-            </div>
-            <h3 className={`font-display text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Snap & Speak
-            </h3>
-            <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Citizens simply capture a quick photo or talk naturally in Hindi, English, or regional languages. AI instantly detects category, severity, and urgent priority.
-            </p>
-            <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono text-orange-500 font-bold flex items-center gap-2">
-              <span>⚡</span>
-              <span>Regional Dialect Certified AI</span>
-            </div>
-          </div>
-
-          {/* Step 2 */}
-          <div className={`p-8 rounded-3xl border relative transition-all ${isDark ? 'bg-[#0B111E] border-slate-800' : 'bg-white border-slate-200 shadow-lg'
-            }`}>
-            <div className="flex items-center justify-between mb-6">
-              <span className="font-display text-5xl font-black text-slate-300 dark:text-slate-700">02</span>
-              <span className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-500 flex items-center justify-center text-xl">
-                📍
-              </span>
-            </div>
-            <h3 className={`font-display text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Auto-Cluster & Ward Pin
-            </h3>
-            <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Sub-meter GPS locks municipal ward boundary. Our 40-meter spatial deduplication algorithm merges duplicate complaints into an escalated civic priority.
-            </p>
-            <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono text-sky-500 font-bold flex items-center gap-2">
-              <span>🎯</span>
-              <span>Eliminates 38% duplicate paperwork</span>
-            </div>
-          </div>
-
-          {/* Step 3 */}
-          <div className={`p-8 rounded-3xl border relative transition-all ${isDark ? 'bg-[#0B111E] border-slate-800' : 'bg-white border-slate-200 shadow-lg'
-            }`}>
-            <div className="flex items-center justify-between mb-6">
-              <span className="font-display text-5xl font-black text-slate-300 dark:text-slate-700">03</span>
-              <span className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xl">
-                🛡️
-              </span>
-            </div>
-            <h3 className={`font-display text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Proof & Citizen Sign-Off
-            </h3>
-            <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Field engineers upload geotagged After-Photos. Crucially, the ticket CANNOT close until the reporting citizen approves via a 1-tap SMS or OTP confirmation.
-            </p>
-            <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono text-emerald-500 font-bold flex items-center gap-2">
-              <span>🔑</span>
-              <span>Citizen holds the final closure key</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 6: LIVE TELEMETRY INCIDENT DISPATCH GRID ───────── */}
-      <section id="live-grid" className={`py-20 border-y transition-colors relative z-10 ${isDark ? 'bg-[#080D18] border-slate-800' : 'bg-white border-slate-200'
-        }`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold font-mono uppercase bg-orange-500/10 text-orange-600 border border-orange-500/20 mb-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Live Municipal Telemetry Stream</span>
-              </div>
-              <h2 className={`font-display text-3xl sm:text-4xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Active Citizen Redressals
-              </h2>
-              <p className={`text-xs sm:text-sm mt-1 max-w-xl ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                Real grievances currently moving through statutory SLA stages. Filter by category or search your ward.
-              </p>
-            </div>
-
-            {/* Search Input & Category Filters */}
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                placeholder="Search ticket, road, ward…"
-                value={ticketSearch}
-                onChange={(e) => setTicketSearch(e.target.value)}
-                className={`px-3.5 py-2 rounded-xl text-xs border transition focus:outline-none focus:ring-2 focus:ring-orange-500 ${isDark ? 'bg-slate-900 border-slate-700 text-white placeholder-slate-500' : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400'
-                  }`}
-              />
-
-              <div className="flex items-center gap-1">
-                {['all', 'pothole', 'electricity', 'water', 'sanitation'].map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setActiveTab(cat)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition ${activeTab === cat
-                        ? 'bg-orange-600 text-white shadow-sm'
-                        : isDark
-                          ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                          : 'bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900'
-                      }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {filteredIncidents.map((ticket, index) => (
-              <div
-                key={ticket.id}
-                onClick={() => setActiveIncident(index)}
-                className={`p-5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${activeIncident === index
-                    ? isDark
-                      ? 'bg-slate-900/90 border-orange-500 shadow-xl shadow-orange-950/40 ring-1 ring-orange-500/40'
-                      : 'bg-white border-orange-500 shadow-lg ring-1 ring-orange-500/20'
-                    : isDark
-                      ? 'bg-[#0E1524] border-slate-800 hover:border-slate-700'
-                      : 'bg-white border-slate-200 hover:border-slate-300 shadow-xs'
-                  }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <span className="font-mono font-bold text-xs text-orange-600 dark:text-orange-400">
-                    {ticket.id}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${ticket.statusColor === 'emerald'
-                      ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                      : ticket.statusColor === 'sky'
-                        ? 'bg-sky-500/10 text-sky-500 border border-sky-500/20'
-                        : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                    }`}>
-                    {ticket.status}
-                  </span>
-                </div>
-
-                <div className="flex items-start gap-3 mb-3">
-                  <span className="text-2xl p-2 rounded-xl bg-orange-500/10 border border-orange-500/20 flex-shrink-0">
-                    {ticket.icon}
-                  </span>
-                  <div>
-                    <h3 className={`font-display font-bold text-sm leading-tight line-clamp-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                      {ticket.category}
-                    </h3>
-                    <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">{ticket.location}</p>
+                  <div className="flex items-center gap-1.5 rounded-full glass-pill border-emerald-400/40 px-3 py-1 text-[9px] font-mono font-medium text-emerald-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>ULB ONLINE</span>
                   </div>
                 </div>
 
-                <div className="space-y-1.5 text-[11px] font-mono pt-3 border-t border-slate-200 dark:border-slate-800">
-                  <div className="flex justify-between text-slate-400">
-                    <span>Officer Assigned:</span>
-                    <span className={`font-medium truncate max-w-[130px] ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                      {ticket.officer}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">SLA Clock:</span>
-                    <span className="font-bold text-orange-500">{ticket.slaRemaining}</span>
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="mt-3 pt-2">
-                  <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
-                    <span>Field Resolution</span>
-                    <span>{ticket.progress}%</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                {/* Bottom HUD metrics strip */}
+                <div className="absolute bottom-5 left-5 right-5 z-10 grid grid-cols-3 gap-2.5 text-[10px]">
+                  {signals.map((signal) => (
                     <div
-                      className="h-full bg-gradient-to-r from-orange-500 to-emerald-500 rounded-full"
-                      style={{ width: `${ticket.progress}%` }}
-                    />
-                  </div>
+                      key={signal.label}
+                      className="group relative overflow-hidden rounded-2xl glass-elevated p-3 transition-all hover:border-amber-400/50 shadow-xl"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`block h-1.5 w-6 rounded-full ${signal.color}`} />
+                        <span className="font-mono text-[9px] text-slate-300 uppercase font-bold">CITY GRID</span>
+                      </div>
+                      <strong className="block text-xl font-bold font-display text-white tracking-tight">
+                        {signal.value}
+                      </strong>
+                      <span className="text-[11px] text-slate-300 font-medium">{signal.label}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
+
+              {/* Floating Response Dispatch Pill */}
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                className="absolute -bottom-6 -left-6 z-20 rounded-3xl glass-kesariya p-4 shadow-[0_25px_50px_rgba(0,0,0,0.8)] specular-rim border border-amber-400/40"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-orange-500" />
+                  </span>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                    Municipal Rapid Response Squad
+                  </p>
+                </div>
+                <p className="mt-1 font-mono text-sm font-bold text-white">Squad 05 · En Route (ETA 04m)</p>
+                <div className="mt-1.5 flex items-center gap-2 text-[10px] text-slate-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span>Sector 18 · Pothole Surface Cold-Mix Patch</span>
+                </div>
+              </motion.div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* ── Statutory Sovereign Banner Strip ────────────────── */}
+      <div className="overflow-hidden border-y border-white/10 bg-[#07111f] py-3.5 text-[10px] font-bold uppercase tracking-[.25em] text-slate-300">
+        <div className="landing-ticker-track flex min-w-max gap-12">
+          <span className="text-amber-400">Municipal SLA & Accountability Framework</span>
+          <span>•</span>
+          <span className="text-white">TIME-BOUND GRIEVANCE REDRESSAL (SEC-7)</span>
+          <span>•</span>
+          <span className="text-emerald-400">GEO-TAGGED BEFORE & AFTER PHOTO AUDIT</span>
+          <span>•</span>
+          <span className="text-amber-400">Rule-Based DUPLICATE SUPPRESSION</span>
+          <span>•</span>
+          <span className="text-white">PUBLIC CITIZEN CHARTER COMPLIANCE</span>
+          <span>•</span>
+          <span className="text-emerald-400">ZERO GHOST TICKETS</span>
+        </div>
+      </div>
+
+      {/* ── Section 1: The 3-Step Civic Loop (Light Alabaster Contrast) ───────────────── */}
+      <section id="how-it-works" className="relative py-28 sm:py-36 bg-[#F8FAFC] text-slate-800 border-y border-slate-200/80 overflow-hidden">
+        {/* Soft Light Atmosphere & Dot Matrix */}
+        <div className="landing-light-grid absolute inset-0 opacity-40 pointer-events-none" />
+        <div className="pointer-events-none absolute -top-40 right-[10%] h-[500px] w-[500px] rounded-full bg-gradient-to-br from-orange-200/40 via-amber-100/30 to-transparent blur-[120px]" />
+        <div className="pointer-events-none absolute -bottom-40 left-[5%] h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-sky-100/50 via-emerald-100/30 to-transparent blur-[120px]" />
+
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 z-10">
+
+          <div className="mb-6 inline-flex items-center gap-2.5 rounded-full landing-light-kesariya px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#9A3412] shadow-sm">
+            <Radio className="h-3.5 w-3.5 text-[#EA580C] animate-pulse" />
+            <span>The Nivaran Resolution Engine</span>
+          </div>
+
+          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-16">
+            <div>
+              <h2 className="font-display text-4xl sm:text-6xl font-extrabold tracking-tight text-[#0F172A] max-w-2xl leading-tight">
+                From <span className="text-slate-400">"someone should fix it"</span> to{' '}
+                <span className="bg-gradient-to-r from-[#EA580C] via-[#C2410C] to-[#B45309] bg-clip-text text-transparent">
+                  statutory resolution.
+                </span>
+              </h2>
+            </div>
+            <p className="max-w-md text-sm sm:text-base text-slate-600 leading-relaxed font-medium">
+              We eliminate administrative black holes. Every issue is logged with verified GPS, matched by Rule-Based, and audited through statutory municipal workflows under the Right to Service Act.
+            </p>
+          </div>
+
+          {/* 3 Step Cards - Light Luxe Specular Styling */}
+          <div className="grid gap-6 sm:grid-cols-3">
+            {steps.map((st) => (
+              <TiltGlassCard key={st.number} lightTheme={true} className="p-8 group h-full flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between mb-8">
+                    <span className="font-mono text-xs font-bold text-[#EA580C] bg-orange-500/10 px-3 py-1 rounded-xl border border-orange-400/30 shadow-2xs">
+                      STEP {st.number}
+                    </span>
+                    <div className="h-11 w-11 rounded-2xl landing-light-pill flex items-center justify-center transition-transform group-hover:scale-110 shadow-xs border border-slate-200">
+                      {st.icon}
+                    </div>
+                  </div>
+                  <h3 className="font-display text-2xl font-bold text-[#0F172A] mb-1">{st.title}</h3>
+                  <p className="text-xs font-bold text-[#EA580C] font-mono mb-4">{st.Indiai}</p>
+                  <p className="text-sm text-slate-600 leading-relaxed font-normal">{st.body}</p>
+                </div>
+                <div className="mt-8 pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs font-semibold text-slate-500 group-hover:text-[#EA580C] transition">
+                  <span>Tracked SLA Timeline</span>
+                  <ChevronRight className="h-4 w-4" />
+                </div>
+              </TiltGlassCard>
             ))}
           </div>
 
-          <div className="mt-8 text-center">
-            <Link
-              to="/transparency"
-              className="inline-flex items-center gap-2 text-xs font-bold text-orange-600 dark:text-orange-400 hover:underline"
-            >
-              <span>Explore All Verified Municipal Wards in Public Scorecard</span>
-              <span>→</span>
-            </Link>
+        </div>
+      </section>
+
+      {/* ── Section 2: Ground Proof (Before/After Slider) ──── */}
+      <section id="evidence" className="relative py-28 sm:py-36 bg-gradient-to-b from-transparent via-[#081220] to-transparent">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+          <div className="grid lg:grid-cols-12 gap-12 items-center">
+
+            {/* Left Narrative */}
+            <div className="lg:col-span-5">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full glass-pill px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300 border border-emerald-400/40">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <span>Ground Truth Verification</span>
+              </div>
+              <h2 className="font-display text-4xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
+                Inspect Real Civic Work in your city.
+              </h2>
+              <p className="mt-6 text-base text-slate-300 leading-relaxed">
+                Slide to compare the citizen's initial damage report against the verified completion photograph submitted by the municipal field squad. In Nivaran, tickets cannot be closed without an audited after-photo and GPS verification.
+              </p>
+
+              <div className="mt-8 space-y-4">
+                <div className="flex items-start gap-3 rounded-2xl glass-elevated p-4">
+                  <div className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-orange-500/20 text-orange-400 font-mono text-xs font-bold">
+                    ✓
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-white">Geo-Coordinates & EXIF Validation</h4>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Both before and after photos are audited against physical proximity to prevent ghost closures.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-2xl glass-elevated p-4">
+                  <div className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 font-mono text-xs font-bold">
+                    ✓
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-white">Statutory Citizen Dispute Window</h4>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      If the fix is substandard, the citizen can reject resolution within 48 hours to escalate directly to the Commissioner.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-10">
+                <Link
+                  to="/transparency"
+                  className="inline-flex items-center gap-2 text-sm font-bold text-amber-300 hover:text-amber-200 transition"
+                >
+                  <span>Explore the full transparency ledger</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Right Slider */}
+            <div className="lg:col-span-7">
+              <BeforeAfterSlider />
+            </div>
+
           </div>
         </div>
       </section>
 
-      {/* ── SECTION 7: INTERACTIVE BEFORE/AFTER AUDIT PROOF SLIDER ── */}
-      <section id="audit-proof" className={`py-20 border-b transition-colors relative z-10 ${isDark ? 'bg-[#060A14]' : 'bg-slate-50'
-        } border-slate-200 dark:border-slate-800`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="px-3.5 py-1 rounded-full text-xs font-bold font-mono uppercase bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-              Photographic Proof of Governance
-            </span>
-            <h2 className={`font-display text-3xl sm:text-4xl lg:text-5xl font-black mt-2 ${isDark ? 'text-white' : 'text-slate-900'
-              }`}>
-              Audit Case Study: 120 Feet Road
-            </h2>
-            <p className={`text-sm mt-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Full photographic audit, materials stamp, and citizen closure verification. Compare genuine before-and-after photographic evidence.
-            </p>
+      {/* ── Section 3: Live Municipal Feed (Light Telemetry Theme) ── */}
+      <section id="pulse" className="relative py-28 sm:py-36 bg-[#F8FAFC] border-y border-slate-200/90 landing-light-grid overflow-hidden">
+        {/* Soft pastel ambient warmth */}
+        <div className="pointer-events-none absolute bottom-10 right-1/4 h-80 w-80 rounded-full bg-emerald-200/20 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-14">
+            <div>
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-cyan-900 bg-cyan-50/90 border border-cyan-300/80 shadow-sm backdrop-blur-md">
+                <Activity className="h-3.5 w-3.5 text-cyan-600 animate-pulse" />
+                <span>Live Municipal Telemetry</span>
+              </div>
+              <h2 className="font-display text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
+                Real-Time City Redressal Stream
+              </h2>
+              <p className="mt-3 text-base text-slate-600 max-w-xl">
+                Real-time telemetric dispatch link streaming live field triage, automated route assignments, and city-level SLA resolution updates.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-3.5 py-1.5 rounded-full border border-emerald-200 shadow-sm w-fit">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
+              </span>
+              <span>Connected to ULB Dispatch API</span>
+            </div>
           </div>
 
-          {/* Interactive Split Photo Box */}
-          <div className={`p-6 sm:p-8 rounded-3xl border shadow-2xl ${isDark ? 'bg-[#0E1524] border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-            }`}>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              {/* Photo Comparison with Interactive Slider */}
-              <div className="lg:col-span-7">
-                <div className="relative h-80 sm:h-96 rounded-2xl overflow-hidden border border-slate-700 select-none">
-                  {/* After Image (Background) */}
-                  <img
-                    src="/pothole_after.jpg"
-                    alt="Pothole After Repair"
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                  <div className="absolute top-3 right-3 px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-mono font-bold shadow-md z-10">
-                    AFTER: Resolved 01:20 PM
+          <div className="grid gap-6 lg:grid-cols-12">
+
+            {/* GIS Sector Monitor - Real Leaflet Telemetry Map */}
+            <div className="relative min-h-[480px] overflow-hidden rounded-3xl lg:col-span-7 shadow-[0_20px_50px_rgba(15,23,42,0.12)] border border-slate-200 bg-slate-900">
+              {/* Interactive / Live Leaflet Map */}
+              <LiveTelemetryMap mapPins={mapPins} activePoint={liveStream[activeReport]} />
+            </div>
+
+            {/* Live Triage Stream - Crisp Light Luxe Card */}
+            <div className="rounded-3xl landing-light-surface p-6 sm:p-8 lg:col-span-5 shadow-[0_20px_50px_rgba(15,23,42,0.08)] border border-slate-200/90 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-4 mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-cyan-500 animate-ping" />
+                    <p className="text-sm font-bold text-slate-900">Active City Triage Stream</p>
                   </div>
-
-                  {/* Before Image (Clipped with Slider Pos) */}
-                  <div
-                    className="absolute inset-y-0 left-0 overflow-hidden border-r-2 border-white shadow-2xl"
-                    style={{ width: `${sliderPos}%` }}
-                  >
-                    <img
-                      src="/pothole_before.jpg"
-                      alt="Pothole Before Repair"
-                      className="absolute inset-0 w-full h-full object-cover max-w-none"
-                      style={{ width: '100%', height: '100%' }}
-                    />
-                    <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-red-600 text-white text-xs font-mono font-bold shadow-md">
-                      BEFORE: Reported 09:14 AM
-                    </div>
-                  </div>
-
-                  {/* Custom Slider Handle */}
-                  <div
-                    className="absolute inset-y-0 -ml-3 w-6 flex items-center justify-center pointer-events-none z-20"
-                    style={{ left: `${sliderPos}%` }}
-                  >
-                    <div className="w-7 h-7 rounded-full bg-white text-slate-900 shadow-xl border-2 border-orange-500 flex items-center justify-center text-xs font-bold">
-                      ↔
-                    </div>
-                  </div>
-
-                  {/* Input range for dragging */}
-                  <input
-                    type="range"
-                    min="5"
-                    max="95"
-                    value={sliderPos}
-                    onChange={(e) => setSliderPos(e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-ew-resize z-30 w-full h-full"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-slate-400 mt-2 font-mono">
-                  <span>← Drag slider to inspect repair quality →</span>
-                  <span className="text-emerald-500 font-bold">4.2MT Hot Emulsion Compacted</span>
-                </div>
-              </div>
-
-              {/* Case Inspection Summary */}
-              <div className="lg:col-span-5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div>
-                    <span className="text-xs font-mono font-bold text-orange-500">CASE #NAT-7821</span>
-                    <h3 className="font-display font-bold text-lg">Main 120 Feet Road Cavity</h3>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-xs font-mono font-bold">
-                    Fixed in 28h (SLA 48h)
+                  <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">
+                    REAL-TIME UPDATES
                   </span>
                 </div>
 
-                <div className={`p-4 rounded-xl border text-xs leading-relaxed ${isDark ? 'bg-slate-950/70 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
-                  }`}>
-                  <p className="font-bold text-orange-500 mb-1 font-mono uppercase text-[10px]">
-                    Field Inspection Log • Junior Engineer:
-                  </p>
-                  "18cm cavity across bituminous surface repaired using 4.2MT hot bituminous emulsion binder with mechanical roller vibration. Road drainage channel cleared to prevent recurring water accumulation."
+                <div className="space-y-3">
+                  {liveStream.map((report, index) => (
+                    <button
+                      type="button"
+                      key={report.id || index}
+                      onClick={() => setActiveReport(index)}
+                      className={`w-full text-left rounded-2xl p-4 transition-all border ${activeReport === index
+                        ? 'bg-white border-orange-400/60 shadow-[0_8px_20px_rgba(249,115,22,0.12)] ring-1 ring-orange-400/30'
+                        : 'bg-white/60 border-slate-200/80 hover:bg-white hover:border-slate-300 shadow-sm'
+                        }`}
+                    >
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="font-mono font-bold text-orange-600">{report.id}</span>
+                        <span className="text-[10px] font-medium text-slate-500">
+                          {typeof report.time === 'string' && report.time.includes('ago')
+                            ? report.time
+                            : formatRelativeTime(report.time)}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-900 line-clamp-1">{report.title}</h4>
+                      {report.description && (
+                        <p className="text-xs text-slate-600 line-clamp-1 mt-0.5 mb-1 italic">
+                          "{report.description}"
+                        </p>
+                      )}
+                      <p className="text-xs text-slate-500 mt-1 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 truncate max-w-[200px]">
+                          <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{report.location}</span>
+                        </span>
+                        <span className="font-mono text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                          {report.ulb}
+                        </span>
+                      </p>
+                      <div className="mt-3 flex items-center justify-between">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${report.tone === 'orange'
+                            ? 'bg-orange-50 text-orange-700 border border-orange-200'
+                            : report.tone === 'cyan'
+                              ? 'bg-cyan-50 text-cyan-800 border border-cyan-200'
+                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
+                          {report.status}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                      </div>
+                    </button>
+                  ))}
                 </div>
-
-                <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 text-xs">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">Citizen Sign-Off: ★★★★★</span>
-                    <span className="text-[10px] font-mono text-slate-400">Verified via OTP</span>
-                  </div>
-                  <p className={`italic ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    "Normally this pothole stayed broken for four months until winter. Nivaran had workers filling it the next afternoon."
-                  </p>
-                  <p className="text-[10px] font-mono text-slate-400 mt-1">— Citizen Harpreet Singh (Ward 14)</p>
-                </div>
-
-                <Link
-                  to="/register"
-                  className="block text-center w-full py-3 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 shadow-md shadow-orange-600/30 transition"
-                >
-                  Report a Road Pothole in Your Area →
-                </Link>
               </div>
+
+              <Link
+                to={userReportPath}
+                className="mt-6 flex items-center justify-between rounded-xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-orange-300/40 px-4 py-3 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 shadow-sm"
+              >
+                <span>{isUserLoggedIn ? 'Open your live dashboard' : 'Report an issue in your city'}</span>
+                <ArrowRight className="h-4 w-4 text-orange-600" />
+              </Link>
             </div>
+
           </div>
         </div>
       </section>
 
-      {/* ── SECTION 8: PUBLIC AGENCY PERFORMANCE MATRIX ─────────────── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 relative z-10">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <div>
-            <span className="text-[10px] font-mono font-bold uppercase text-orange-500">DEPARTMENTAL COMPLIANCE</span>
-            <h2 className={`font-display text-3xl sm:text-4xl font-black mt-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Public Agency Performance Matrix
-            </h2>
-            <p className={`text-xs sm:text-sm mt-1 max-w-xl ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              Live SLAs tracked by the statutory Right to Service Commission oversight dashboard.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-slate-400">Updated Hourly • Real-Time Redressal</span>
-        </div>
+      {/* ── Section 4: A Civic Atelier (The Nivaran Journal) ── */}
+      <section id="chapters" className="relative min-h-[780px] overflow-hidden bg-black transition-all duration-1000 sm:min-h-[900px]">
+        {allChapters.map((chapter, index) => (
+          <img
+            key={chapter._id || chapter.id || `${chapter.label}-${index}`}
+            src={chapter.image}
+            alt={chapter.title}
+            className={`absolute inset-0 h-full w-full object-cover transition-all duration-[1400ms] ${activeChapter === index ? 'scale-100 opacity-100' : 'scale-110 opacity-0 pointer-events-none'
+              }`}
+          />
+        ))}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Card 1: Municipal Corporation */}
-          <div className={`p-6 rounded-3xl border transition-all ${isDark ? 'bg-[#0B111E] border-slate-800' : 'bg-white border-slate-200 shadow-md'
-            }`}>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-mono font-bold uppercase text-slate-400">MUNICIPAL CORPORATION</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                ● Exemplary
+        <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/60 to-black/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/40" />
+
+        <div className="relative mx-auto flex min-h-[780px] max-w-7xl flex-col justify-between px-5 py-16 sm:min-h-[900px] sm:px-8 sm:py-24 lg:px-10 z-10">
+
+          <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[.25em] text-white/70">
+            <span className="flex items-center gap-4">
+              <span className="font-mono text-amber-400 bg-orange-500/20 px-2.5 py-0.5 rounded-lg border border-orange-400/30">
+                04
               </span>
-            </div>
-            <h3 className={`font-display font-bold text-lg mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Civil Works & Sanitation
-            </h3>
-            <p className="text-xs text-slate-400 mb-6">Roads, Parks, Streetlights, Solid Waste</p>
-
-            <div className="grid grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase">AVG TRIAGE</span>
-                <p className="font-display font-black text-2xl text-orange-500">31.2 hrs</p>
-              </div>
-              <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase">RESOLUTION</span>
-                <p className="font-display font-black text-2xl text-emerald-500">93.8%</p>
-              </div>
-            </div>
-
-            <div className="pt-4 flex items-center justify-between text-xs font-mono">
-              <span className="text-slate-400">On-time SLA Compliance:</span>
-              <span className="font-bold text-emerald-500">96.4%</span>
-            </div>
-            <div className="mt-2 h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-500 rounded-full" style={{ width: '96.4%' }} />
-            </div>
+              <span className="h-px w-12 bg-orange-400/50" />
+              <span className="text-white">A Civic Atelier</span>
+            </span>
+            <span className="hidden sm:flex items-center gap-2 text-slate-400">
+              <BookOpen className="h-3.5 w-3.5 text-amber-400" />
+              <span>The Nivaran Journal · 2026 Sovereign Edition</span>
+            </span>
           </div>
 
-          {/* Card 2: Power Grid */}
-          <div className={`p-6 rounded-3xl border transition-all ${isDark ? 'bg-[#0B111E] border-slate-800' : 'bg-white border-slate-200 shadow-md'
-            }`}>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-mono font-bold uppercase text-slate-400">POWER DISTRIBUTION GRID</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                ● Leader
-              </span>
-            </div>
-            <h3 className={`font-display font-bold text-lg mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              State Power Distribution
-            </h3>
-            <p className="text-xs text-slate-400 mb-6">Transformers, Loose High-Tension Wires, Outages</p>
+          <div className="grid gap-12 lg:grid-cols-[1fr_320px] lg:items-end">
 
-            <div className="grid grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase">AVG TRIAGE</span>
-                <p className="font-display font-black text-2xl text-orange-500">14.6 hrs</p>
+            <div className="max-w-2xl text-white">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-400/40 bg-orange-500/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-amber-300 backdrop-blur-md">
+                <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-ping" />
+                <span>{allChapters[activeChapter]?.label}</span>
               </div>
-              <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase">RESOLUTION</span>
-                <p className="font-display font-black text-2xl text-emerald-500">97.1%</p>
-              </div>
-            </div>
 
-            <div className="pt-4 flex items-center justify-between text-xs font-mono">
-              <span className="text-slate-400">On-time SLA Compliance:</span>
-              <span className="font-bold text-emerald-500">98.2%</span>
-            </div>
-            <div className="mt-2 h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-500 rounded-full" style={{ width: '98.2%' }} />
-            </div>
-          </div>
-
-          {/* Card 3: Water & Sewerage Board */}
-          <div className={`p-6 rounded-3xl border transition-all ${isDark ? 'bg-[#0B111E] border-slate-800' : 'bg-white border-slate-200 shadow-md'
-            }`}>
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-mono font-bold uppercase text-slate-400">WATER SUPPLY & SEWERAGE</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                ● Monitored
-              </span>
-            </div>
-            <h3 className={`font-display font-bold text-lg mb-1 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              Water & Sewerage Board
-            </h3>
-            <p className="text-xs text-slate-400 mb-6">Pipe Bursts, Stagnant Sewage, Drain Desilting</p>
-
-            <div className="grid grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase">AVG TRIAGE</span>
-                <p className="font-display font-black text-2xl text-orange-500">46.8 hrs</p>
-              </div>
-              <div>
-                <span className="text-[10px] font-mono text-slate-400 uppercase">RESOLUTION</span>
-                <p className="font-display font-black text-2xl text-amber-500">86.2%</p>
-              </div>
-            </div>
-
-            <div className="pt-4 flex items-center justify-between text-xs font-mono">
-              <span className="text-slate-400">On-time SLA Compliance:</span>
-              <span className="font-bold text-amber-500">89.0%</span>
-            </div>
-            <div className="mt-2 h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div className="h-full bg-amber-500 rounded-full" style={{ width: '89.0%' }} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── SECTION 9: STATUTORY ESCALATION GUARANTEE BANNER ──────── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 relative z-10">
-        <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-[#0B1528] via-[#0E203E] to-[#0A101D] text-white border border-slate-800 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 rounded-full bg-orange-600/10 blur-3xl pointer-events-none" />
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-            <div className="lg:col-span-8 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/20 text-orange-400 text-xs font-mono font-bold">
-                <span>⚖️</span>
-                <span>STATE STATUTORY MANDATE</span>
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-black tracking-tight leading-tight">
-                Every reported issue is legally time-bound. <br />
-                No discretion, no excuses.
+              <h2
+                key={allChapters[activeChapter]?.title}
+                className="font-serif text-5xl font-normal leading-[.98] tracking-[-.04em] sm:text-7xl lg:text-[6.2rem] text-white"
+              >
+                {allChapters[activeChapter]?.title}
               </h2>
-              <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Under Section 7 of the Right to Service (RTS) Act, if an unaddressed issue is not redressed within the statutory window without audited justification, the Nivaran Mesh triggers an automatic escalation report directly to the Municipal Commissioner's office.
+
+              <p className="mt-8 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
+                {allChapters[activeChapter]?.body}
               </p>
-              <div className="pt-2 flex flex-wrap gap-3">
+
+              {/* Optional tag badge (from DB civic updates) */}
+              {allChapters[activeChapter]?.tag && (
+                <div className="mt-4">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 border border-amber-400/30 text-amber-200 uppercase tracking-wider">
+                    {allChapters[activeChapter].tag}
+                  </span>
+                </div>
+              )}
+
+              {/* Optional external link (from DB civic updates) */}
+              {allChapters[activeChapter]?.link && (
+                <a
+                  href={allChapters[activeChapter].link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-amber-300 hover:text-white transition"
+                >
+                  <span>{allChapters[activeChapter].linkText || 'Read More'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </a>
+              )}
+
+              <div className="mt-10 flex items-center gap-4">
                 <Link
                   to="/register"
-                  className="px-6 py-3 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 shadow-lg shadow-orange-600/30 transition"
+                  className="group inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 px-6 py-3.5 text-xs font-bold uppercase tracking-[.18em] text-white backdrop-blur-xl transition hover:bg-[#E65100] hover:text-white hover:border-orange-500 hover:scale-105"
                 >
-                  File Grievance Now →
+                  <span>Begin your report</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                 </Link>
                 <Link
                   to="/transparency"
-                  className="px-5 py-3 rounded-xl font-bold text-xs border border-slate-700 hover:bg-slate-800 transition text-slate-200"
+                  className="text-xs font-bold uppercase tracking-[.18em] text-amber-300 hover:text-white transition"
                 >
-                  View RTS Escalation Rules
+                  View Public Ledger →
                 </Link>
               </div>
+
+              {/* Modern Carousel Controls */}
+              <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  {allChapters.map((chapter, index) => (
+                    <button
+                      key={chapter._id || chapter.id || `${chapter.label}-${index}`}
+                      type="button"
+                      onClick={() => setActiveChapter(index)}
+                      aria-label={`Go to ${chapter.label}`}
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        activeChapter === index
+                          ? 'w-8 bg-gradient-to-r from-[#E65100] to-amber-400 shadow-[0_0_12px_rgba(230,81,0,0.6)]'
+                          : 'w-2 bg-white/25 hover:bg-white/50'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-xs text-slate-400">
+                    <strong className="text-amber-300">{String(activeChapter + 1).padStart(2, '0')}</strong> / {String(allChapters.length).padStart(2, '0')}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveChapter((prev) => (prev - 1 + allChapters.length) % allChapters.length)}
+                      aria-label="Previous chapter"
+                      className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 backdrop-blur-md"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveChapter((prev) => (prev + 1) % allChapters.length)}
+                      aria-label="Next chapter"
+                      className="w-10 h-10 rounded-full bg-gradient-to-br from-[#E65100] to-[#FF7A00] hover:brightness-110 text-white flex items-center justify-center shadow-[0_6px_18px_rgba(230,81,0,0.35)] transition-all hover:scale-105 active:scale-95"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Escalation Matrix Steps */}
-            <div className="lg:col-span-4 space-y-2.5">
-              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-3 text-xs">
-                <span className="w-8 h-8 rounded-full bg-orange-500/20 text-orange-400 font-mono font-bold flex items-center justify-center text-xs flex-shrink-0">
-                  01
-                </span>
-                <div>
-                  <p className="font-bold">Hour 0 – 24: Ward Junior Engineer</p>
-                  <p className="text-[10px] text-slate-400">Direct dispatch of field repair team</p>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-3 text-xs">
-                <span className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-400 font-mono font-bold flex items-center justify-center text-xs flex-shrink-0">
-                  02
-                </span>
-                <div>
-                  <p className="font-bold">Hour 48: Sub-Divisional Officer</p>
-                  <p className="text-[10px] text-slate-400">Second alert with contractor penalty trigger</p>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center gap-3 text-xs">
-                <span className="w-8 h-8 rounded-full bg-red-500/20 text-red-400 font-mono font-bold flex items-center justify-center text-xs flex-shrink-0">
-                  03
-                </span>
-                <div>
-                  <p className="font-bold">Hour 72: Municipal Commissioner</p>
-                  <p className="text-[10px] text-slate-400">Formal show-cause inquiry as per statutory act</p>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* ── SECTION 10: NATIONAL CIVIC FOOTER ───────────────────────── */}
-      <footer className={`border-t py-14 transition-colors relative z-10 ${isDark ? 'bg-[#06090F] border-slate-900 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-600'
-        }`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
-            <div className="space-y-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-orange-600 flex items-center justify-center text-white text-base shadow-sm">
-                  🏛️
-                </div>
-                <span className={`font-display font-black text-xl ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  Nivaran
+      {/* ── Section 5: Multi-Tenant Stakeholder Pathways (Refined Architectural Light Gallery) ────── */}
+      <section id="pathways" className="relative py-28 sm:py-36 bg-[#F8FAFC] text-slate-900 border-t border-slate-200/90 overflow-hidden">
+        {/* Soft Background Accents */}
+        <div className="landing-light-grid absolute inset-0 opacity-40 pointer-events-none" />
+        <div className="pointer-events-none absolute top-10 left-[15%] h-[460px] w-[460px] rounded-full bg-gradient-to-br from-amber-100/50 to-orange-100/30 blur-[130px]" />
+        <div className="pointer-events-none absolute bottom-10 right-[10%] h-[500px] w-[500px] rounded-full bg-gradient-to-tl from-orange-100/35 via-amber-50/30 to-transparent blur-[140px]" />
+
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 z-10">
+
+          {/* Section Header */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-16">
+            <div className="max-w-2xl">
+              <div className="mb-4 inline-flex items-center gap-2.5 rounded-full border border-orange-200 bg-orange-50/80 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-orange-800 shadow-sm backdrop-blur-md">
+                <Layers className="h-3.5 w-3.5 text-[#E65100]" />
+                <span>Multi-Tenant Architecture</span>
+                <span className="h-1 w-1 rounded-full bg-orange-400" />
+                <span className="text-[10px] text-orange-700/80 font-mono">3 DEDICATED DOMAINS</span>
+              </div>
+              <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight leading-[1.08]">
+                Sovereign Portals For{' '}
+                <span className="bg-gradient-to-r from-[#E65100] via-[#FF7A00] to-amber-600 bg-clip-text text-transparent">
+                  Every Civic Stakeholder.
                 </span>
-                <span className="text-xs text-slate-400 font-mono">/ Digital Bharat</span>
-              </div>
-              <p className="text-xs leading-relaxed">
-                An independent civic platform connecting citizens and municipal administrations across India for transparent, SLA-enforced governance.
-              </p>
-              <div className="space-y-1 text-[11px] font-mono">
-                <p className="text-emerald-500 font-bold">● 80 Wards in Active Telemetry Sync</p>
-                <p className="text-slate-400">● Right to Service (RTS) Act Compliant</p>
-              </div>
+              </h2>
             </div>
-
-            <div>
-              <p className={`font-bold text-xs uppercase tracking-wider mb-3 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                Citizen Services
+            <div className="lg:max-w-md">
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
+                Nivaran eliminates administrative friction with tailored operational environments—giving citizens verified agency, the public radical transparency, and field squads sovereign dispatch tools.
               </p>
-              <ul className="space-y-2 text-xs">
-                <li><Link to="/register" className="hover:text-orange-500 transition">Track Ward Status</Link></li>
-                <li><Link to="/register" className="hover:text-orange-500 transition">Roads & Potholes</Link></li>
-                <li><Link to="/register" className="hover:text-orange-500 transition">Sanitation & Solid Waste</Link></li>
-                <li><Link to="/register" className="hover:text-orange-500 transition">Water & Sewage Redressal</Link></li>
-                <li><Link to="/transparency" className="hover:text-orange-500 transition">Public Budget Ledger</Link></li>
-              </ul>
-            </div>
-
-            <div>
-              <p className={`font-bold text-xs uppercase tracking-wider mb-3 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                Administration
-              </p>
-              <ul className="space-y-2 text-xs">
-                <li><Link to="/login" className="hover:text-orange-500 transition">Zone Commissioner Portal</Link></li>
-                <li><Link to="/login" className="hover:text-orange-500 transition">Ward Councillor Roster</Link></li>
-                <li><Link to="/transparency" className="hover:text-orange-500 transition">SLA Escalation Matrix</Link></li>
-                <li><Link to="/transparency" className="hover:text-orange-500 transition">Open Data API & SDK</Link></li>
-                <li><Link to="/login" className="hover:text-orange-500 transition">Field Worker Dispatch</Link></li>
-              </ul>
-            </div>
-
-            <div className={`p-5 rounded-2xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
-              }`}>
-              <p className="text-[10px] font-mono uppercase font-bold text-orange-600 mb-1">
-                Emergency Helplines
-              </p>
-              <p className="text-[10px] uppercase font-bold text-slate-400">
-                Municipal Control Room
-              </p>
-              <p className={`text-xl font-black font-display mt-0.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                1800-180-2626
-              </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Toll Free • 24x7 National Redressal Desk</p>
-              <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-500 space-y-0.5 font-mono">
-                <p>Police Emergency: 100 / 112</p>
-                <p>Fire: 101 • Ambulance: 108</p>
+              <div className="mt-4 flex items-center gap-4 text-xs font-mono text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Zero Shared Credentials
+                </span>
+                <span className="text-slate-300">•</span>
+                <span>Role-Based Access</span>
               </div>
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
-            <span>© {new Date().getFullYear()} Nivaran Civic OS • Engineered under National Smart City Open Standards.</span>
-            <div className="flex items-center gap-4 text-slate-500">
-              <Link to="/transparency" className="hover:text-orange-500 transition">Privacy Framework</Link>
-              <span>•</span>
-              <Link to="/transparency" className="hover:text-orange-500 transition">Terms of Service</Link>
-              <span>•</span>
-              <Link to="/transparency" className="hover:text-orange-500 transition">Public Audit Node</Link>
+          {/* Modern Minimal Architectural Cards Grid */}
+          <div className="grid gap-6 lg:grid-cols-3 items-stretch">
+            {pathways.map((pw) => {
+              const Icon = pw.icon
+              const dynamicLink = isUserLoggedIn
+                ? (pw.link === '/transparency' ? '/transparency' : userPortalPath)
+                : pw.link
+
+              return (
+                <div
+                  key={pw.id}
+                  className="group relative flex flex-col justify-between rounded-2xl bg-white border border-slate-200/90 shadow-[0_2px_12px_-2px_rgba(15,23,42,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_16px_32px_-8px_rgba(15,23,42,0.08)]"
+                >
+                  <div className="p-7 sm:p-8 flex-1 flex flex-col justify-between">
+                    <div>
+                      {/* Top Row: Icon + Role Tag + Domain Index */}
+                      <div className="flex items-center justify-between pb-5 border-b border-slate-100 mb-6">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 border border-slate-200/80 text-slate-700 shadow-2xs transition-all duration-300 group-hover:bg-[#E65100] group-hover:text-white group-hover:border-[#E65100]">
+                            <Icon className="h-5 w-5 stroke-[1.8]" />
+                          </div>
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-semibold tracking-wide text-slate-600 bg-slate-50 border border-slate-200/70">
+                            {pw.roleTag}
+                          </span>
+                        </div>
+                        <span className="font-mono text-xs font-semibold text-slate-400">
+                          {pw.number}
+                        </span>
+                      </div>
+
+                      {/* Title & Tagline */}
+                      <div className="mb-5">
+                        <h3 className="font-display text-xl font-bold text-slate-900 tracking-tight mb-1.5 group-hover:text-[#E65100] transition-colors">
+                          {pw.title}
+                        </h3>
+                        <p className="text-xs text-slate-500 leading-relaxed font-normal">
+                          {pw.tagline}
+                        </p>
+                      </div>
+
+                      {/* Features List */}
+                      <div className="space-y-2.5 mb-8">
+                        {pw.features.map((feat, fIdx) => (
+                          <div key={fIdx} className="flex items-start gap-2.5">
+                            <span className="mt-1.5 h-1 w-1 rounded-full bg-slate-400 shrink-0 group-hover:bg-[#E65100] transition-colors" />
+                            <span className="text-xs text-slate-600 leading-relaxed">
+                              {feat}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Key Metric + Direct Action */}
+                    <div className="pt-5 border-t border-slate-100 flex items-center justify-between mt-auto">
+                      <div>
+                        <div className="text-sm font-bold font-display tracking-tight text-slate-900">
+                          {pw.stat}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                          {pw.statSub}
+                        </div>
+                      </div>
+
+                      <Link
+                        to={dynamicLink}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200/80 transition-all duration-200 hover:bg-[#E65100] hover:text-white hover:border-[#E65100] shadow-2xs group-hover:border-slate-300"
+                      >
+                        <span>{pw.action}</span>
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+        </div>
+      </section>
+
+      {/* ── Section 6: Sovereign Civic Infrastructure CTA ─── */}
+      <section className="relative overflow-hidden bg-[#F8FAFC] border-t border-slate-200/80">
+
+        {/* Top tricolor accent bar */}
+        <div className="absolute top-0 left-0 right-0 h-[3px] flex">
+          <div className="flex-1 bg-[#E65100]" />
+          <div className="flex-1 bg-slate-300/60" />
+          <div className="flex-1 bg-[#00875A]" />
+        </div>
+
+        {/* Subtle warm grid */}
+        <div className="pointer-events-none absolute inset-0 landing-light-grid opacity-70" />
+        {/* Warm ambient pastel blobs */}
+        <div className="pointer-events-none absolute -top-32 -right-32 h-72 w-72 rounded-full bg-orange-100/60 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-32 h-72 w-72 rounded-full bg-emerald-100/50 blur-3xl" />
+
+        <div className="relative mx-auto max-w-6xl px-5 sm:px-8 lg:px-10 pt-20 pb-16 sm:pt-28 sm:pb-24">
+
+          {/* ── Top badge row ── */}
+          <div className="flex flex-col items-center text-center mb-16">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-orange-50 border border-orange-200/80 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-orange-800 shadow-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-pulse" />
+              Sovereign Civic Infrastructure
+            </div>
+
+            <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.08] max-w-3xl">
+              Your city.
+              <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#E65100] via-[#FF7A00] to-amber-500">
+                Your voice.
+              </span>
+              <br />
+              <span className="text-slate-500 font-light italic">On the record.</span>
+            </h2>
+
+            <p className="mt-6 max-w-lg text-base text-slate-600 leading-relaxed">
+              Built on India's Right to Service Act — every complaint carries legal weight, a binding 48-hour SLA clock, and a public resolution trail.
+            </p>
+          </div>
+
+
+          {/* ── Main CTA ── */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+            {isUserLoggedIn ? (
+              <Link
+                to={userPortalPath}
+                className="group inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-sm font-bold text-white shadow-[0_8px_30px_rgba(230,81,0,0.35)] transition hover:scale-105 hover:shadow-[0_12px_40px_rgba(230,81,0,0.5)] active:scale-95"
+                style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 60%, #E65100 100%)' }}
+              >
+                <span>Open {userRoleLabel} Dashboard</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/register"
+                  className="group inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-sm font-bold text-white shadow-[0_8px_30px_rgba(230,81,0,0.35)] transition hover:scale-105 hover:shadow-[0_12px_40px_rgba(230,81,0,0.5)] active:scale-95"
+                  style={{ background: 'linear-gradient(135deg, #E65100 0%, #FF7A00 60%, #E65100 100%)' }}
+                >
+                  <span>Create Free Account</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2.5 rounded-full px-8 py-3.5 text-sm font-semibold text-slate-700 border border-slate-300/80 bg-white hover:bg-slate-50 hover:border-slate-400/80 transition shadow-sm"
+                >
+                  <span>Municipal Staff Login</span>
+                </Link>
+              </>
+            )}
+          </div>
+
+          {/* ── Statutory footnote ── */}
+          <p className="mt-8 text-center text-[11px] text-slate-400 font-mono tracking-wider">
+            Municipal SLA & Accountability Framework · Location-Based Deduplication · Zero Tolerance SLA
+          </p>
+
+        </div>
+      </section>
+
+      {/* ── Official Sovereign Footer ────────────────────────── */}
+      <footer className="border-t border-white/10 bg-[#04070d] px-5 py-12 text-slate-400 sm:px-8 lg:px-10">
+        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 sm:flex-row sm:items-center">
+
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E65100] font-display font-black text-white border border-amber-300/40">
+              N
+            </div>
+            <div>
+              <span className="font-display text-lg font-bold text-white tracking-tight">
+                Nivaran<span className="text-[#FF7A00]">.</span>
+              </span>
+              <p className="text-[11px] text-slate-400">National Civic Issue Reporting & Resolution Platform · Municipal SLA & Accountability Framework</p>
             </div>
           </div>
+
+          <div className="flex flex-wrap gap-6 text-xs font-semibold">
+            {isUserLoggedIn ? (
+              <Link to={userPortalPath} className="text-amber-300 font-bold transition hover:text-white">
+                Dashboard ({userRoleLabel})
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="transition hover:text-white">
+                  Sign In
+                </Link>
+                <Link to="/register" className="transition hover:text-white">
+                  Register
+                </Link>
+              </>
+            )}
+            <Link to="/about" className="transition hover:text-white">
+              About
+            </Link>
+            <Link to="/contact" className="transition hover:text-white">
+              Contact Us
+            </Link>
+            <Link to="/transparency" className="transition hover:text-white">
+              Public Ledger
+            </Link>
+            <Link to="/privacy" className="transition hover:text-white">
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className="transition hover:text-white">
+              Terms
+            </Link>
+            <a href="#how-it-works" className="transition hover:text-white">
+              How It Works
+            </a>
+            <a href="#chapters" className="transition hover:text-white">
+              Civic Atelier
+            </a>
+          </div>
+
+          <p className="text-xs text-slate-500 font-mono">
+            Municipal SLA & Accountability Framework · © {new Date().getFullYear()} Nivaran
+          </p>
         </div>
       </footer>
-    </div>
+
+    </main>
   )
 }

@@ -42,6 +42,8 @@ export async function checkForDuplicate(newReportData) {
     municipality,
     status: { $in: ['reported', 'acknowledged', 'in_progress'] },
     createdAt: { $gte: cutoffDate },
+    // Phase 8a: exclude flagged and rejected reports from duplicate matching
+    'moderation.state': { $nin: ['flagged', 'rejected'] },
   }
 
   // Attempt geo-prefilter first (requires 2dsphere index + geoPoint field on existing docs)

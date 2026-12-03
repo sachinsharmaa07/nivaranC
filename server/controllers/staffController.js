@@ -2,6 +2,8 @@ import User from '../models/User.js'
 import Report from '../models/Report.js'
 import Department from '../models/Department.js'
 import AuditLog from '../models/AuditLog.js'
+import { presentReportForRole } from '../utils/presentReport.js'
+import { sendControllerError } from '../utils/redact.js'
 import { scopeFilter, findInScope } from '../utils/scope.js'
 import { notifyAdmins } from '../utils/notify.js'
 import {
@@ -32,6 +34,7 @@ export const getAllStaff = async (req, res) => {
           municipality: filter.municipality,
           assignedTo: staff._id,
           status: { $ne: 'resolved' },
+          'moderation.state': { $nin: ['flagged', 'rejected'] },
         })
 
         // Find all resolved reports for stats
@@ -39,6 +42,7 @@ export const getAllStaff = async (req, res) => {
           municipality: filter.municipality,
           assignedTo: staff._id,
           status: 'resolved',
+          'moderation.state': { $ne: 'rejected' },
         }).select('rating')
 
         const totalResolved = resolvedReports.length
@@ -65,6 +69,7 @@ export const getAllStaff = async (req, res) => {
           department: staff.department,
           isVerified: staff.isVerified,
           createdAt: staff.createdAt,
+          profilePhoto: staff.profilePhoto?.url || null,
           openTicketsCount,
           totalResolved,
           ratedCount: ratedReports.length,
@@ -75,8 +80,7 @@ export const getAllStaff = async (req, res) => {
 
     res.status(200).json({ staff: staffStats })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff members' })
+    return sendControllerError(res, error, 'Server error fetching staff members', 'getAllStaff error:')
   }
 }
 
@@ -101,6 +105,7 @@ export const getStaffTickets = async (req, res) => {
     const queryFilter = {
       municipality: filter.municipality,
       assignedTo: id,
+      'moderation.state': { $nin: ['flagged', 'rejected'] },
     }
 
     const [tickets, total] = await Promise.all([
@@ -124,13 +129,13 @@ export const getStaffTickets = async (req, res) => {
         department: staff.department,
         isVerified: staff.isVerified,
         createdAt: staff.createdAt,
+        profilePhoto: staff.profilePhoto?.url || null,
       },
-      tickets,
+      tickets: tickets.map((t) => presentReportForRole(t, { role: 'admin', userId: req.user.userId })),
       pagination: buildPagination({ page, limit, total }),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff ticket history' })
+    return sendControllerError(res, error, 'Server error fetching staff ticket history', 'getStaffTickets error:')
   }
 }
 
@@ -183,8 +188,7 @@ export const getStaffApplications = async (req, res) => {
       totalPages: Math.ceil(total / limit),
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error fetching staff applications' })
+    return sendControllerError(res, error, 'Server error fetching staff applications', 'getStaffApplications error:')
   }
 }
 
@@ -204,8 +208,8 @@ export const approveStaffApplication = async (req, res) => {
       return res.status(404).json({ message: 'Staff application not found' })
     }
 
-    if (applicant.applicationStatus !== 'pending') {
-      return res.status(400).json({ message: 'Only pending applications can be approved' })
+    if (!['pending', 'rejected'].includes(applicant.applicationStatus)) {
+      return res.status(400).json({ message: 'Only pending or rejected applications can be approved' })
     }
 
     // Optional: change department
@@ -262,8 +266,7 @@ export const approveStaffApplication = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error approving staff application' })
+    return sendControllerError(res, error, 'Server error approving staff application', 'approveStaffApplication error:')
   }
 }
 
@@ -271,11 +274,11 @@ export const approveStaffApplication = async (req, res) => {
 export const rejectStaffApplication = async (req, res) => {
   try {
     const { id } = req.params
-    const { reason } = req.body
+    const reason = (req.body.reason || req.body.rejectionReason || '').trim()
     const adminUser = req.user
 
-    if (!reason || reason.trim().length < 10) {
-      return res.status(400).json({ message: 'Rejection reason must be at least 10 characters' })
+    if (!reason || reason.length < 5) {
+      return res.status(400).json({ message: 'Rejection reason must be at least 5 characters' })
     }
 
     const applicant = await findInScope(User, req, id, [
@@ -329,8 +332,7 @@ export const rejectStaffApplication = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error rejecting staff application' })
+    return sendControllerError(res, error, 'Server error rejecting staff application', 'rejectStaffApplication error:')
   }
 }
 
@@ -338,10 +340,10 @@ export const rejectStaffApplication = async (req, res) => {
 export const revokeStaff = async (req, res) => {
   try {
     const { id } = req.params
-    const { reason } = req.body
+    const reason = (req.body.reason || req.body.revocationReason || '').trim()
     const adminUser = req.user
 
-    if (!reason || !reason.trim()) {
+    if (!reason) {
       return res.status(400).json({ message: 'Revocation reason is required' })
     }
 
@@ -411,8 +413,7 @@ export const revokeStaff = async (req, res) => {
       releasedTickets: releasedCount,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error revoking staff member' })
+    return sendControllerError(res, error, 'Server error revoking staff member', 'revokeStaff error:')
   }
 }
 
@@ -462,7 +463,6 @@ export const reconsiderStaffApplication = async (req, res) => {
       },
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error reconsidering staff application' })
+    return sendControllerError(res, error, 'Server error reconsidering staff application', 'reconsiderStaffApplication error:')
   }
 }

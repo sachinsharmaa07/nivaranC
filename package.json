@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "canvas-confetti": "^1.9.4",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.74.0"
+  }
+}

@@ -13,7 +13,7 @@ const resetDatabase = async () => {
       console.error('To proceed, use: node resetDb.js --confirm')
       process.exit(1)
     }
-
+    console.log("okay");
     await connectDB()
 
     const dbName = mongoose.connection.name

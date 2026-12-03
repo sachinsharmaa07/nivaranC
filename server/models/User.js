@@ -23,9 +23,21 @@ const userSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Municipality',
     required: function () {
-      return this.role !== 'superadmin'
+      return this.role !== 'superadmin' && this.jurisdictionStatus !== 'pending_expansion'
     },
+    default: null,
     index: true,
+  },
+  jurisdictionStatus: {
+    type: String,
+    enum: ['active', 'pending_expansion'],
+    default: 'active',
+    index: true,
+  },
+  requestedCity: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'CityRequest',
+    default: null,
   },
   homeAddress: {
     text: {
@@ -157,6 +169,82 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
     index: true,
+  },
+  // ── Phase 8a: Lockout fields ─────────────────────────────────────────────
+  failedLoginAttempts: {
+    type: Number,
+    default: 0,
+  },
+  lockoutUntil: {
+    type: Date,
+    default: null,
+  },
+  lastFailedLoginAt: {
+    type: Date,
+    default: null,
+  },
+  otpAttempts: {
+    type: Number,
+    default: 0,
+  },
+  // ── Phase 8a: Moderation restriction fields ──────────────────────────────
+  moderationStrikes: {
+    type: Number,
+    default: 0,
+  },
+  reportingRestrictedUntil: {
+    type: Date,
+    default: null,
+  },
+  isRestricted: {
+    type: Boolean,
+    default: false,
+  },
+  restrictedUntil: {
+    type: Date,
+    default: null,
+  },
+  restrictionReason: {
+    type: String,
+    default: null,
+  },
+  // ── Phase 8c: Consent, age confirmation, OTP purpose & deletion ──────────
+  consent: {
+    privacyVersion: { type: String, default: null },
+    termsVersion: { type: String, default: null },
+    acceptedAt: { type: Date, default: null },
+  },
+  ageConfirmed: {
+    type: Boolean,
+    default: false,
+  },
+  deletedAt: {
+    type: Date,
+    default: null,
+    index: true,
+  },
+  otpPurpose: {
+    type: String,
+    enum: ['register', 'delete_account', 'change_email', null],
+    default: null,
+  },
+  pendingEmail: {
+    type: String,
+    default: null,
+  },
+  // ── Profile photo (ImageKit) ─────────────────────────────────────────────
+  profilePhoto: {
+    url: { type: String, default: null },
+    fileId: { type: String, default: null },
+  },
+  // ── Messaging moderation & notification preferences ──────────────────────
+  messagingBlockedUntil: {
+    type: Date,
+    default: null,
+  },
+  messageEmailNotifications: {
+    type: Boolean,
+    default: true,
   },
 }, {
   timestamps: true,

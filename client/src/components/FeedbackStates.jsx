@@ -11,6 +11,8 @@ export function LoadingSpinner({ message = 'Loading…' }) {
   )
 }
 
+
+
 export function EmptyState({ title = 'No records found', description, actionLabel, onAction, icon = '📋' }) {
   return (
     <div className="card-nivaran p-8 sm:p-12 text-center my-4">
@@ -43,3 +45,6 @@ export function ErrorAlert({ message, onRetry }) {
     </div>
   )
 }
+
+export const LoadingState = LoadingSpinner
+export const ErrorState = ErrorAlert

@@ -28,6 +28,11 @@ const cityRequestSchema = new mongoose.Schema(
       enum: ['open', 'planned', 'added', 'dismissed'],
       default: 'open',
     },
+    notes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     firstRequestedAt: {
       type: Date,
       default: Date.now,
@@ -41,6 +46,23 @@ const cityRequestSchema = new mongoose.Schema(
         emailHash: {
           type: String,
           required: true,
+        },
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          default: null,
+        },
+        userName: {
+          type: String,
+          default: '',
+        },
+        userEmail: {
+          type: String,
+          default: '',
+        },
+        userPhone: {
+          type: String,
+          default: '',
         },
         at: {
           type: Date,

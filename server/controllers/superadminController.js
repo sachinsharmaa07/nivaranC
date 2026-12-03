@@ -30,18 +30,24 @@ import User from '../models/User.js'
 import AuditLog from '../models/AuditLog.js'
 import Report from '../models/Report.js'
 import CityRequest from '../models/CityRequest.js'
+import CivicUpdate from '../models/CivicUpdate.js'
+import { uploadPhoto } from '../services/photoStorage.js'
+import { maskEmail, emitLog, redactError, sendControllerError } from '../utils/redact.js'
+import { getGrievanceOfficerConfig } from '../constants/legal.js'
 import { createDefaultDepartments, seedAgenciesForCity } from '../utils/departments.js'
 import { getCityStatus, getBulkCityStatus } from '../utils/cityStatus.js'
 import {
   sendCityAdminInviteEmail,
   sendPasswordChangedEmail,
+  sendAdminSuspendedEmail,
+  sendAdminReactivatedEmail,
 } from '../utils/sendEmail.js'
 
 // ──────────────────────────────────────────────
 // Helpers
 // ──────────────────────────────────────────────
 
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173'
+const CLIENT_URL = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim()
 
 /** Write an audit log entry. Never throws – logs error on failure. */
 const audit = async (actor, action, opts = {}) => {
@@ -56,7 +62,7 @@ const audit = async (actor, action, opts = {}) => {
       ip: opts.ip || null,
     })
   } catch (err) {
-    console.error('[AuditLog] Failed to write audit entry:', err.message)
+    emitLog('error', '[AuditLog] Failed to write audit entry:', redactError(err))
   }
 }
 
@@ -599,12 +605,44 @@ export const listAuditLog = async (req, res) => {
     ])
 
     res.json({
-      data: logs,
+      data: logs.map((l) => ({
+        ...l,
+        actorEmail: l.actorEmail ? maskEmail(l.actorEmail) : l.actorEmail,
+        targetUser: l.targetUser && typeof l.targetUser === 'object'
+          ? {
+            _id: l.targetUser._id,
+            name: l.targetUser.name,
+            ...(l.targetUser.email ? { email: maskEmail(l.targetUser.email) } : {}),
+          }
+          : l.targetUser,
+      })),
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
     })
   } catch (err) {
     console.error('listAuditLog error:', err)
     res.status(500).json({ message: 'Server error listing audit log' })
+  }
+}
+
+
+
+function buildSuperAdminSetupStatus() {
+  return {
+    grievanceOfficerConfigured: Boolean(
+      process.env.GRIEVANCE_OFFICER_NAME &&
+      process.env.GRIEVANCE_OFFICER_EMAIL &&
+      process.env.GRIEVANCE_OFFICER_ADDRESS
+    ),
+    deploymentMode: (process.env.DEPLOYMENT_MODE || 'demo').trim(),
+    policyStatus: (process.env.PRIVACY_POLICY_STATUS || 'draft').trim(),
+  }
+}
+
+export const getSuperAdminSetupStatus = async (req, res) => {
+  try {
+    return res.status(200).json(buildSuperAdminSetupStatus())
+  } catch (err) {
+    return sendControllerError(res, err, 'Server error retrieving platform setup status', 'getSuperAdminSetupStatus error:')
   }
 }
 
@@ -728,6 +766,7 @@ export const getOverview = async (req, res) => {
         reportsByStatus,
       },
       perCity: perCityTable,
+      setupStatus: buildSuperAdminSetupStatus(),
     })
   } catch (err) {
     console.error('getOverview error:', err)
@@ -878,6 +917,104 @@ export const makePrimaryAdmin = async (req, res) => {
 }
 
 // ──────────────────────────────────────────────
+// City Admins: POST /api/superadmin/admins/:id/deactivate
+// Suspend (soft-disable) any admin by their platform-wide id
+// Body: reason (required)
+// ──────────────────────────────────────────────
+export const deactivateAdmin = async (req, res) => {
+  try {
+    const admin = await User.findOne({ _id: req.params.id, role: 'admin' })
+    if (!admin) return res.status(404).json({ message: 'Admin not found' })
+
+    if (!admin.isActive) {
+      return res.status(400).json({ message: 'Admin is already suspended' })
+    }
+
+    const { reason } = req.body
+    if (!reason || !reason.trim()) {
+      return res.status(400).json({ message: 'A suspension reason is required' })
+    }
+
+    // Last-admin guard: if city is active, block removal of the only active admin
+    const muni = admin.municipality ? await Municipality.findById(admin.municipality) : null
+    if (muni && muni.isActive) {
+      const activeAdminsCount = await User.countDocuments({
+        municipality: muni._id,
+        role: 'admin',
+        isActive: true,
+      })
+      if (activeAdminsCount <= 1) {
+        return res.status(409).json({
+          message:
+            'Cannot suspend the last active admin of an active city. Create another admin first, or deactivate the city.',
+        })
+      }
+    }
+
+    admin.isActive = false
+    admin.deactivatedAt = new Date()
+    admin.deactivatedBy = req.user._id
+    admin.deactivationReason = reason.trim()
+    admin.tokenVersion = (admin.tokenVersion ?? 0) + 1 // invalidate existing sessions
+
+    const wasPrimary = admin.isPrimaryAdmin
+    if (wasPrimary) {
+      admin.isPrimaryAdmin = false
+    }
+    await admin.save()
+
+    // Auto-promote oldest remaining active admin if primary was suspended
+    let promotedAdmin = null
+    if (wasPrimary && muni) {
+      const remaining = await User.find({
+        municipality: muni._id,
+        role: 'admin',
+        isActive: true,
+      }).sort({ createdAt: 1 }).limit(1)
+
+      if (remaining.length > 0) {
+        promotedAdmin = remaining[0]
+        promotedAdmin.isPrimaryAdmin = true
+        await promotedAdmin.save()
+
+        await audit(req.user, 'admin.make_primary', {
+          municipality: muni._id,
+          user: promotedAdmin._id,
+          meta: {
+            email: promotedAdmin.email,
+            reason: 'Promoted after primary admin suspension',
+          },
+          ip: getIP(req),
+        })
+      }
+    }
+
+    await audit(req.user, 'admin.deactivate', {
+      municipality: admin.municipality,
+      user: admin._id,
+      meta: { email: admin.email, reason: reason.trim() },
+      ip: getIP(req),
+    })
+
+    // Send suspension notification email (non-blocking)
+    await sendAdminSuspendedEmail(admin.email, {
+      name: admin.name,
+      municipalityName: muni?.name || 'your municipality',
+      reason: reason.trim(),
+      suspendedAt: admin.deactivatedAt,
+    })
+
+    res.json({
+      message: `Admin ${admin.email} has been suspended`,
+      promotedPrimaryAdmin: promotedAdmin ? promotedAdmin.email : null,
+    })
+  } catch (err) {
+    console.error('deactivateAdmin error:', err)
+    res.status(500).json({ message: 'Server error suspending admin' })
+  }
+}
+
+// ──────────────────────────────────────────────
 // City Admins: POST /api/superadmin/admins/:id/reactivate
 // ──────────────────────────────────────────────
 export const reactivateAdmin = async (req, res) => {
@@ -901,6 +1038,16 @@ export const reactivateAdmin = async (req, res) => {
       user: admin._id,
       meta: { email: admin.email },
       ip: getIP(req),
+    })
+
+    // Send reactivation notification email (non-blocking)
+    const muniForEmail = admin.municipality
+      ? await Municipality.findById(admin.municipality).select('name').lean()
+      : null
+    await sendAdminReactivatedEmail(admin.email, {
+      name: admin.name,
+      municipalityName: muniForEmail?.name || 'your municipality',
+      reactivatedAt: new Date(),
     })
 
     res.json({
@@ -948,18 +1095,45 @@ export const listCityRequests = async (req, res) => {
       ]
     }
 
-    const [requests, total] = await Promise.all([
+    const [requests, total, stats] = await Promise.all([
       CityRequest.find(filter)
-        .select('_id name displayName state requestCount status firstRequestedAt lastRequestedAt createdAt updatedAt')
+        .select('_id name displayName state requestCount status notes firstRequestedAt lastRequestedAt createdAt updatedAt')
         .sort({ requestCount: -1, lastRequestedAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
       CityRequest.countDocuments(filter),
+      CityRequest.aggregate([
+        {
+          $group: {
+            _id: '$status',
+            count: { $sum: 1 },
+            totalCitizens: { $sum: '$requestCount' },
+          },
+        },
+      ]),
     ])
+
+    const statusCounts = {
+      open: 0,
+      planned: 0,
+      added: 0,
+      dismissed: 0,
+      totalRequests: 0,
+      totalCitizenSignals: 0,
+    }
+
+    stats.forEach((s) => {
+      if (statusCounts[s._id] !== undefined) {
+        statusCounts[s._id] = s.count
+      }
+      statusCounts.totalRequests += s.count
+      statusCounts.totalCitizenSignals += s.totalCitizens || 0
+    })
 
     res.json({
       data: requests,
+      stats: statusCounts,
       pagination: {
         total,
         page,
@@ -975,15 +1149,15 @@ export const listCityRequests = async (req, res) => {
 
 /**
  * PATCH /api/superadmin/city-requests/:id
- * Set status (open | planned | added | dismissed)
+ * Set status (open | planned | added | dismissed) and optional admin notes.
  * Audit-log the status change.
  */
 export const updateCityRequest = async (req, res) => {
   try {
-    const { status } = req.body
+    const { status, notes } = req.body
     const allowedStatuses = ['open', 'planned', 'added', 'dismissed']
 
-    if (!status || !allowedStatuses.includes(status)) {
+    if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
         message: `Invalid status. Must be one of: ${allowedStatuses.join(', ')}`,
       })
@@ -995,7 +1169,8 @@ export const updateCityRequest = async (req, res) => {
     }
 
     const oldStatus = cityRequest.status
-    cityRequest.status = status
+    if (status) cityRequest.status = status
+    if (notes !== undefined) cityRequest.notes = String(notes).trim()
     await cityRequest.save()
 
     // Audit log
@@ -1005,13 +1180,14 @@ export const updateCityRequest = async (req, res) => {
         cityName: cityRequest.displayName,
         state: cityRequest.state,
         oldStatus,
-        newStatus: status,
+        newStatus: cityRequest.status,
+        notes: cityRequest.notes,
       },
       ip: getIP(req),
     })
 
     res.json({
-      message: `City request status updated to ${status}`,
+      message: `City request updated successfully`,
       data: {
         _id: cityRequest._id,
         name: cityRequest.name,
@@ -1019,6 +1195,7 @@ export const updateCityRequest = async (req, res) => {
         state: cityRequest.state,
         requestCount: cityRequest.requestCount,
         status: cityRequest.status,
+        notes: cityRequest.notes,
         firstRequestedAt: cityRequest.firstRequestedAt,
         lastRequestedAt: cityRequest.lastRequestedAt,
       },
@@ -1028,4 +1205,241 @@ export const updateCityRequest = async (req, res) => {
     res.status(500).json({ message: 'Server error updating city request' })
   }
 }
+
+/**
+ * DELETE /api/superadmin/city-requests/:id
+ * Remove a dismissed / spam city request permanently.
+ */
+export const deleteCityRequest = async (req, res) => {
+  try {
+    const cityRequest = await CityRequest.findById(req.params.id)
+    if (!cityRequest) {
+      return res.status(404).json({ message: 'City request not found' })
+    }
+
+    await CityRequest.findByIdAndDelete(req.params.id)
+
+    await audit(req.user, 'cityrequest.delete', {
+      meta: {
+        cityRequestId: cityRequest._id,
+        cityName: cityRequest.displayName,
+        state: cityRequest.state,
+        requestCount: cityRequest.requestCount,
+      },
+      ip: getIP(req),
+    })
+
+    res.json({ message: `City request for "${cityRequest.displayName}" removed successfully` })
+  } catch (err) {
+    console.error('deleteCityRequest error:', err)
+    res.status(500).json({ message: 'Server error deleting city request' })
+  }
+}
+
+/**
+ * GET /api/superadmin/city-requests/:id/requesters
+ * Retrieve the citizens who requested this city (only accessible by Super Admin).
+ */
+export const getCityRequesters = async (req, res) => {
+  try {
+    const cityRequest = await CityRequest.findById(req.params.id)
+      .populate('requesters.user', 'name email phone createdAt isVerified')
+      .lean()
+
+    if (!cityRequest) {
+      return res.status(404).json({ message: 'City request not found' })
+    }
+
+    const requesters = (cityRequest.requesters || []).map((r) => {
+      const u = r.user || {}
+      const rawEmail = u.email || r.userEmail || ''
+      return {
+        id: u._id || r._id,
+        name: u.name || r.userName || 'Anonymous Citizen',
+        email: rawEmail ? maskEmail(rawEmail) : (r.emailHash ? `[Hashed: ${r.emailHash.substring(0, 10)}...]` : 'N/A'),
+        isVerified: u.isVerified !== undefined ? u.isVerified : Boolean(r.user),
+        requestedAt: r.at || cityRequest.createdAt,
+      }
+    })
+
+    res.json({
+      cityName: cityRequest.displayName || cityRequest.name,
+      state: cityRequest.state,
+      requestCount: cityRequest.requestCount,
+      status: cityRequest.status,
+      requesters,
+    })
+  } catch (err) {
+    console.error('getCityRequesters error:', err)
+    res.status(500).json({ message: 'Server error fetching city requesters' })
+  }
+}
+
+// ──────────────────────────────────────────────
+// Civic Updates & Atelier Announcements Management
+// ──────────────────────────────────────────────
+
+/** List all civic updates for SuperAdmin */
+export const listCivicUpdates = async (req, res) => {
+  try {
+    const updates = await CivicUpdate.find({ isDeleted: { $ne: true } }).sort({ order: 1, createdAt: -1 })
+    res.json({ data: updates })
+  } catch (err) {
+    console.error('listCivicUpdates error:', err)
+    res.status(500).json({ message: 'Server error fetching civic updates' })
+  }
+}
+
+/** Create a new civic update (upload or URL) */
+export const createCivicUpdate = async (req, res) => {
+  try {
+    const { title, label, body, link, linkText, tag, order, imageUrl } = req.body
+
+    if (!title || !body) {
+      return res.status(400).json({ message: 'Title and content body are required' })
+    }
+
+    let finalImageUrl = (imageUrl || '').trim()
+
+    // Handle uploaded file if present
+    if (req.file) {
+      try {
+        const uploaded = await uploadPhoto(req.file.buffer, {
+          filename: `atelier-${Date.now()}-${req.file.originalname}`,
+          mimetype: req.file.mimetype,
+          folder: 'nivaran/updates',
+        })
+        if (uploaded && uploaded.url) {
+          finalImageUrl = uploaded.url
+        }
+      } catch (uploadError) {
+        emitLog('error', 'Storage upload error in createCivicUpdate:', redactError(uploadError))
+        return res.status(500).json({
+          message: process.env.NODE_ENV === 'production' ? 'Failed to upload image' : 'Image upload failed',
+        })
+      }
+    }
+
+    if (!finalImageUrl) {
+      return res.status(400).json({ message: 'A background image URL or uploaded file is required' })
+    }
+
+    const newUpdate = await CivicUpdate.create({
+      title: title.trim(),
+      label: (label || 'Civic Bulletin').trim(),
+      body: body.trim(),
+      image: finalImageUrl,
+      link: (link || '').trim(),
+      linkText: (linkText || 'Learn More').trim(),
+      tag: (tag || 'Update').trim(),
+      order: parseInt(order, 10) || 0,
+      isActive: req.body.isActive === 'true' || req.body.isActive === true || req.body.isActive === undefined,
+      createdBy: req.user?._id || null,
+    })
+
+    await audit(req.user, 'civicupdate.create', {
+      meta: { updateId: newUpdate._id, title: newUpdate.title },
+      ip: getIP(req),
+    })
+
+    res.status(201).json({
+      message: 'Civic update published successfully',
+      data: newUpdate,
+    })
+  } catch (err) {
+    return sendControllerError(res, err, 'Server error creating civic update', 'createCivicUpdate error:')
+  }
+}
+
+/** Update an existing civic update */
+export const updateCivicUpdate = async (req, res) => {
+  try {
+    const { id } = req.params
+    const { title, label, body, link, linkText, tag, order, imageUrl, isActive } = req.body
+
+    const existing = await CivicUpdate.findById(id)
+    if (!existing) {
+      return res.status(404).json({ message: 'Civic update not found' })
+    }
+
+    let finalImageUrl = existing.image
+    if (imageUrl && imageUrl.trim()) {
+      finalImageUrl = imageUrl.trim()
+    }
+
+    if (req.file) {
+      try {
+        const uploaded = await uploadPhoto(req.file.buffer, {
+          filename: `atelier-${Date.now()}-${req.file.originalname}`,
+          mimetype: req.file.mimetype,
+          folder: 'nivaran/updates',
+        })
+        if (uploaded && uploaded.url) {
+          finalImageUrl = uploaded.url
+        }
+      } catch (uploadError) {
+        emitLog('error', 'Storage upload error in updateCivicUpdate:', redactError(uploadError))
+        return res.status(500).json({
+          message: process.env.NODE_ENV === 'production' ? 'Failed to upload image' : 'Image upload failed',
+        })
+      }
+    }
+
+    if (title) existing.title = title.trim()
+    if (label !== undefined) existing.label = label.trim()
+    if (body) existing.body = body.trim()
+    if (finalImageUrl) existing.image = finalImageUrl
+    if (link !== undefined) existing.link = link.trim()
+    if (linkText !== undefined) existing.linkText = linkText.trim()
+    if (tag !== undefined) existing.tag = tag.trim()
+    if (order !== undefined) existing.order = parseInt(order, 10) || 0
+    if (isActive !== undefined) existing.isActive = Boolean(isActive)
+
+    await existing.save()
+
+    await audit(req.user, 'civicupdate.update', {
+      meta: { updateId: existing._id, title: existing.title },
+      ip: getIP(req),
+    })
+
+    res.json({
+      message: 'Civic update updated successfully',
+      data: existing,
+    })
+  } catch (err) {
+    console.error('updateCivicUpdate error:', err)
+    res.status(500).json({ message: 'Server error updating civic update' })
+  }
+}
+
+/** Delete a civic update */
+export const deleteCivicUpdate = async (req, res) => {
+  try {
+    const { id } = req.params
+    const existing = await CivicUpdate.findById(id)
+    if (!existing || existing.isDeleted) {
+      return res.status(404).json({ message: 'Civic update not found' })
+    }
+
+    if (existing.isDefault) {
+      // Soft-delete default chapters so automatic seeder does not regenerate them
+      existing.isDeleted = true
+      existing.isActive = false
+      await existing.save()
+    } else {
+      await CivicUpdate.findByIdAndDelete(id)
+    }
+
+    await audit(req.user, 'civicupdate.delete', {
+      meta: { updateId: id, title: existing.title, isDefault: existing.isDefault },
+      ip: getIP(req),
+    })
+
+    res.json({ message: 'Civic update removed successfully' })
+  } catch (err) {
+    console.error('deleteCivicUpdate error:', err)
+    res.status(500).json({ message: 'Server error deleting civic update' })
+  }
+}
+
 

@@ -1,22 +1,66 @@
-import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Building2, MapPin, Search, Filter, Plus, Edit3, Power,
+  Shield, Users, CheckCircle2, AlertOctagon, X, ChevronRight,
+  ExternalLink, Compass, Radio, Check, Globe2, Target
+} from 'lucide-react'
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import icon from 'leaflet/dist/images/marker-icon.png'
+import iconShadow from 'leaflet/dist/images/marker-shadow.png'
 import api from '../../utils/api'
 import SuperAdminLayout from './SuperAdminLayout'
+import PaginationControls from '../../components/PaginationControls'
+
+L.Icon.Default.mergeOptions({ iconUrl: icon, shadowUrl: iconShadow })
+
+// Listens for map clicks and draggable marker — updates parent coordinates
+function MapPinPicker({ lat, lng, onChange }) {
+  const validLat = parseFloat(lat)
+  const validLng = parseFloat(lng)
+  const hasPin = !isNaN(validLat) && !isNaN(validLng)
+
+  const map = useMapEvents({
+    click(e) {
+      onChange(e.latlng.lat, e.latlng.lng)
+      map.panTo(e.latlng, { animate: true })
+    },
+  })
+
+  if (!hasPin) return null
+
+  return (
+    <Marker
+      position={[validLat, validLng]}
+      draggable
+      eventHandlers={{
+        dragend(e) {
+          const { lat: newLat, lng: newLng } = e.target.getLatLng()
+          onChange(newLat, newLng)
+        },
+      }}
+    />
+  )
+}
 
 const TYPES = ['corporation', 'council', 'nagar_panchayat']
-const TYPE_LABELS = { corporation: 'Municipal Corporation', council: 'Municipal Council', nagar_panchayat: 'Nagar Panchayat' }
+const TYPE_LABELS = {
+  corporation: 'Municipal Corporation',
+  council: 'Municipal Council',
+  nagar_panchayat: 'Nagar Panchayat'
+}
 
 const EMPTY_FORM = {
-  name: '', nameLocal: '', state: '', type: 'council',
+  name: '', nameLocal: '', state: 'India', type: 'council',
   lgdCode: '', centroidLat: '', centroidLng: '', defaultZoom: 13,
 }
 
-/**
- * /superadmin/municipalities
- * List all cities + Create / Edit / Deactivate / Activate / manage admins
- */
-function SuperAdminMunicipalities() {
+export default function SuperAdminMunicipalities() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [munis, setMunis] = useState([])
   const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 })
   const [search, setSearch] = useState('')
@@ -26,20 +70,29 @@ function SuperAdminMunicipalities() {
 
   // Create / Edit modal state
   const [showForm, setShowForm] = useState(false)
-  const [editTarget, setEditTarget] = useState(null) // null = create, else muni doc
+  const [editTarget, setEditTarget] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [formErr, setFormErr] = useState('')
   const [formLoading, setFormLoading] = useState(false)
   const [formSuccess, setFormSuccess] = useState('')
 
-  // Admins modal state
-  const [adminsMuni, setAdminsMuni] = useState(null)
-  const [admins, setAdmins] = useState([])
-  const [adminsLoading, setAdminsLoading] = useState(false)
-  const [adminsErr, setAdminsErr] = useState('')
-  const [inviteForm, setInviteForm] = useState({ name: '', email: '' })
-  const [inviteLoading, setInviteLoading] = useState(false)
-  const [inviteMsg, setInviteMsg] = useState('')
+  // Handle URL pre-fill from City Requests
+  useEffect(() => {
+    const shouldCreate = searchParams.get('create')
+    const prefillName = searchParams.get('name')
+    const prefillState = searchParams.get('state')
+    if (shouldCreate && prefillName) {
+      setEditTarget(null)
+      setForm({
+        ...EMPTY_FORM,
+        name: prefillName,
+        state: prefillState || 'India',
+      })
+      setFormErr('')
+      setFormSuccess('')
+      setShowForm(true)
+    }
+  }, [searchParams])
 
   // Deactivate confirmation
   const [confirmMuni, setConfirmMuni] = useState(null)
@@ -62,7 +115,9 @@ function SuperAdminMunicipalities() {
     }
   }, [search, activeFilter])
 
-  useEffect(() => { fetchMunis(1) }, [fetchMunis])
+  useEffect(() => {
+    fetchMunis(1)
+  }, [fetchMunis])
 
   const openCreate = () => {
     setEditTarget(null)
@@ -80,8 +135,8 @@ function SuperAdminMunicipalities() {
       state: muni.state,
       type: muni.type,
       lgdCode: muni.lgdCode || '',
-      centroidLat: muni.centroid.lat,
-      centroidLng: muni.centroid.lng,
+      centroidLat: muni.centroid?.lat || '',
+      centroidLng: muni.centroid?.lng || '',
       defaultZoom: muni.defaultZoom || 13,
     })
     setFormErr('')
@@ -96,479 +151,539 @@ function SuperAdminMunicipalities() {
     const lat = parseFloat(form.centroidLat)
     const lng = parseFloat(form.centroidLng)
     if (isNaN(lat) || isNaN(lng)) {
-      setFormErr('Centroid latitude and longitude must be valid numbers.')
+      setFormErr('Centroid latitude and longitude must be valid floating numbers.')
       return
-    }
-
-    const payload = {
-      name: form.name.trim(),
-      nameLocal: form.nameLocal.trim(),
-      state: form.state.trim(),
-      type: form.type,
-      lgdCode: form.lgdCode.trim() || null,
-      centroid: { lat, lng },
-      defaultZoom: parseInt(form.defaultZoom) || 13,
     }
 
     setFormLoading(true)
     try {
+      const payload = {
+        name: form.name.trim(),
+        nameLocal: form.nameLocal.trim(),
+        state: form.state.trim(),
+        type: form.type,
+        lgdCode: form.lgdCode.trim() ? Number(form.lgdCode) : null,
+        centroid: { lat, lng },
+        defaultZoom: Number(form.defaultZoom) || 13,
+      }
+
       if (editTarget) {
-        await api.put(`/api/superadmin/municipalities/${editTarget._id}`, payload)
-        setFormSuccess('Municipality updated.')
+        await api.patch(`/api/superadmin/municipalities/${editTarget._id}`, payload)
+        setFormSuccess('Municipal jurisdiction updated successfully.')
       } else {
         await api.post('/api/superadmin/municipalities', payload)
-        setFormSuccess('Municipality created and departments seeded.')
+        setFormSuccess('New municipality established on Nivaran network.')
       }
-      fetchMunis(pagination.page)
-      setTimeout(() => setShowForm(false), 1500)
+
+      setTimeout(() => {
+        setShowForm(false)
+        fetchMunis(pagination.page)
+      }, 700)
     } catch (err) {
-      setFormErr(err.response?.data?.message || 'Failed to save municipality')
+      setFormErr(err.response?.data?.message || 'Transaction failed. Check municipal registry constraints.')
     } finally {
       setFormLoading(false)
     }
   }
 
-  const toggleActive = async (muni) => {
-    if (muni.isActive) {
-      setConfirmMuni(muni)
-    } else {
-      setConfirmLoading(true)
-      try {
-        await api.patch(`/api/superadmin/municipalities/${muni._id}/activate`)
-        fetchMunis(pagination.page)
-      } catch (err) {
-        setError(err.response?.data?.message || 'Failed to activate municipality')
-      } finally {
-        setConfirmLoading(false)
-      }
-    }
-  }
-
-  const confirmDeactivate = async () => {
-    if (!confirmMuni) return
+  const handleToggleActive = async (muni) => {
     setConfirmLoading(true)
     try {
-      await api.patch(`/api/superadmin/municipalities/${confirmMuni._id}/deactivate`)
+      if (muni.isActive) {
+        await api.post(`/api/superadmin/municipalities/${muni._id}/deactivate`)
+      } else {
+        await api.post(`/api/superadmin/municipalities/${muni._id}/activate`)
+      }
       setConfirmMuni(null)
       fetchMunis(pagination.page)
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to deactivate municipality')
+      alert(err.response?.data?.message || 'Operation failed')
     } finally {
       setConfirmLoading(false)
     }
   }
 
-  const openAdmins = async (muni) => {
-    setAdminsMuni(muni)
-    setAdmins([])
-    setAdminsErr('')
-    setInviteMsg('')
-    setInviteForm({ name: '', email: '' })
-    setAdminsLoading(true)
-    try {
-      const res = await api.get(`/api/superadmin/municipalities/${muni._id}/admins`)
-      setAdmins(res.data.data)
-    } catch (err) {
-      setAdminsErr(err.response?.data?.message || 'Failed to load admins')
-    } finally {
-      setAdminsLoading(false)
-    }
-  }
-
-  const handleInvite = async (e) => {
-    e.preventDefault()
-    setInviteMsg('')
-    setAdminsErr('')
-    setInviteLoading(true)
-    try {
-      const res = await api.post(`/api/superadmin/municipalities/${adminsMuni._id}/admins`, inviteForm)
-      setInviteMsg(res.data.message)
-      setInviteForm({ name: '', email: '' })
-      const refreshed = await api.get(`/api/superadmin/municipalities/${adminsMuni._id}/admins`)
-      setAdmins(refreshed.data.data)
-      fetchMunis(pagination.page)
-    } catch (err) {
-      setAdminsErr(err.response?.data?.message || 'Failed to invite admin')
-    } finally {
-      setInviteLoading(false)
-    }
-  }
-
-  const handleRevoke = async (uid) => {
-    if (!window.confirm('Revoke this city admin? Their sessions will be invalidated.')) return
-    try {
-      await api.delete(`/api/superadmin/municipalities/${adminsMuni._id}/admins/${uid}`)
-      const refreshed = await api.get(`/api/superadmin/municipalities/${adminsMuni._id}/admins`)
-      setAdmins(refreshed.data.data)
-      fetchMunis(pagination.page)
-    } catch (err) {
-      setAdminsErr(err.response?.data?.message || 'Failed to revoke admin')
-    }
-  }
-
-  const handleResetPassword = async (uid) => {
-    if (!window.confirm('Send a new set-password link to this admin?')) return
-    try {
-      const res = await api.post(`/api/superadmin/municipalities/${adminsMuni._id}/admins/${uid}/reset-password`)
-      setInviteMsg(res.data.message)
-    } catch (err) {
-      setAdminsErr(err.response?.data?.message || 'Failed to reset password')
-    }
-  }
-
   return (
-    <SuperAdminLayout title="Cities & Municipalities">
-      {/* ── Toolbar ──────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-3 mb-5">
-        <input
-          id="muni-search"
-          type="text"
-          placeholder="Search city…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="input-nivaran flex-1 min-w-48"
-        />
-        <select
-          id="muni-active-filter"
-          value={activeFilter}
-          onChange={(e) => setActiveFilter(e.target.value)}
-          className="input-nivaran w-auto"
+    <SuperAdminLayout title="Municipal Jurisdictions">
+      <div className="space-y-6">
+
+        {/* ── TOP HEADER BANNER ── */}
+        <div 
+          className="relative overflow-hidden rounded-3xl p-6 sm:p-8 shadow-lg"
+          style={{
+            background: 'linear-gradient(135deg, rgba(28, 53, 87, 0.95) 0%, rgba(29, 111, 164, 0.92) 50%, rgba(184, 134, 11, 0.88) 100%)',
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+            border: '1px solid rgba(255, 255, 255, 0.15)'
+          }}
         >
-          <option value="">All statuses</option>
-          <option value="true">Active only</option>
-          <option value="false">Inactive only</option>
-        </select>
-        <button
-          id="muni-create-btn"
-          onClick={openCreate}
-          className="btn-primary px-5 py-2 whitespace-nowrap"
-        >
-          + Add City
-        </button>
-      </div>
+          <div className="absolute -top-16 -right-16 w-64 h-64 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-white/8 rounded-full blur-3xl pointer-events-none" />
 
-      {error && <div className="alert-error mb-4">{error}</div>}
-
-      {/* ── Table ────────────────────────────────── */}
-      {loading ? (
-        <div className="flex items-center justify-center h-40 text-gray-400">Loading…</div>
-      ) : munis.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 p-12 text-center text-gray-400">
-          No municipalities found.
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr>
-                {['City', 'State', 'Type', 'Admins', 'Active', 'Live Status', 'Actions'].map((h) => (
-                  <th key={h} className="px-4 py-3 text-left font-semibold text-gray-600 text-xs uppercase tracking-wide">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {munis.map((m) => (
-                <tr key={m._id} className="hover:bg-gray-50/50 transition-colors">
-                  <td className="px-4 py-3 font-medium text-sovereign-indigo">
-                    <button
-                      onClick={() => navigate(`/superadmin/municipalities/${m._id}`)}
-                      className="hover:underline text-left font-semibold"
-                    >
-                      {m.name}
-                    </button>
-                    {m.nameLocal && <span className="text-gray-400 ml-1 font-normal text-xs">({m.nameLocal})</span>}
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">{m.state}</td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
-                      {TYPE_LABELS[m.type] || m.type}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600 text-center">{m.adminCount || 0}</td>
-                  <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      m.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
-                    }`}>
-                      {m.isActive ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {m.isLive ? (
-                      <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium inline-flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                        Live
-                      </span>
-                    ) : (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium inline-flex items-center gap-1 w-fit">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
-                          Not Live
-                        </span>
-                        {m.reasons && m.reasons.length > 0 && (
-                          <span className="text-[10px] text-gray-400">
-                            {m.reasons.map((r) => r.replace(/_/g, ' ')).join(', ')}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <button
-                        onClick={() => navigate(`/superadmin/municipalities/${m._id}`)}
-                        className="text-xs text-kesariya hover:underline font-semibold"
-                        title="View details & checklist"
-                      >
-                        Details
-                      </button>
-                      <button
-                        onClick={() => openEdit(m)}
-                        className="text-xs text-gray-600 hover:underline font-medium"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => toggleActive(m)}
-                        disabled={confirmLoading}
-                        className={`text-xs font-medium hover:underline ${
-                          m.isActive ? 'text-red-500' : 'text-green-600'
-                        }`}
-                      >
-                        {m.isActive ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Pagination */}
-          {pagination.totalPages > 1 && (
-            <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between text-sm text-gray-500">
-              <span>
-                Showing {(pagination.page - 1) * 15 + 1}–{Math.min(pagination.page * 15, pagination.total)} of {pagination.total}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => fetchMunis(pagination.page - 1)}
-                  disabled={pagination.page === 1}
-                  className="px-3 py-1 rounded border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-                >
-                  ← Prev
-                </button>
-                <button
-                  onClick={() => fetchMunis(pagination.page + 1)}
-                  disabled={pagination.page === pagination.totalPages}
-                  className="px-3 py-1 rounded border border-gray-200 disabled:opacity-40 hover:bg-gray-50"
-                >
-                  Next →
-                </button>
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white text-[10.5px] font-bold tracking-widest uppercase">
+                <span>🏛️ State Urban Local Bodies Matrix</span>
               </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-display">
+                City Jurisdictions & Municipal Units
+              </h1>
+              <p className="text-xs sm:text-sm text-white/80 max-w-xl">
+                Define urban boundaries, configure GIS centroids, provision municipal corporations, and manage regional operating status.
+              </p>
             </div>
-          )}
-        </div>
-      )}
 
-      {/* ── Create / Edit Modal ──────────────────── */}
-      {showForm && (
-        <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="font-display font-bold text-sovereign-indigo text-lg">
-                {editTarget ? 'Edit Municipality' : 'Add New City'}
-              </h2>
-              <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
-            </div>
-            <form onSubmit={handleFormSubmit} className="px-6 py-5 space-y-4" id="muni-form">
-              {formErr && <div className="alert-error">{formErr}</div>}
-              {formSuccess && <div className="alert-success">{formSuccess}</div>}
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label-nivaran" htmlFor="mf-name">City Name *</label>
-                  <input id="mf-name" className="input-nivaran" required value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ludhiana" />
-                </div>
-                <div>
-                  <label className="label-nivaran" htmlFor="mf-nameLocal">Local Name</label>
-                  <input id="mf-nameLocal" className="input-nivaran" value={form.nameLocal}
-                    onChange={(e) => setForm({ ...form, nameLocal: e.target.value })} placeholder="ਲੁਧਿਆਣਾ" />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label-nivaran" htmlFor="mf-state">State *</label>
-                  <input id="mf-state" className="input-nivaran" required value={form.state}
-                    onChange={(e) => setForm({ ...form, state: e.target.value })} placeholder="Punjab" />
-                </div>
-                <div>
-                  <label className="label-nivaran" htmlFor="mf-type">Type *</label>
-                  <select id="mf-type" className="input-nivaran" value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                    {TYPES.map((t) => (
-                      <option key={t} value={t}>{TYPE_LABELS[t]}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="label-nivaran" htmlFor="mf-lgd">LGD Code (optional)</label>
-                <input id="mf-lgd" className="input-nivaran" value={form.lgdCode}
-                  onChange={(e) => setForm({ ...form, lgdCode: e.target.value })} placeholder="e.g. 12345" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="label-nivaran" htmlFor="mf-lat">Centroid Latitude *</label>
-                  <input id="mf-lat" className="input-nivaran" type="number" step="any" required
-                    value={form.centroidLat}
-                    onChange={(e) => setForm({ ...form, centroidLat: e.target.value })} placeholder="31.3260" />
-                </div>
-                <div>
-                  <label className="label-nivaran" htmlFor="mf-lng">Centroid Longitude *</label>
-                  <input id="mf-lng" className="input-nivaran" type="number" step="any" required
-                    value={form.centroidLng}
-                    onChange={(e) => setForm({ ...form, centroidLng: e.target.value })} placeholder="75.5762" />
-                </div>
-              </div>
-
-              <div>
-                <label className="label-nivaran" htmlFor="mf-zoom">Default Zoom (1–18)</label>
-                <input id="mf-zoom" className="input-nivaran" type="number" min="1" max="18"
-                  value={form.defaultZoom}
-                  onChange={(e) => setForm({ ...form, defaultZoom: e.target.value })} />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowForm(false)}
-                  className="btn-secondary flex-1 py-2.5">Cancel</button>
-                <button type="submit" disabled={formLoading} className="btn-primary flex-1 py-2.5" id="muni-form-submit">
-                  {formLoading ? 'Saving…' : editTarget ? 'Save Changes' : 'Create City'}
-                </button>
-              </div>
-            </form>
+            <button
+              onClick={openCreate}
+              className="px-4 py-2.5 rounded-2xl bg-white text-[#1C3557] text-xs sm:text-sm font-bold shadow-lg hover:shadow-xl hover:bg-white/95 active:scale-95 transition flex items-center gap-2 flex-shrink-0"
+            >
+              <Plus size={16} />
+              <span>Provision New City</span>
+            </button>
           </div>
         </div>
-      )}
 
-      {/* ── Deactivate Confirmation Modal ─────────── */}
-      {confirmMuni && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 text-center">
-            <div className="text-4xl mb-3">⚠️</div>
-            <h3 className="font-display font-bold text-xl text-gray-800 mb-2">Deactivate City?</h3>
-            <p className="text-gray-500 text-sm mb-5">
-              This will deactivate <strong>{confirmMuni.name}</strong>. Citizens will not be able to register
-              or submit reports for this city. This can be reversed.
-            </p>
-            <div className="flex gap-3">
-              <button onClick={() => setConfirmMuni(null)}
-                className="btn-secondary flex-1 py-2.5">Cancel</button>
-              <button onClick={confirmDeactivate} disabled={confirmLoading}
-                className="btn-danger flex-1 py-2.5" id="confirm-deactivate">
-                {confirmLoading ? 'Deactivating…' : 'Deactivate'}
+        {/* ── SEARCH & FILTER CONTROLS ── */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="relative flex-1 w-full sm:max-w-md">
+            <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by city name, local title, or state…"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#1C3557] bg-slate-50 border border-slate-200 focus:outline-none focus:bg-white focus:border-[#1C3557] transition"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold w-full sm:w-auto">
+              <button
+                onClick={() => setActiveFilter('')}
+                className={`px-3 py-1.5 rounded-lg transition ${activeFilter === '' ? 'bg-white text-[#1C3557] shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                All Status
+              </button>
+              <button
+                onClick={() => setActiveFilter('true')}
+                className={`px-3 py-1.5 rounded-lg transition ${activeFilter === 'true' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                Active
+              </button>
+              <button
+                onClick={() => setActiveFilter('false')}
+                className={`px-3 py-1.5 rounded-lg transition ${activeFilter === 'false' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                Dormant
               </button>
             </div>
           </div>
         </div>
-      )}
 
-      {/* ── City Admins Modal ─────────────────────── */}
-      {adminsMuni && (
-        <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
-              <div>
-                <h2 className="font-display font-bold text-sovereign-indigo text-lg">City Admins</h2>
-                <p className="text-gray-400 text-xs mt-0.5">{adminsMuni.name}</p>
+        {/* ── MUNICIPALITIES TABLE ── */}
+        <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+          {loading ? (
+            <div className="py-20 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
+              <div className="w-6 h-6 border-2 border-[#1C3557] border-t-transparent rounded-full animate-spin" />
+              <span>Querying state urban local bodies registry…</span>
+            </div>
+          ) : munis.length === 0 ? (
+            <div className="py-20 text-center space-y-2">
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                <Building2 size={24} />
               </div>
-              <button onClick={() => setAdminsMuni(null)} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+              <p className="text-sm font-bold text-[#1C3557]">No municipal records match your query.</p>
+              <p className="text-xs text-slate-400">Try modifying your filter or onboard a new municipality above.</p>
             </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-5 py-3.5">Municipality & Type</th>
+                    <th className="px-5 py-3.5">LGD Code</th>
+                    <th className="px-5 py-3.5">GIS Centroid</th>
+                    <th className="px-5 py-3.5">State Status</th>
+                    <th className="px-5 py-3.5 text-right">Administrative Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                  {munis.map((muni) => (
+                    <tr key={muni._id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-2xl bg-[#1C3557]/08 text-[#1C3557] flex items-center justify-center font-black text-sm border border-[#1C3557]/15 shadow-sm">
+                            {muni.name?.[0]?.toUpperCase()}
+                          </div>
+                          <div>
+                            <Link
+                              to={`/superadmin/municipalities/${muni._id}`}
+                              className="font-bold text-[#1C3557] hover:text-[#B8860B] transition flex items-center gap-1.5"
+                            >
+                              <span>{muni.name}</span>
+                              {muni.nameLocal && <span className="text-slate-400 font-normal">({muni.nameLocal})</span>}
+                            </Link>
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              {TYPE_LABELS[muni.type] || muni.type} • {muni.state}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
 
-            <div className="px-6 py-5 space-y-5">
-              {/* Invite form */}
-              <form onSubmit={handleInvite} className="bg-blue-50 rounded-xl p-4 space-y-3" id="invite-admin-form">
-                <h3 className="font-semibold text-blue-900 text-sm">Invite New City Admin</h3>
-                {adminsErr && <div className="alert-error text-sm">{adminsErr}</div>}
-                {inviteMsg && <div className="alert-success text-sm">{inviteMsg}</div>}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="label-nivaran text-xs" htmlFor="invite-name">Full Name *</label>
-                    <input id="invite-name" className="input-nivaran" required
-                      value={inviteForm.name}
-                      onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })}
-                      placeholder="Rajinder Kumar" />
-                  </div>
-                  <div>
-                    <label className="label-nivaran text-xs" htmlFor="invite-email">Email *</label>
-                    <input id="invite-email" className="input-nivaran" type="email" required
-                      value={inviteForm.email}
-                      onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-                      placeholder="rajinder@city.gov" />
-                  </div>
-                </div>
-                <button type="submit" disabled={inviteLoading}
-                  className="btn-primary px-5 py-2 text-sm" id="invite-submit">
-                  {inviteLoading ? 'Sending…' : 'Send Invite Email'}
-                </button>
-              </form>
+                      <td className="px-5 py-4 font-mono font-bold text-slate-600">
+                        {muni.lgdCode || '—'}
+                      </td>
 
-              {/* Admins list */}
-              {adminsLoading ? (
-                <div className="text-center text-gray-400 py-4">Loading admins…</div>
-              ) : admins.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-4">No city admins yet for this municipality.</p>
-              ) : (
-                <div className="divide-y divide-gray-100">
-                  {admins.map((admin) => (
-                    <div key={admin._id} className="py-3 flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-sovereign-indigo/10 flex items-center justify-center text-sovereign-indigo font-bold text-sm">
-                        {admin.name[0].toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-gray-800 text-sm truncate">{admin.name}</div>
-                        <div className="text-gray-400 text-xs truncate">{admin.email}</div>
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          admin.isVerified ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                      <td className="px-5 py-4 font-mono text-xs text-slate-500">
+                        {muni.centroid ? (
+                          <span className="flex items-center gap-1">
+                            <Compass size={12} className="text-[#1D6FA4]" />
+                            {muni.centroid.lat.toFixed(4)}, {muni.centroid.lng.toFixed(4)}
+                          </span>
+                        ) : '—'}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold ${
+                          muni.isActive ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'
                         }`}>
-                          {admin.isVerified ? 'Active' : 'Pending'}
+                          <span className={`w-1.5 h-1.5 rounded-full ${muni.isActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                          {muni.isActive ? 'OPERATIONAL' : 'DEACTIVATED'}
                         </span>
-                        {!admin.isActive && (
-                          <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full">Revoked</span>
-                        )}
-                        <button
-                          onClick={() => handleResetPassword(admin._id)}
-                          className="text-xs text-blue-600 hover:underline font-medium"
-                          title="Reset password (send new invite link)"
-                        >
-                          Reset Pwd
-                        </button>
-                        {admin.isActive && (
-                          <button
-                            onClick={() => handleRevoke(admin._id)}
-                            className="text-xs text-red-500 hover:underline font-medium"
+                      </td>
+
+                      <td className="px-5 py-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Link
+                            to={`/superadmin/municipalities/${muni._id}`}
+                            className="p-2 rounded-xl bg-slate-100 hover:bg-[#1C3557] hover:text-white text-slate-600 transition"
+                            title="Inspect City Dossier"
                           >
-                            Revoke
+                            <ExternalLink size={14} />
+                          </Link>
+
+                          <button
+                            onClick={() => openEdit(muni)}
+                            className="p-2 rounded-xl bg-slate-100 hover:bg-[#B8860B] hover:text-white text-slate-600 transition"
+                            title="Edit Coordinates & Metadata"
+                          >
+                            <Edit3 size={14} />
                           </button>
-                        )}
-                      </div>
-                    </div>
+
+                          <button
+                            onClick={() => setConfirmMuni(muni)}
+                            className={`p-2 rounded-xl text-xs font-bold transition ${
+                              muni.isActive
+                                ? 'bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white'
+                                : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white'
+                            }`}
+                            title={muni.isActive ? 'Deactivate Municipal Body' : 'Activate Municipal Body'}
+                          >
+                            <Power size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
                   ))}
-                </div>
-              )}
+                </tbody>
+              </table>
             </div>
+          )}
+
+          {/* Pagination Controls */}
+          <div className="p-4 border-t border-slate-100">
+            <PaginationControls
+              pagination={pagination}
+              onPageChange={(p) => fetchMunis(p)}
+            />
           </div>
         </div>
-      )}
+
+        {/* ── MODAL: PROVISION / EDIT CITY ── */}
+        <AnimatePresence>
+          {showForm && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+                onClick={() => setShowForm(false)}
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 15 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 15 }}
+                className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden z-10 max-h-[92vh] overflow-y-auto"
+              >
+                <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-[#1C3557]/05 to-transparent">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#1C3557] text-[#FFDF78] flex items-center justify-center font-bold">
+                      <Building2 size={16} />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-black text-base text-[#1C3557]">
+                        {editTarget ? 'Edit Municipal Unit' : 'Provision New Municipality'}
+                      </h3>
+                      <p className="text-[11px] text-slate-400">Establish Urban Local Body boundary & coordinates</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setShowForm(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:bg-slate-100"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {formErr && (
+                  <div className="mx-6 mt-4 p-3 bg-rose-50 text-rose-700 text-xs rounded-xl font-bold border border-rose-200">
+                    ⚠️ {formErr}
+                  </div>
+                )}
+                {formSuccess && (
+                  <div className="mx-6 mt-4 p-3 bg-emerald-50 text-emerald-700 text-xs rounded-xl font-bold border border-emerald-200">
+                    ✅ {formSuccess}
+                  </div>
+                )}
+
+                <form onSubmit={handleFormSubmit} className="p-6 space-y-3.5">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        City Name (English) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        placeholder="e.g. Amritsar"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        Name (Local Script)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.nameLocal}
+                        onChange={(e) => setForm({ ...form, nameLocal: e.target.value })}
+                        placeholder="e.g. N"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        Jurisdiction Type *
+                      </label>
+                      <select
+                        value={form.type}
+                        onChange={(e) => setForm({ ...form, type: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                      >
+                        {TYPES.map((t) => (
+                          <option key={t} value={t}>{TYPE_LABELS[t]}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        State / Province *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.state}
+                        onChange={(e) => setForm({ ...form, state: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none focus:border-[#1C3557]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        LGD Code
+                      </label>
+                      <input
+                        type="number"
+                        value={form.lgdCode}
+                        onChange={(e) => setForm({ ...form, lgdCode: e.target.value })}
+                        placeholder="248761"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        Centroid Lat *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.centroidLat}
+                        onChange={(e) => setForm({ ...form, centroidLat: e.target.value })}
+                        placeholder="31.6340"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 block mb-1">
+                        Centroid Lng *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.centroidLng}
+                        onChange={(e) => setForm({ ...form, centroidLng: e.target.value })}
+                        placeholder="74.8723"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#1C3557] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* ── Interactive Centroid Map Picker ── */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                        <Target size={12} />
+                        Pin City Centroid on Map
+                      </label>
+                      <span className="text-[10px] text-slate-400 font-medium">
+                        Click to place · drag pin to adjust
+                      </span>
+                    </div>
+
+                    <div
+                      className="rounded-2xl overflow-hidden border-2 border-dashed border-[#1C3557]/25 hover:border-[#1C3557]/50 transition-colors"
+                      style={{ height: '240px' }}
+                    >
+                      {(() => {
+                        const lat = parseFloat(form.centroidLat)
+                        const lng = parseFloat(form.centroidLng)
+                        const hasPin = !isNaN(lat) && !isNaN(lng)
+                        const center = hasPin ? [lat, lng] : [20.5937, 78.9629] // India default
+                        const zoom = hasPin ? 13 : 5
+
+                        return (
+                          <MapContainer
+                            center={center}
+                            zoom={zoom}
+                            style={{ height: '100%', width: '100%' }}
+                            zoomControl={true}
+                          >
+                            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                            <MapPinPicker
+                              lat={form.centroidLat}
+                              lng={form.centroidLng}
+                              onChange={(newLat, newLng) =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  centroidLat: newLat.toFixed(6),
+                                  centroidLng: newLng.toFixed(6),
+                                }))
+                              }
+                            />
+                          </MapContainer>
+                        )
+                      })()}
+                    </div>
+
+                    {form.centroidLat && form.centroidLng && (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#1C3557]/08 text-[#1C3557] border border-[#1C3557]/20">
+                          <Compass size={10} />
+                          {parseFloat(form.centroidLat).toFixed(5)}, {parseFloat(form.centroidLng).toFixed(5)}
+                        </span>
+                        <span className="text-[10px] text-slate-400">centroid confirmed</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowForm(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={formLoading}
+                      className="px-5 py-2 rounded-xl bg-[#1C3557] hover:bg-[#2D5078] text-white text-xs font-bold transition shadow-sm disabled:opacity-50"
+                    >
+                      {formLoading ? 'Provisioning…' : (editTarget ? 'Update Municipality' : 'Register Municipality')}
+                    </button>
+                  </div>
+                </form>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* ── MODAL: CONFIRM DEACTIVATE ── */}
+        <AnimatePresence>
+          {confirmMuni && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+                onClick={() => setConfirmMuni(null)}
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 z-10 space-y-4"
+              >
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${confirmMuni.isActive ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                  <Power size={22} />
+                </div>
+
+                <div>
+                  <h3 className="font-display font-black text-base text-[#1C3557]">
+                    {confirmMuni.isActive ? 'Deactivate Municipal Operations?' : 'Reactivate Municipal Unit?'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {confirmMuni.isActive
+                      ? `Deactivating "${confirmMuni.name}" will pause automated routing and ticket ingestion for this jurisdiction.`
+                      : `Activating "${confirmMuni.name}" will restore citizen reporting and staff assignments for this area.`}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    onClick={() => setConfirmMuni(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => handleToggleActive(confirmMuni)}
+                    disabled={confirmLoading}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold text-white transition ${
+                      confirmMuni.isActive ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                    }`}
+                  >
+                    {confirmLoading ? 'Processing…' : (confirmMuni.isActive ? 'Confirm Deactivation' : 'Confirm Activation')}
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+      </div>
     </SuperAdminLayout>
   )
 }
-
-export default SuperAdminMunicipalities

@@ -15,7 +15,7 @@
 
 // ── IMPORTANT: testDb must be imported FIRST so it overrides process.env.MONGO_URI
 // before any other module that touches mongoose is imported.
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent } from './helpers/testDb.js'
 
 import http from 'http'
 import express from 'express'
@@ -165,7 +165,7 @@ const run = async () => {
   await User.findOneAndUpdate(
     { email: SA_EMAIL },
     {
-      $set: {
+      $set: withConsent({
         name: 'Test Super Admin',
         email: SA_EMAIL,
         passwordHash: saHash,
@@ -173,7 +173,7 @@ const run = async () => {
         isVerified: true,
         isActive: true,
         tokenVersion: 0,
-      },
+      }),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   )
@@ -185,7 +185,7 @@ const run = async () => {
     await User.findOneAndUpdate(
       { email: 'test.admin.403@nivaran.gov' },
       {
-        $set: {
+        $set: withConsent({
           name: 'Test City Admin 403',
           email: 'test.admin.403@nivaran.gov',
           passwordHash: jalAdminHash,
@@ -194,7 +194,7 @@ const run = async () => {
           isVerified: true,
           isActive: true,
           tokenVersion: 0,
-        },
+        }),
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     )
@@ -344,6 +344,11 @@ const run = async () => {
 
     // ── 12. set-password with valid token activates admin ───────────────────
     await test('12. /api/auth/set-password with valid token activates admin', async () => {
+      // set-password requires a profile photo (upload or existing); seed one to test the token flow
+      await User.updateOne(
+        { _id: testAdminId },
+        { $set: { profilePhoto: { url: 'https://example.com/test-admin.jpg', publicId: null } } }
+      )
       const { status, data } = await request('POST', '/api/auth/set-password', null, {
         token: rawInviteToken,
         password: 'NewSecure@456',
@@ -526,7 +531,7 @@ const run = async () => {
 
       const citizenEmail = `citizen.test.${Date.now()}@example.com`
       const citizenHash  = await bcrypt.hash('Citizen@123', 10)
-      const citizen = await User.create({
+      const citizen = await User.create(withConsent({
         name: 'Test Citizen',
         email: citizenEmail,
         passwordHash: citizenHash,
@@ -534,7 +539,7 @@ const run = async () => {
         municipality: testMuniId,
         isVerified: true,
         isActive: true,
-      })
+      }))
 
       const { data: citLogin } = await request('POST', '/api/auth/login', null, {
         email: citizenEmail,

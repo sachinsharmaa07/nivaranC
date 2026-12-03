@@ -5,6 +5,7 @@ import User from '../models/User.js'
 import { scopeFilter } from '../utils/scope.js'
 import { SECTORS, SECTOR_KEYS } from '../constants/sectors.js'
 import { resolveDepartment } from '../services/resolveDepartment.js'
+import { sendControllerError } from '../utils/redact.js'
 
 /**
  * GET /api/admin/setup-status
@@ -132,7 +133,6 @@ export const getSetupStatus = async (req, res) => {
       ready,
     })
   } catch (error) {
-    const status = error.statusCode || 500
-    res.status(status).json({ message: error.message || 'Server error computing setup status' })
+    return sendControllerError(res, error, 'Server error computing setup status', 'getSetupStatus error:')
   }
 }

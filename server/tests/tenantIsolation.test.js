@@ -15,7 +15,7 @@
 
 // ── IMPORTANT: testDb must be imported FIRST so it overrides process.env.MONGO_URI
 // before any other module that touches mongoose is imported.
-import { connectTestDB, disconnectTestDB } from './helpers/testDb.js'
+import { connectTestDB, disconnectTestDB, withConsent } from './helpers/testDb.js'
 
 import http from 'http'
 import express from 'express'
@@ -178,13 +178,13 @@ async function runTests() {
     const superAdmin = await User.findOneAndUpdate(
       { email: SA_TEST_EMAIL },
       {
-        $setOnInsert: {
+        $setOnInsert: withConsent({
           name: 'Super Admin (isolation test)',
           email: SA_TEST_EMAIL,
           passwordHash: 'dummyhash',
           role: 'superadmin',
           isVerified: true,
-        },
+        }),
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     )

@@ -2,6 +2,7 @@ import Category from '../models/Category.js'
 import CategoryConfig from '../models/CategoryConfig.js'
 import Department from '../models/Department.js'
 import AuditLog from '../models/AuditLog.js'
+import { emitLog, redactError, sendControllerError } from '../utils/redact.js'
 
 /**
  * GET /api/admin/category-settings
@@ -53,7 +54,7 @@ export const getAdminCategorySettings = async (req, res) => {
 
     res.status(200).json({ settings: result })
   } catch (err) {
-    console.error('getAdminCategorySettings error:', err)
+    emitLog('error', 'getAdminCategorySettings error:', redactError(err))
     res.status(500).json({ message: 'Server error fetching category settings' })
   }
 }
@@ -152,8 +153,7 @@ export const updateAdminCategorySettings = async (req, res) => {
       config,
     })
   } catch (err) {
-    console.error('updateAdminCategorySettings error:', err)
-    res.status(err.statusCode || 500).json({ message: err.message || 'Server error updating category settings' })
+    return sendControllerError(res, err, 'Server error updating category settings', 'updateAdminCategorySettings error:')
   }
 }
 
@@ -196,7 +196,7 @@ export const deleteAdminCategorySettings = async (req, res) => {
       deleted: Boolean(deleted),
     })
   } catch (err) {
-    console.error('deleteAdminCategorySettings error:', err)
+    emitLog('error', 'deleteAdminCategorySettings error:', redactError(err))
     res.status(500).json({ message: 'Server error deleting category settings' })
   }
 }
