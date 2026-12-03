@@ -1207,7 +1207,7 @@ export default function Landing() {
               <Activity className="h-3.5 w-3.5" /> Live City Grid
             </span>
             <span className="flex items-center gap-1.5 text-slate-200">
-              <Users2 className="h-3.5 w-3.5" /> 8,420 Citizens Registered
+              <Users2 className="h-3.5 w-3.5" /> Multi-City Citizen Portal
             </span>
             <span className="text-emerald-300 font-mono">SLA: 48–72H STATUTORY ESCALATION</span>
           </div>

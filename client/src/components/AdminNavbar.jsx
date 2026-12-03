@@ -234,6 +234,8 @@ export default function AdminNavbar() {
                   <span>SLA ACTIVE</span>
                 </div>
 
+                <NotificationBell />
+
                 {/* Profile Avatar Pill */}
                 <div className="relative" ref={profileRef}>
                   <button
