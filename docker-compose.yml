@@ -1,10 +1,10 @@
 # Nivaran: full stack from the Docker Hub images.
 #
-#   cp .env.example .env    # fill in secrets, PUBLIC_URL, SITE_ADDRESS
+#   cp .env.example .env    # fill in secrets and PUBLIC_URL
 #   docker compose pull && docker compose up -d --wait
 #
-# Traffic: browser -> web (Caddy, :80/:443) -> /api, /socket.io, /uploads -> backend:5000
-#                                            -> everything else            -> built React app
+# Traffic: browser -> web (nginx, :80) -> /api, /socket.io, /uploads -> backend:5000
+#                                      -> everything else            -> built React app
 # Only web publishes ports to the internet. On AWS this file is copied to the server by
 # infra/ansible (see infra/README.md).
 
@@ -59,20 +59,12 @@ services:
       start_period: 20s
     logging: *logging
 
-  # Caddy with the built React app baked in (client/Dockerfile, client/Caddyfile)
+  # nginx with the built React app baked in (client/Dockerfile, client/nginx.conf)
   web:
     image: ${DOCKERHUB_NAMESPACE:-sachinsharmaa07}/nivaran-frontend:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    environment:
-      # A domain (nivaran.duckdns.org) gets automatic HTTPS; ":80" serves plain HTTP
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
     ports:
       - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-      - "${HTTPS_PORT:-443}:443/udp"
-    volumes:
-      - caddy-data:/data
-      - caddy-config:/config
     depends_on:
       backend:
         condition: service_healthy
@@ -80,5 +72,3 @@ services:
 
 volumes:
   mongo-data:
-  caddy-data:   # TLS certificates; keep it, or Let's Encrypt rate limits can bite
-  caddy-config:

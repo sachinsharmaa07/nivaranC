@@ -8,23 +8,23 @@ every push to `main`.
 backups, tear-down).
 
 ```
-browser ──► web: Caddy :80/:443 (automatic HTTPS) + built React app
+browser ──► web: nginx :80 + built React app (http://<elastic-ip>)
               └─ /api, /socket.io, /uploads ──► backend (node index.js, :5000 internal)
 backend ──► mongo (internal; 127.0.0.1:27017 on the host only)
 ```
 
 - **Images:** `sachinsharmaa07/nivaran-backend` and `sachinsharmaa07/nivaran-frontend` on Docker Hub,
   built by `.github/workflows/docker-push.yml` after CI passes on `main`, tagged `latest` and
-  `sha-<commit>`, for amd64 and arm64. The frontend image is Caddy with the React build inside;
+  `sha-<commit>`, for amd64 and arm64. The frontend image is nginx with the React build inside;
   it calls the API on its own origin, so the same image works on any domain.
-- **Data:** the `nivaran_mongo-data` volume. TLS certificates: `nivaran_caddy-data`.
+- **Data:** the `nivaran_mongo-data` volume.
 
 ## Running the same stack anywhere else
 
 Any Linux machine with Docker works:
 
 ```bash
-cp .env.example .env    # set PUBLIC_URL, SITE_ADDRESS and the secrets
+cp .env.example .env    # set PUBLIC_URL and the secrets
 docker compose pull && docker compose up -d --wait
 ```
 

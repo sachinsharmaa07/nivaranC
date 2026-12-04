@@ -11,7 +11,7 @@ COPY . .
 ENV VITE_API_URL=/
 RUN npm run build
 
-# Stage 2: Caddy serves the built files and proxies /api, /socket.io, /uploads to the backend
-FROM caddy:2-alpine
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=build /app/dist /srv
+# Stage 2: nginx serves the built files and proxies /api, /socket.io, /uploads to the backend
+FROM nginx:stable-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html

@@ -14,12 +14,18 @@ git push ─► CI (ci.yml)              npm build + docker build of backend and
             deploy job ──SSH──► ~/nivaran/deploy.sh on EC2: compose pull + up --wait
 ```
 
-On the server: `web` (Caddy + built React app, ports 80/443, automatic HTTPS) →
-`backend` (Node, internal) → `mongo` (data in the `nivaran_mongo-data` volume).
+On the server: `web` (nginx + built React app, port 80) → `backend` (Node, internal) →
+`mongo` (data in the `nivaran_mongo-data` volume). The site is served at
+`http://<elastic-ip>`.
+
+> **Plain HTTP only.** Without a domain there is no HTTPS: passwords and login tokens
+> travel unencrypted, and browsers block location access ("use my location" on the
+> report and nearby-issues pages) on non-HTTPS sites. Adding HTTPS later needs a
+> domain name pointed at the Elastic IP plus a certificate (for example certbot).
 
 | Piece | What it is |
 |---|---|
-| `terraform/` | EC2 instance (Ubuntu 24.04, `t4g.small`, 20 GB), security group (22, 80, 443), Elastic IP, key pair; writes `ansible/inventory.ini` |
+| `terraform/` | EC2 instance (Ubuntu 24.04, `t4g.small`, 20 GB), security group (22, 80), Elastic IP, key pair; writes `ansible/inventory.ini` |
 | `ansible/site.yml` | Installs Docker, adds swap, copies `docker-compose.yml` + `prod.env`, installs `deploy.sh`, starts the site. Safe to re-run. |
 | `ansible/backup.yml` | `mongodump` of the database, downloaded to `infra/backups/` |
 
@@ -71,23 +77,20 @@ terraform apply
 terraform output -raw public_ip
 ```
 
-3. Domain: on [duckdns.org](https://www.duckdns.org) set your subdomain's IP to that address.
-   The Elastic IP never changes, so no update script is needed.
-
-4. App settings: fill in `PUBLIC_URL=https://<name>.duckdns.org`,
-   `SITE_ADDRESS=<name>.duckdns.org`, `JWT_SECRET` (`openssl rand -hex 32`), email and ImageKit keys:
+3. App settings: set `PUBLIC_URL=http://<the IP from step 2>` (no trailing slash),
+   `JWT_SECRET` (`openssl rand -hex 32`), and your email and ImageKit keys:
 
 ```bash
 cd ../ansible && cp ../../.env.example prod.env && open -e prod.env
 ```
 
-5. Set up the server and start the site (takes a few minutes the first time):
+4. Set up the server and start the site (takes a few minutes the first time):
 
 ```bash
 ansible-playbook site.yml
 ```
 
-6. Seed the database (first time only):
+5. Seed the database (first time only):
 
 ```bash
 ssh -i ~/.ssh/nivaran.pem ubuntu@$(terraform -chdir=../terraform output -raw public_ip) 'cd nivaran && docker compose exec -T backend node seed.js && docker compose exec -T backend node scripts/seedShowcase.js'
@@ -95,7 +98,7 @@ ssh -i ~/.ssh/nivaran.pem ubuntu@$(terraform -chdir=../terraform output -raw pub
 
 ### Auto-deploy from GitHub
 
-Run once, from `infra/ansible` after step 5. It tells GitHub where the server is, what its
+Run once, from `infra/ansible` after step 4. It tells GitHub where the server is, what its
 host key is, and gives it the deploy key:
 
 ```bash
@@ -150,5 +153,5 @@ gh variable delete EC2_HOST -R sachinsharmaa07/nivaranC
 ```
 
 The last command stops GitHub from trying to deploy to a server that no longer exists.
-A recreated server gets a new IP: repeat the first setup from step 2 (DuckDNS, `site.yml`,
+A recreated server gets a new IP: repeat the first setup from step 2 (new `PUBLIC_URL`, `site.yml`,
 restore a backup, and the three `gh` commands).

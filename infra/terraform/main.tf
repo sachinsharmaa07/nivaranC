@@ -45,7 +45,7 @@ resource "aws_key_pair" "admin" {
 # deploys over SSH from changing IPs; logins are key-only (Ubuntu's default).
 resource "aws_security_group" "app" {
   name        = "nivaran"
-  description = "Nivaran: SSH, HTTP, HTTPS"
+  description = "Nivaran: SSH, HTTP"
 
   ingress {
     description = "SSH"
@@ -60,22 +60,6 @@ resource "aws_security_group" "app" {
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "HTTPS"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "HTTP/3"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "udp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
