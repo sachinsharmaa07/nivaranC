@@ -17,7 +17,7 @@ provider "aws" {
   region = var.region
 }
 
-# Pick the Ubuntu build (arm64 or amd64) that matches the instance type's CPU
+# Ubuntu image matching the instance's CPU (arm64 or amd64)
 data "aws_ec2_instance_type" "app" {
   instance_type = var.instance_type
 }
@@ -41,8 +41,7 @@ resource "aws_key_pair" "admin" {
   public_key = file(pathexpand(var.public_key_path))
 }
 
-# Uses the region's default VPC. SSH is open to all addresses because GitHub Actions
-# deploys over SSH from changing IPs; logins are key-only (Ubuntu's default).
+# SSH is open to all because GitHub Actions deploys from changing IPs (key-only login)
 resource "aws_security_group" "app" {
   name        = "nivaran"
   description = "Nivaran: SSH, HTTP"
@@ -77,24 +76,22 @@ resource "aws_instance" "app" {
   key_name               = aws_key_pair.admin.key_name
   vpc_security_group_ids = [aws_security_group.app.id]
 
-  # The database lives on this disk: back it up before destroying (infra/README.md)
+  # Holds the database: back up before destroying
   root_block_device {
     volume_type = "gp3"
     volume_size = 20
   }
 
   metadata_options {
-    http_tokens = "required" # IMDSv2 only
+    http_tokens = "required"
   }
 
-  # Shown as the instance name in the AWS console
   tags = {
     Name = "nivaran"
   }
 
+  # Don't replace the server (and its data) when Ubuntu publishes a new image
   lifecycle {
-    # Canonical publishes new Ubuntu images often; without this every release would
-    # make Terraform replace the server (and its database). Ansible keeps packages current.
     ignore_changes = [ami]
   }
 }
@@ -104,7 +101,6 @@ resource "aws_eip" "app" {
   domain   = "vpc"
 }
 
-# Ansible inventory, regenerated on every apply (git-ignored)
 resource "local_file" "inventory" {
   filename        = "${path.module}/../ansible/inventory.ini"
   file_permission = "0644"

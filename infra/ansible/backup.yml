@@ -1,6 +1,4 @@
-# Dumps the whole database and downloads it to infra/backups/ on this computer.
-#   ansible-playbook backup.yml
-# Restore: see infra/README.md
+# Dump the database and download it to infra/backups/
 - name: Back up the Nivaran database
   hosts: nivaran
   become: true
@@ -9,7 +7,7 @@
     dump: "/tmp/nivaran-{{ ansible_date_time.iso8601_basic_short }}.archive.gz"
 
   tasks:
-    - name: Dump the database on the server
+    - name: Dump the database
       ansible.builtin.shell: docker compose exec -T mongo mongodump --archive --gzip > {{ dump }}
       args:
         chdir: "{{ app_dir }}"

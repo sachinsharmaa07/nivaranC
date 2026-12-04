@@ -1,5 +1,4 @@
-# Installs Docker, copies the app config and starts (or updates) the site.
-# Safe to run any number of times:   ansible-playbook site.yml
+# Set up the server and start or update the site. Safe to re-run.
 - name: Set up and deploy Nivaran
   hosts: nivaran
   become: true
@@ -8,20 +7,19 @@
     deploy_public_key: "{{ lookup('file', '~/.ssh/nivaran-deploy.pub') }}"
 
   tasks:
-    - name: Install Docker and the compose plugin (Ubuntu packages)
+    - name: Install Docker and compose
       ansible.builtin.apt:
         name: [docker.io, docker-compose-v2]
         state: present
         update_cache: true
         cache_valid_time: 3600
 
-    - name: Let the ubuntu user run docker (used by deploy.sh)
+    - name: Let ubuntu run docker
       ansible.builtin.user:
         name: ubuntu
         groups: docker
         append: true
 
-    # Insurance against running out of memory while images are pulled and restarted
     - name: Create a 1 GB swap file
       ansible.builtin.shell: fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile
       args:
@@ -52,7 +50,7 @@
         group: ubuntu
         mode: "0644"
 
-    - name: Copy the production settings (infra/ansible/prod.env) as .env
+    - name: Copy prod.env as .env
       ansible.builtin.copy:
         src: prod.env
         dest: "{{ app_dir }}/.env"
@@ -60,7 +58,7 @@
         group: ubuntu
         mode: "0600"
 
-    - name: Install deploy.sh (run by GitHub Actions after new images are pushed)
+    - name: Install deploy.sh
       ansible.builtin.copy:
         dest: "{{ app_dir }}/deploy.sh"
         owner: ubuntu
@@ -68,8 +66,6 @@
         mode: "0755"
         content: |
           #!/bin/sh
-          # Pull the newest app images and restart whatever changed. Fails if the site
-          # doesn't come back healthy, so the GitHub deploy job shows red.
           set -eu
           cd {{ app_dir }}
           docker compose pull --quiet backend web
@@ -77,8 +73,7 @@
           docker image prune -f
           docker compose ps
 
-    # The GitHub deploy key may only run deploy.sh: no shell, no forwarding
-    - name: Allow the GitHub deploy key to run deploy.sh and nothing else
+    - name: Let the GitHub deploy key run deploy.sh only
       ansible.builtin.lineinfile:
         path: /home/ubuntu/.ssh/authorized_keys
         regexp: "{{ deploy_public_key.split()[1] | regex_escape }}"

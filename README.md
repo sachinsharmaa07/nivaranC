@@ -369,7 +369,7 @@ cd server && npm run dev
 cd client && npm run dev
 ```
 
-Or run the whole stack from the published Docker Hub images: `cp .env.example .env`, then `docker compose up -d --wait`, and open http://localhost. The same `docker-compose.yml` runs on AWS, set up with Terraform and Ansible and updated by GitHub Actions on every push to `main`; see `infra/README.md`. For local development with `npm run dev`, `docker compose up -d mongo` (after creating `.env`) gives you a MongoDB on `127.0.0.1:27017`.
+Or run the whole stack from the published Docker Hub images: `cp .env.example .env`, then `docker compose up -d --wait`, and open http://localhost. The same `docker-compose.yml` runs on AWS, set up with Terraform and Ansible and updated by GitHub Actions on every push to `main`; see `DEPLOY.md`. For local development with `npm run dev`, `docker compose up -d mongo` (after creating `.env`) gives you a MongoDB on `127.0.0.1:27017`.
 
 ### Run Tests
 

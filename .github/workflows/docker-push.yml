@@ -1,7 +1,6 @@
 name: Push to Docker Hub
 
-# Publishes images only after CI passes on main, built from the exact commit CI tested.
-# Tags: latest + sha-<short commit> (pin IMAGE_TAG=sha-xxxxxxx on the server to roll back).
+# After CI passes on main: push images (latest + sha-xxxxxxx), then update the server.
 on:
   workflow_run:
     workflows: [CI]
@@ -46,7 +45,6 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      # arm64 too, so images run on Apple Silicon and Graviton (t4g) as well as x86 EC2
       - uses: docker/setup-qemu-action@v3
 
       - uses: docker/setup-buildx-action@v3
@@ -68,10 +66,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  # Update the live site once both images are pushed. Skipped until the repository
-  # variable EC2_HOST is set (setup: infra/README.md, "Auto-deploy from GitHub").
-  # The deploy key can only run ~/nivaran/deploy.sh on the server (an SSH forced command),
-  # never a shell: deploy.sh pulls the new images and restarts what changed.
+  # Runs ~/nivaran/deploy.sh on the server. Skipped until EC2_HOST is set (DEPLOY.md).
   deploy:
     needs: push
     if: vars.EC2_HOST != ''

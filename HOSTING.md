@@ -1,40 +1,22 @@
 # Nivaran: Hosting
 
-Nivaran runs on one AWS EC2 server with Docker Compose. The server is created with
-Terraform, configured with Ansible, and updated automatically by GitHub Actions after
-every push to `main`.
-
-**Full guide: [infra/README.md](infra/README.md)** (first setup, redeploys, rollbacks,
-backups, tear-down).
+Nivaran runs on one AWS EC2 server with Docker Compose: `mongo`, `backend` (Node) and `web`
+(nginx + the React build). **Deploy steps: [DEPLOY.md](DEPLOY.md)**
 
 ```
-browser ──► web: nginx :80 + built React app (http://<elastic-ip>)
-              └─ /api, /socket.io, /uploads ──► backend (node index.js, :5000 internal)
-backend ──► mongo (internal; 127.0.0.1:27017 on the host only)
+browser ──► web (nginx :80) ──► /api, /socket.io, /uploads ──► backend :5000 ──► mongo
+                            └─► everything else: React app
 ```
 
 - **Images:** `sachinsharmaa07/nivaran-backend` and `sachinsharmaa07/nivaran-frontend` on Docker Hub,
-  built by `.github/workflows/docker-push.yml` after CI passes on `main`, tagged `latest` and
-  `sha-<commit>`, for amd64 and arm64. The frontend image is nginx with the React build inside;
-  it calls the API on its own origin, so the same image works on any domain.
-- **Data:** the `nivaran_mongo-data` volume.
+  pushed by GitHub Actions after CI passes on `main` (tags `latest` and `sha-<commit>`).
+- **Data:** the `nivaran_mongo-data` Docker volume.
 
-## Running the same stack anywhere else
-
-Any Linux machine with Docker works:
+## Run the same stack locally
 
 ```bash
-cp .env.example .env    # set PUBLIC_URL and the secrets
+cp .env.example .env
 docker compose pull && docker compose up -d --wait
 ```
 
-## Useful commands (on the server, in ~/nivaran)
-
-```bash
-docker compose ps -a                   # status and health
-docker compose logs -f backend         # one service's logs (rotated: 3 x 10 MB)
-docker compose restart backend         # restart one service
-docker compose exec backend sh         # shell in the backend
-docker compose down                    # stop everything, keep data
-docker compose down -v                 # stop and DELETE all data (database included)
-```
+Then open http://localhost.

@@ -9,11 +9,12 @@ node_modules
 !CAPSTONE_PROJECT_REPORT.md
 !HOSTING.md
 !infra/README.md
+!DEPLOY.md
 docs
 Nivaran-Project-Context.md
 docstemp
 
-# infra: state, local settings and secrets stay on your machine
+# infra (local only)
 .terraform/
 *.tfstate
 *.tfstate.*
