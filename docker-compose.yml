@@ -1,15 +1,14 @@
 # Nivaran: full stack from the Docker Hub images.
 #
 #   cp .env.example .env    # fill in secrets, PUBLIC_URL, SITE_ADDRESS
-#   docker compose pull && docker compose up -d
+#   docker compose pull && docker compose up -d --wait
 #
-# Traffic: browser -> caddy (:80/:443) -> /api, /socket.io, /uploads -> backend:5000
-#                                       -> everything else            -> static build
-# Only caddy publishes ports to the internet. The app Dockerfiles are used unchanged:
-# their dev commands are overridden below with production ones.
+# Traffic: browser -> web (Caddy, :80/:443) -> /api, /socket.io, /uploads -> backend:5000
+#                                            -> everything else            -> built React app
+# Only web publishes ports to the internet. On AWS this file is copied to the server by
+# infra/ansible (see infra/README.md).
 
-# Fixed project name so volumes stay "nivaran_*" whatever folder this runs from
-# (keeps the existing EC2 database volume nivaran_mongo-data).
+# Fixed project name so volumes stay "nivaran_*" whatever folder this runs from.
 name: nivaran
 
 x-logging: &logging
@@ -42,8 +41,6 @@ services:
   backend:
     image: ${DOCKERHUB_NAMESPACE:-sachinsharmaa07}/nivaran-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    # Image CMD is `npm run dev` (nodemon); run the plain server instead
-    command: ["node", "index.js"]
     env_file: .env
     environment:
       NODE_ENV: production
@@ -62,21 +59,9 @@ services:
       start_period: 20s
     logging: *logging
 
-  # One-shot job: builds the React app for this deployment's URL, copies it into the
-  # shared web volume, then exits. VITE_API_URL is read at build time, so doing the
-  # build here keeps a single image usable on any domain.
-  frontend:
+  # Caddy with the built React app baked in (client/Dockerfile, client/Caddyfile)
+  web:
     image: ${DOCKERHUB_NAMESPACE:-sachinsharmaa07}/nivaran-frontend:${IMAGE_TAG:-latest}
-    restart: "no"
-    command: ["sh", "-c", "npm run build && cp -r dist/. /srv/web/"]
-    environment:
-      VITE_API_URL: ${PUBLIC_URL:-http://localhost}
-    volumes:
-      - web-dist:/srv/web
-    logging: *logging
-
-  caddy:
-    image: caddy:2-alpine
     restart: unless-stopped
     environment:
       # A domain (nivaran.duckdns.org) gets automatic HTTPS; ":80" serves plain HTTP
@@ -86,19 +71,14 @@ services:
       - "${HTTPS_PORT:-443}:443"
       - "${HTTPS_PORT:-443}:443/udp"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - web-dist:/srv:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      frontend:
-        condition: service_completed_successfully
       backend:
         condition: service_healthy
     logging: *logging
 
 volumes:
   mongo-data:
-  web-dist:
   caddy-data:   # TLS certificates; keep it, or Let's Encrypt rate limits can bite
   caddy-config:

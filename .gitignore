@@ -8,8 +8,16 @@ node_modules
 !README.md
 !CAPSTONE_PROJECT_REPORT.md
 !HOSTING.md
+!infra/README.md
 docs
 Nivaran-Project-Context.md
 docstemp
 
-
+# infra: state, local settings and secrets stay on your machine
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+infra/ansible/prod.env
+infra/ansible/inventory.ini
+infra/backups/

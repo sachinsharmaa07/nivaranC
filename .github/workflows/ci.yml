@@ -32,14 +32,12 @@ jobs:
     needs: build-frontend
     steps:
       - uses: actions/checkout@v4
-      # Same Node 22 base override as the Docker Hub publish (see docker-push.yml)
-      - run: docker build --build-context node:18-alpine=docker-image://node:22-alpine -t nivaran-backend ./server
+      - run: docker build -t nivaran-backend ./server
 
   docker-build-frontend:
     runs-on: ubuntu-latest
     needs: docker-build-backend
     steps:
       - uses: actions/checkout@v4
-      # Same Node 22 base override as the Docker Hub publish (see docker-push.yml)
-      - run: docker build --build-context node:18-alpine=docker-image://node:22-alpine -t nivaran-frontend ./client
+      - run: docker build -t nivaran-frontend ./client
 

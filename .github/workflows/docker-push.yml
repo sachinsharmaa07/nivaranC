@@ -60,9 +60,6 @@ jobs:
         with:
           context: ${{ matrix.context }}
           platforms: linux/amd64,linux/arm64
-          # The Dockerfiles say FROM node:18-alpine, but sharp (backend) needs Node >= 20.9
-          # and Node 18 is end-of-life. Swap the base image at build time without editing them.
-          build-contexts: node:18-alpine=docker-image://node:22-alpine
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           labels: |
@@ -71,24 +68,23 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  # Optional: redeploy the EC2 server after both images are pushed.
-  # Enable by setting repository variable EC2_HOST (and optionally EC2_USER, EC2_APP_DIR)
-  # and secret EC2_SSH_KEY. The server needs a clone of this repo with a .env in it.
+  # Update the live site once both images are pushed. Skipped until the repository
+  # variable EC2_HOST is set (setup: infra/README.md, "Auto-deploy from GitHub").
+  # The deploy key can only run ~/nivaran/deploy.sh on the server (an SSH forced command),
+  # never a shell: deploy.sh pulls the new images and restarts what changed.
   deploy:
     needs: push
     if: vars.EC2_HOST != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ vars.EC2_HOST }}
-          username: ${{ vars.EC2_USER || 'ubuntu' }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            set -e
-            cd ${{ vars.EC2_APP_DIR || '~/nivaran' }}
-            git fetch --quiet origin main
-            git checkout --quiet ${{ env.COMMIT_SHA }}
-            docker compose pull
-            docker compose up -d --remove-orphans
-            docker image prune -f
+      - name: Pull the new images on the server and restart
+        env:
+          EC2_HOST: ${{ vars.EC2_HOST }}
+          KNOWN_HOSTS: ${{ vars.EC2_KNOWN_HOSTS }}
+          DEPLOY_KEY: ${{ secrets.EC2_DEPLOY_KEY }}
+        run: |
+          mkdir -p -m 700 ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -T -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes "ubuntu@$EC2_HOST"

@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (git-ignored) and change only what you need.
+# Every value below is the default.
+
+# region           = "ap-south-1"
+# instance_type    = "t4g.small"
+# public_key_path  = "~/.ssh/nivaran.pub"
+# private_key_path = "~/.ssh/nivaran.pem"

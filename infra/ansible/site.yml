@@ -1,0 +1,98 @@
+# Installs Docker, copies the app config and starts (or updates) the site.
+# Safe to run any number of times:   ansible-playbook site.yml
+- name: Set up and deploy Nivaran
+  hosts: nivaran
+  become: true
+  vars:
+    app_dir: /home/ubuntu/nivaran
+    deploy_public_key: "{{ lookup('file', '~/.ssh/nivaran-deploy.pub') }}"
+
+  tasks:
+    - name: Install Docker and the compose plugin (Ubuntu packages)
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose-v2]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Let the ubuntu user run docker (used by deploy.sh)
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true
+
+    # Insurance against running out of memory while images are pulled and restarted
+    - name: Create a 1 GB swap file
+      ansible.builtin.shell: fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile
+      args:
+        creates: /swapfile
+
+    - name: Enable swap at boot
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: /swapfile none swap sw 0 0
+
+    - name: Enable swap now
+      ansible.builtin.command: swapon -a
+      changed_when: false
+
+    - name: Create the app folder
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Copy docker-compose.yml
+      ansible.builtin.copy:
+        src: ../../docker-compose.yml
+        dest: "{{ app_dir }}/docker-compose.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Copy the production settings (infra/ansible/prod.env) as .env
+      ansible.builtin.copy:
+        src: prod.env
+        dest: "{{ app_dir }}/.env"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+
+    - name: Install deploy.sh (run by GitHub Actions after new images are pushed)
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/deploy.sh"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Pull the newest app images and restart whatever changed. Fails if the site
+          # doesn't come back healthy, so the GitHub deploy job shows red.
+          set -eu
+          cd {{ app_dir }}
+          docker compose pull --quiet backend web
+          docker compose up -d --wait --wait-timeout 180 --remove-orphans
+          docker image prune -f
+          docker compose ps
+
+    # The GitHub deploy key may only run deploy.sh: no shell, no forwarding
+    - name: Allow the GitHub deploy key to run deploy.sh and nothing else
+      ansible.builtin.lineinfile:
+        path: /home/ubuntu/.ssh/authorized_keys
+        regexp: "{{ deploy_public_key.split()[1] | regex_escape }}"
+        line: 'command="{{ app_dir }}/deploy.sh",restrict {{ deploy_public_key }}'
+
+    - name: Pull images
+      ansible.builtin.command: docker compose pull --quiet
+      args:
+        chdir: "{{ app_dir }}"
+      changed_when: false
+
+    - name: Start or update the containers
+      ansible.builtin.command: docker compose up -d --wait --wait-timeout 180 --remove-orphans
+      args:
+        chdir: "{{ app_dir }}"
+      register: up
+      changed_when: up.stderr is search('Creat|Recreat|Start|Remov')
