@@ -7,6 +7,7 @@ updates it after every push to `main`. The site is served at `http://<elastic-ip
 Cost: about **$17.75/month** (instance ~$12.30, IP ~$3.65, disk ~$1.80).
 
 All commands start from the repo folder (`nivaranC`) unless a step says otherwise.
+For how each part works, with the code, see [infra/README.md](infra/README.md).
 
 ---
 
